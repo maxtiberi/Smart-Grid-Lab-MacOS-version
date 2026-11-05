@@ -37,12 +37,12 @@ Definizione del lab: [`SMART-GRID-DEMO/network.yaml`](SMART-GRID-DEMO/network.ya
 
 | Cosa | Indirizzo | Note |
 |---|---|---|
-| Dashboard Smart Grid | http://172.18.172.179:3000/smart-grid.html | `node ping-service.js` (cartella `SmartGrid-Nokia-Dashboard`) |
-| Agentic IP Lab | http://172.18.172.179:3100 | `node server.js` in `agentic-ip-lab/`; `PORT=3110` per usare un'altra porta |
-| Grafana | http://172.18.172.179:3001 | utente `admin` / `NokiaSros1!`; accesso anonimo in sola lettura; home: *SmartGrid Nokia SR-OS — MPLS Telemetry* |
-| Prometheus | http://172.18.172.179:9090 | retention 7 giorni |
-| gnmic (metriche) | http://172.18.172.179:9804/metrics | esportatore Prometheus |
-| gNMI sul router `dc1` | `172.18.172.179:57400` | tramite `gnmi-relay` (socat → `192.168.30.2:57400`) |
+| Dashboard Smart Grid | http://<IP-SERVER>:3000/smart-grid.html | `node ping-service.js` (cartella `SmartGrid-Nokia-Dashboard`) |
+| Agentic IP Lab | http://<IP-SERVER>:3100 | `node server.js` in `agentic-ip-lab/`; `PORT=3110` per usare un'altra porta |
+| Grafana | http://<IP-SERVER>:3001 | utente `admin` / `NokiaSros1!`; accesso anonimo in sola lettura; home: *SmartGrid Nokia SR-OS — MPLS Telemetry* |
+| Prometheus | http://<IP-SERVER>:9090 | retention 7 giorni |
+| gnmic (metriche) | http://<IP-SERVER>:9804/metrics | esportatore Prometheus |
+| gNMI sul router `dc1` | `<IP-SERVER>:57400` | tramite `gnmi-relay` (socat → `192.168.30.2:57400`) |
 | Router (SSH / gNMI) | `192.168.30.x` | utente `admin` / `NokiaSros1!`; gNMI sulla 57400 **senza TLS** (`--insecure`) |
 
 Rete di management: `smart_grid_lab_mgmt` `192.168.30.0/24`.
@@ -278,7 +278,7 @@ Prima di fermare Agentic IP Lab con un guasto attivo usa `SIGTERM` (non `kill -9
 | Etichette | nella mappa MPLS di `smart-grid.html` e in `diagrams.html` RTU1 e RTU2 hanno gli IP di management **scambiati** (reali: RTU1 `.6`, RTU2 `.7`; `telemetry.html` è corretto) | solo documentazione a video |
 | Script obsoleti | `SmartGrid-Nokia-Dashboard/scripts/update-ips.sh` ha una mappatura di un lab precedente (`DC-1`, `leaf-…`) e non serve più: gli IP sono fissi | ignorarlo |
 | Copie del daemon | `SMART-GRID-DEMO/script/tpt-daemon.py` (singolare) è una copia vecchia non usata | usare solo `scripts/` (§5, §8) |
-| README della dashboard | contiene indicazioni datate (`update-ips.sh`, apertura del file locale) | la pagina è servita da http://172.18.172.179:3000/smart-grid.html |
+| README della dashboard | contiene indicazioni datate (`update-ips.sh`, apertura del file locale) | la pagina è servita da http://<IP-SERVER>:3000/smart-grid.html |
 | Rete dei container | i container non hanno accesso diretto a Internet; `network.yaml` usa il proxy `http://135.245.192.7:8000` per `apk` | per installare pacchetti serve il proxy |
 | Privilegi | `tc` e `nsenter` richiedono `sudo` senza password (presente) | necessario per la perdita di pacchetti (`netem`) di Agentic IP Lab |
 
