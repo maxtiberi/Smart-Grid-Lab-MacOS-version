@@ -1,0 +1,154 @@
+# gnmic configuration — SmartGrid Nokia SR-OS lab
+# Subscribes to all 7 SR-OS nodes and exposes Prometheus metrics on :9804.
+# Prometheus scrapes this endpoint; Grafana reads from Prometheus.
+
+username: admin
+password: NokiaSros1!
+insecure: true
+
+# ── Targets ─────────────────────────────────────────────────────────────────
+# Each target is named so the 'source' Prometheus label shows the node name
+# rather than the raw IP:port.
+targets:
+  192.168.30.2:57400:
+    name: dc1
+    subscriptions:
+      - state-counters
+      - interfaces-status
+      - isis-status
+      - isis-stats
+      - bgp-stats
+      - mpls-lsp
+      - route-table
+
+  192.168.30.3:57400:
+    name: dc2
+    subscriptions:
+      - state-counters
+      - interfaces-status
+      - isis-status
+      - isis-stats
+      - bgp-stats
+      - mpls-lsp
+      - route-table
+
+  192.168.30.4:57400:
+    name: SR1-ACC1
+    subscriptions:
+      - state-counters
+      - interfaces-status
+      - isis-status
+      - isis-stats
+      - bgp-stats
+      - mpls-lsp
+      - route-table
+
+  192.168.30.5:57400:
+    name: SR1-ACC2
+    subscriptions:
+      - state-counters
+      - interfaces-status
+      - isis-status
+      - isis-stats
+      - bgp-stats
+      - mpls-lsp
+      - route-table
+
+  192.168.30.11:57400:
+    name: ACCESS1-1
+    subscriptions:
+      - state-counters
+      - interfaces-status
+      - mpls-lsp
+      - route-table
+
+  192.168.30.12:57400:
+    name: ACCESS1-2
+    subscriptions:
+      - state-counters
+      - interfaces-status
+      - mpls-lsp
+      - route-table
+
+  192.168.30.13:57400:
+    name: ACCESS1-3
+    subscriptions:
+      - state-counters
+      - interfaces-status
+      - mpls-lsp
+      - route-table
+
+# ── Subscriptions ────────────────────────────────────────────────────────────
+subscriptions:
+  # Physical port counters + oper-state — sampled every 10 s
+  state-counters:
+    paths:
+      - /state/port[port-id=*]/statistics
+      - /state/port[port-id=*]/oper-state
+    mode: stream
+    sample-interval: 10s
+
+  # Logical interface oper/admin state — streamed on change
+  interfaces-status:
+    paths:
+      - /state/router[router-name=*]/interface[interface-name=*]/oper-state
+      - /state/router[router-name=*]/interface[interface-name=*]/admin-state
+    mode: stream
+    stream-mode: on-change
+    sample-interval: 30s
+
+  # IS-IS adjacency state and up-time — streamed on change
+  isis-status:
+    paths:
+      - /state/router[router-name=*]/isis[isis-instance=*]/oper-state
+      - /state/router[router-name=*]/isis[isis-instance=*]/adjacency[interface-name=*][neighbor-system-id=*]/state
+      - /state/router[router-name=*]/isis[isis-instance=*]/adjacency[interface-name=*][neighbor-system-id=*]/up-time
+      - /state/router[router-name=*]/isis[isis-instance=*]/interface[interface-name=*]/oper-state
+    mode: stream
+    stream-mode: on-change
+    sample-interval: 30s
+
+  # IS-IS packet/PDU counters — sampled every 30 s
+  isis-stats:
+    paths:
+      - /state/router[router-name=*]/isis[isis-instance=*]/statistics
+      - /state/router[router-name=*]/isis[isis-instance=*]/interface[interface-name=*]/statistics
+    mode: stream
+    sample-interval: 30s
+
+  # BGP global statistics and per-family convergence — sampled every 30 s
+  bgp-stats:
+    paths:
+      - /state/router[router-name=Base]/bgp/statistics
+      - /state/router[router-name=Base]/bgp/convergence/family[family-type=*]
+    mode: stream
+    sample-interval: 30s
+
+  # MPLS LSP totals by type (RSVP, SR-TE, MPLS-TP) — sampled every 30 s
+  mpls-lsp:
+    paths:
+      - /state/router[router-name=Base]/mpls/lsp-totals
+    mode: stream
+    sample-interval: 30s
+
+  # IPv4 unicast route table — active routes per protocol — sampled every 30 s
+  route-table:
+    paths:
+      - /state/router[router-name=Base]/route-table/unicast/ipv4/statistics
+    mode: stream
+    sample-interval: 30s
+
+# ── Outputs ──────────────────────────────────────────────────────────────────
+outputs:
+  prom:
+    type: prometheus
+    listen: :9804
+    # All metrics are prefixed with "sros_" to avoid collisions.
+    # Example: in-octets counter → sros_in_octets
+    metric-name-prefix: sros_
+    # Export numeric scalars only; string values (up/down) that the SR-OS
+    # YANG model exposes as integers will be included automatically.
+    export-timestamps: true
+
+log: true
+log-file: stderr

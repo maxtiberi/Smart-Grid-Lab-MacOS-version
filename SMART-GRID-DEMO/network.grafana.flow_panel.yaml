@@ -1,0 +1,208 @@
+---
+anchors:
+  thresholds-operstate: &thresholds-operstate
+  - color: red
+    level: 0
+  - color: green
+    level: 1
+  thresholds-traffic: &thresholds-traffic
+  - color: gray
+    level: 0
+  - color: green
+    level: 199999
+  - color: yellow
+    level: 500000
+  - color: orange
+    level: 1000000
+  - color: red
+    level: 5000000
+  label-config: &label-config
+    separator: replace
+    units: bps
+    decimalPoints: 1
+    valueMappings:
+    - valueMax: 199999
+      text: ​
+    - valueMin: 200000
+cellIdPreamble: cell-
+cells:
+  dc1:1/1/c1/1:SR1-ACC1:1/1/c1/1:
+    dataRef: oper-state:dc1:1/1/c1/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:dc1:1/1/c1/1:SR1-ACC1:1/1/c1/1:
+    dataRef: dc1:1/1/c1/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  dc1:1/1/c2/1:dc2:1/1/c2/1:
+    dataRef: oper-state:dc1:1/1/c2/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:dc1:1/1/c2/1:dc2:1/1/c2/1:
+    dataRef: dc1:1/1/c2/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  dc2:1/1/c1/1:SR1-ACC2:1/1/c1/1:
+    dataRef: oper-state:dc2:1/1/c1/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:dc2:1/1/c1/1:SR1-ACC2:1/1/c1/1:
+    dataRef: dc2:1/1/c1/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  dc2:1/1/c2/1:dc1:1/1/c2/1:
+    dataRef: oper-state:dc2:1/1/c2/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:dc2:1/1/c2/1:dc1:1/1/c2/1:
+    dataRef: dc2:1/1/c2/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  SR1-ACC1:1/1/c1/1:dc1:1/1/c1/1:
+    dataRef: oper-state:SR1-ACC1:1/1/c1/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:SR1-ACC1:1/1/c1/1:dc1:1/1/c1/1:
+    dataRef: SR1-ACC1:1/1/c1/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  SR1-ACC1:1/1/c2/1:ACCESS1-1:1/1/c2/1:
+    dataRef: oper-state:SR1-ACC1:1/1/c2/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:SR1-ACC1:1/1/c2/1:ACCESS1-1:1/1/c2/1:
+    dataRef: SR1-ACC1:1/1/c2/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  SR1-ACC1:1/1/c3/1:SR1-ACC2:1/1/c3/1:
+    dataRef: oper-state:SR1-ACC1:1/1/c3/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:SR1-ACC1:1/1/c3/1:SR1-ACC2:1/1/c3/1:
+    dataRef: SR1-ACC1:1/1/c3/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  SR1-ACC2:1/1/c1/1:dc2:1/1/c1/1:
+    dataRef: oper-state:SR1-ACC2:1/1/c1/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:SR1-ACC2:1/1/c1/1:dc2:1/1/c1/1:
+    dataRef: SR1-ACC2:1/1/c1/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  SR1-ACC2:1/1/c2/1:ACCESS1-3:1/1/c2/1:
+    dataRef: oper-state:SR1-ACC2:1/1/c2/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:SR1-ACC2:1/1/c2/1:ACCESS1-3:1/1/c2/1:
+    dataRef: SR1-ACC2:1/1/c2/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  SR1-ACC2:1/1/c3/1:SR1-ACC1:1/1/c3/1:
+    dataRef: oper-state:SR1-ACC2:1/1/c3/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:SR1-ACC2:1/1/c3/1:SR1-ACC1:1/1/c3/1:
+    dataRef: SR1-ACC2:1/1/c3/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  ACCESS1-1:1/1/c1/1:ACCESS1-2:1/1/c1/1:
+    dataRef: oper-state:ACCESS1-1:1/1/c1/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:ACCESS1-1:1/1/c1/1:ACCESS1-2:1/1/c1/1:
+    dataRef: ACCESS1-1:1/1/c1/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  ACCESS1-1:1/1/c2/1:SR1-ACC1:1/1/c2/1:
+    dataRef: oper-state:ACCESS1-1:1/1/c2/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:ACCESS1-1:1/1/c2/1:SR1-ACC1:1/1/c2/1:
+    dataRef: ACCESS1-1:1/1/c2/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  ACCESS1-1:1/1/c3/1:RTU1:eth1:
+    dataRef: oper-state:ACCESS1-1:1/1/c3/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:ACCESS1-1:1/1/c3/1:RTU1:eth1:
+    dataRef: ACCESS1-1:1/1/c3/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  ACCESS1-2:1/1/c1/1:ACCESS1-1:1/1/c1/1:
+    dataRef: oper-state:ACCESS1-2:1/1/c1/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:ACCESS1-2:1/1/c1/1:ACCESS1-1:1/1/c1/1:
+    dataRef: ACCESS1-2:1/1/c1/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  ACCESS1-2:1/1/c2/1:ACCESS1-3:1/1/c1/1:
+    dataRef: oper-state:ACCESS1-2:1/1/c2/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:ACCESS1-2:1/1/c2/1:ACCESS1-3:1/1/c1/1:
+    dataRef: ACCESS1-2:1/1/c2/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  ACCESS1-3:1/1/c1/1:ACCESS1-2:1/1/c2/1:
+    dataRef: oper-state:ACCESS1-3:1/1/c1/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:ACCESS1-3:1/1/c1/1:ACCESS1-2:1/1/c2/1:
+    dataRef: ACCESS1-3:1/1/c1/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  ACCESS1-3:1/1/c2/1:SR1-ACC2:1/1/c2/1:
+    dataRef: oper-state:ACCESS1-3:1/1/c2/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:ACCESS1-3:1/1/c2/1:SR1-ACC2:1/1/c2/1:
+    dataRef: ACCESS1-3:1/1/c2/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  ACCESS1-3:1/1/c3/1:RTU2:eth1:
+    dataRef: oper-state:ACCESS1-3:1/1/c3/1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:ACCESS1-3:1/1/c3/1:RTU2:eth1:
+    dataRef: ACCESS1-3:1/1/c3/1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  RTU1:eth1:ACCESS1-1:1/1/c3/1:
+    dataRef: oper-state:RTU1:eth1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:RTU1:eth1:ACCESS1-1:1/1/c3/1:
+    dataRef: RTU1:eth1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic
+  RTU2:eth1:ACCESS1-3:1/1/c3/1:
+    dataRef: oper-state:RTU2:eth1
+    fillColor:
+      thresholds: *thresholds-operstate
+  link_id:RTU2:eth1:ACCESS1-3:1/1/c3/1:
+    dataRef: RTU2:eth1:out
+    label: *label-config
+    strokeColor:
+      thresholds: *thresholds-traffic

@@ -1,0 +1,13 @@
+# Nokia SR OS firmware binaries
+*.tim
+
+# Private keys and license files
+*.key
+.tls/
+
+# macOS metadata
+._*
+.DS_Store
+SMART-GRID-DEMO/clab-Smart-Grid/
+.env
+SMART-GRID-DEMO/clab-Smart-Grid/

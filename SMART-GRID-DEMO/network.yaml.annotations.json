@@ -1,0 +1,146 @@
+{
+  "freeTextAnnotations": [],
+  "freeShapeAnnotations": [],
+  "trafficRateAnnotations": [
+    {
+      "id": "traffic-rate-1",
+      "position": {
+        "x": -10.863605711449907,
+        "y": 411.61511745157014
+      },
+      "nodeId": "ACCESS1-1",
+      "interfaceName": "1/1/c1/1",
+      "mode": "chart",
+      "textMetric": "combined",
+      "backgroundOpacity": 20,
+      "borderWidth": 1,
+      "borderRadius": 8,
+      "width": 280,
+      "height": 170
+    }
+  ],
+  "groupStyleAnnotations": [],
+  "networkNodeAnnotations": [],
+  "nodeAnnotations": [
+    {
+      "id": "dc1",
+      "interfacePattern": "1/1/c{n}/1",
+      "position": {
+        "x": 360,
+        "y": 300
+      },
+      "icon": "pe"
+    },
+    {
+      "id": "dc2",
+      "interfacePattern": "1/1/c{n}/1",
+      "position": {
+        "x": 560,
+        "y": 300
+      }
+    },
+    {
+      "id": "SR1-ACC1",
+      "position": {
+        "x": 360,
+        "y": 480
+      },
+      "icon": "leaf",
+      "interfacePattern": "1/1/c{n}/1"
+    },
+    {
+      "id": "SR1-ACC2",
+      "position": {
+        "x": 580,
+        "y": 480
+      },
+      "icon": "leaf",
+      "interfacePattern": "1/1/c{n}/1"
+    },
+    {
+      "id": "ACCESS1-1",
+      "position": {
+        "x": 300,
+        "y": 600
+      },
+      "icon": "switch",
+      "interfacePattern": "1/1/c{n}/1"
+    },
+    {
+      "id": "ACCESS1-2",
+      "position": {
+        "x": 480,
+        "y": 600
+      },
+      "icon": "switch",
+      "interfacePattern": "1/1/c{n}/1"
+    },
+    {
+      "id": "ACCESS1-3",
+      "position": {
+        "x": 620,
+        "y": 600
+      },
+      "icon": "switch",
+      "interfacePattern": "1/1/c{n}/1"
+    },
+    {
+      "id": "RTU1",
+      "position": {
+        "x": 300,
+        "y": 760
+      },
+      "icon": "client",
+      "interfacePattern": "eth{n}"
+    },
+    {
+      "id": "RTU2",
+      "position": {
+        "x": 620,
+        "y": 760
+      },
+      "icon": "client",
+      "interfacePattern": "eth{n}"
+    },
+    {
+      "id": "gnmi-relay",
+      "position": {
+        "x": 20,
+        "y": 320
+      }
+    },
+    {
+      "id": "gnmic",
+      "position": {
+        "x": -80,
+        "y": 320
+      }
+    },
+    {
+      "id": "SCADA",
+      "position": {
+        "x": 460,
+        "y": 180
+      },
+      "icon": "server",
+      "interfacePattern": "eth{n}"
+    },
+    {
+      "id": "grafana",
+      "position": {
+        "x": -180,
+        "y": 320
+      }
+    },
+    {
+      "id": "prometheus",
+      "position": {
+        "x": 120,
+        "y": 320
+      }
+    }
+  ],
+  "edgeAnnotations": [],
+  "aliasEndpointAnnotations": [],
+  "viewerSettings": {}
+}

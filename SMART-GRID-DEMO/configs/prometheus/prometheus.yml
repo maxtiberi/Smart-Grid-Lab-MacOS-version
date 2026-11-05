@@ -1,0 +1,25 @@
+global:
+  scrape_interval:     15s
+  evaluation_interval: 15s
+  external_labels:
+    lab: smart-grid
+
+rule_files:
+  - /etc/prometheus/rules.yml
+
+scrape_configs:
+  # gnmic exposes all SR-OS telemetry via a single Prometheus endpoint.
+  # Each metric carries a "source" label set to the target node name
+  # (e.g. dc1, SR1-ACC1, ACCESS1-1) defined in gnmic.yaml.
+  - job_name: gnmic
+    static_configs:
+      - targets:
+          - 192.168.30.10:9804
+        labels:
+          lab: smart-grid
+
+  # Prometheus self-monitoring
+  - job_name: prometheus
+    static_configs:
+      - targets:
+          - localhost:9090

@@ -1,0 +1,104 @@
+name: Smart-Grid
+prefix: ""
+mgmt:
+  network: smart_grid_lab_mgmt
+  ipv4-subnet: 192.168.30.0/24
+  external-access: true
+topology:
+  kinds:
+    nokia_srsim:
+      image: localhost/nokia/srsim:25.10.R1
+      license: license.txt
+
+  nodes:
+    ### Data Center Declaration ####
+    dc1:
+      kind: nokia_srsim
+      type: SR-1
+      mgmt-ipv4: 192.168.30.2
+      components:
+        - mda:
+            - slot: 1
+              type: me12-100gb-qsfp28
+
+    dc2:
+      kind: nokia_srsim
+      type: SR-1
+      mgmt-ipv4: 192.168.30.3
+      components:
+        - mda:
+            - slot: 1
+              type: me12-100gb-qsfp28
+
+    SR1-ACC1:
+      kind: nokia_srsim
+      type: sr-1
+      mgmt-ipv4: 192.168.30.4
+      image: localhost/nokia/srsim:25.10.R1
+
+    SR1-ACC2:
+      kind: nokia_srsim
+      type: sr-1
+      mgmt-ipv4: 192.168.30.5
+      image: localhost/nokia/srsim:25.10.R1
+
+    ACCESS1-1:
+      kind: nokia_srsim
+      type: sr-1
+      mgmt-ipv4: 192.168.30.11
+      image: localhost/nokia/srsim:25.10.R1
+
+    ACCESS1-2:
+      kind: nokia_srsim
+      type: sr-1
+      mgmt-ipv4: 192.168.30.12
+      image: localhost/nokia/srsim:25.10.R1
+
+    ACCESS1-3:
+      kind: nokia_srsim
+      type: sr-1
+      mgmt-ipv4: 192.168.30.13
+      image: localhost/nokia/srsim:25.10.R1
+
+    RTU1:
+      kind: linux
+      image: ghcr.io/srl-labs/network-multitool:latest
+      mgmt-ipv4: 192.168.30.6
+
+    RTU2:
+      kind: linux
+      image: ghcr.io/srl-labs/network-multitool:latest
+      mgmt-ipv4: 192.168.30.7
+
+    ## Telemetry stack
+    gnmic:
+      kind: linux
+      image: ghcr.io/openconfig/gnmic:latest
+      mgmt-ipv4: 192.168.30.10
+
+    gnmi-relay:
+      kind: linux
+      image: alpine/socat
+      mgmt-ipv4: 192.168.30.20
+
+    prometheus:
+      kind: linux
+      image: prom/prometheus:latest
+      mgmt-ipv4: 192.168.30.30
+
+    grafana:
+      kind: linux
+      image: grafana/grafana:latest
+      mgmt-ipv4: 192.168.30.31
+
+  links:
+    - endpoints: [ "dc1:1/1/c1/1",       "SR1-ACC1:1/1/c1/1" ]
+    - endpoints: [ "dc2:1/1/c1/1",       "SR1-ACC2:1/1/c1/1" ]
+    - endpoints: [ "ACCESS1-1:1/1/c1/1", "ACCESS1-2:1/1/c1/1" ]
+    - endpoints: [ "ACCESS1-2:1/1/c2/1", "ACCESS1-3:1/1/c1/1" ]
+    - endpoints: [ "SR1-ACC1:1/1/c2/1",  "ACCESS1-1:1/1/c2/1" ]
+    - endpoints: [ "SR1-ACC2:1/1/c2/1",  "ACCESS1-3:1/1/c2/1" ]
+    - endpoints: [ "ACCESS1-1:1/1/c3/1", "RTU1:eth1" ]
+    - endpoints: [ "ACCESS1-3:1/1/c3/1", "RTU2:eth1" ]
+    - endpoints: [ "SR1-ACC1:1/1/c3/1",  "SR1-ACC2:1/1/c3/1" ]
+    - endpoints: [ "dc1:1/1/c2/1",       "dc2:1/1/c2/1" ]

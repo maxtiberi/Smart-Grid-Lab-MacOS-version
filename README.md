@@ -1,0 +1,325 @@
+# Laboratorio Smart-Grid IP/MPLS
+
+Rete IP/MPLS Nokia SR-OS (7 router SR-SIM in containerlab) che trasporta una **teleprotezione IEC 61850 GOOSE** e un canale **SCADA IEC 60870-5-104**, con telemetria gNMI, una dashboard web e un agente AI che gestisce i guasti.
+
+_Aggiornato al 2 novembre 2026 ·
+
+## Indice
+1. [Cosa c'è](#1-cosa-cè)
+2. [Indirizzi e accessi](#2-indirizzi-e-accessi)
+3. [Topologia](#3-topologia)
+4. [Rete: piano di controllo e servizi](#4-rete-piano-di-controllo-e-servizi)
+5. [Host applicativi: RTU e SCADA](#5-host-applicativi-rtu-e-scada)
+6. [Telemetria](#6-telemetria)
+7. [Dashboard Smart Grid](#7-dashboard-smart-grid)
+8. [Traffico di fondo RTU1 ↔ RTU2](#8-traffico-di-fondo-rtu1--rtu2)
+9. [Agentic IP Lab](#9-agentic-ip-lab)
+10. [Avvio, arresto, ripristino](#10-avvio-arresto-ripristino)
+11. [Limiti e anomalie note](#11-limiti-e-anomalie-note)
+12. [Problemi frequenti](#12-problemi-frequenti)
+13. [Struttura delle cartelle](#13-struttura-delle-cartelle)
+
+---
+
+## 1. Cosa c'è
+
+| Livello | Componente | Dove |
+|---|---|---|
+| Rete | 7 router Nokia SR-SIM `25.10.R1` (tipo 7750 SR-1) | container `dc1`, `dc2`, `SR1-ACC1`, `SR1-ACC2`, `ACCESS1-1/2/3` |
+| Apparati | `RTU1`, `RTU2` (teleprotezione) e `SCADA` | container Linux (`network-multitool`) |
+| Telemetria | `gnmic` → `prometheus` → `grafana`, più `gnmi-relay` | container |
+| Applicazione | **Dashboard Smart Grid** (simulazione rete elettrica + stato live del lab) | `SmartGrid-Nokia-Dashboard/` |
+| Applicazione | **Agentic IP Lab** (agente AI, digital twin, guasti iniettati sul lab) | `/home/massimiliano/agentic-ip-lab/` |
+
+Definizione del lab: [`SMART-GRID-DEMO/network.yaml`](SMART-GRID-DEMO/network.yaml) (nome `Smart-Grid`, `prefix: ""`, quindi i container hanno il nome nudo del nodo).
+
+## 2. Indirizzi e accessi
+
+| Cosa | Indirizzo | Note |
+|---|---|---|
+| Dashboard Smart Grid | http://172.18.172.179:3000/smart-grid.html | `node ping-service.js` (cartella `SmartGrid-Nokia-Dashboard`) |
+| Agentic IP Lab | http://172.18.172.179:3100 | `node server.js` in `agentic-ip-lab/`; `PORT=3110` per usare un'altra porta |
+| Grafana | http://172.18.172.179:3001 | utente `admin` / `NokiaSros1!`; accesso anonimo in sola lettura; home: *SmartGrid Nokia SR-OS — MPLS Telemetry* |
+| Prometheus | http://172.18.172.179:9090 | retention 7 giorni |
+| gnmic (metriche) | http://172.18.172.179:9804/metrics | esportatore Prometheus |
+| gNMI sul router `dc1` | `172.18.172.179:57400` | tramite `gnmi-relay` (socat → `192.168.30.2:57400`) |
+| Router (SSH / gNMI) | `192.168.30.x` | utente `admin` / `NokiaSros1!`; gNMI sulla 57400 **senza TLS** (`--insecure`) |
+
+Rete di management: `smart_grid_lab_mgmt` `192.168.30.0/24`.
+
+| Nodo | Mgmt | | Nodo | Mgmt |
+|---|---|---|---|---|
+| dc1 | 192.168.30.2 | | RTU1 | 192.168.30.6 |
+| dc2 | 192.168.30.3 | | RTU2 | 192.168.30.7 |
+| SR1-ACC1 | 192.168.30.4 | | gnmic | 192.168.30.10 |
+| SR1-ACC2 | 192.168.30.5 | | gnmi-relay | 192.168.30.20 |
+| ACCESS1-1 | 192.168.30.11 | | prometheus | 192.168.30.30 |
+| ACCESS1-2 | 192.168.30.12 | | grafana | 192.168.30.31 |
+| ACCESS1-3 | 192.168.30.13 | | SCADA | 192.168.30.50 |
+
+Gli IP sono **fissi** (`mgmt-ipv4` in `network.yaml`): non cambiano ai restart.
+
+Esempi:
+```bash
+ssh admin@192.168.30.11                                   # CLI MD-CLI di ACCESS1-1
+gnmic -a 192.168.30.2:57400 -u admin -p 'NokiaSros1!' --insecure -e json_ietf \
+      get --path '/state/system/oper-name'
+```
+Dall'host le porte 8850 degli RTU non sono raggiungibili: si usa `docker exec <RTU> wget -qO- http://localhost:8850/...` (come fa la dashboard).
+
+## 3. Topologia
+
+```
+                          SCADA  (eth2 primario → dc2, eth1 backup → dc1)
+                         ┌──────┴──────┐
+              dc1 ──────────── L8 ──────────── dc2          CORE        10.0.0.1 / 10.0.0.2
+               │                                │
+               L1                               L2
+               │                                │
+          SR1-ACC1 ──────────── L7 ──────── SR1-ACC2        AGGREGAZIONE  100.0.0.1 / 100.0.0.2
+               │                                │
+               L5                               L6
+               │                                │
+          ACCESS1-1 ──L3── ACCESS1-2 ──L4── ACCESS1-3       ACCESSO       100.10.0.1 / .2 / .3
+             │  │                               │  │
+           RTU1 (eth1 TP, eth2 SCADA)         RTU2 (eth1 TP, eth2 SCADA)
+```
+
+### Router
+
+| Router | System IP | Node-SID | Ruolo |
+|---|---|---|---|
+| dc1 | 10.0.0.1 | 20001 | core / data center; gateway VPRN SCADA |
+| dc2 | 10.0.0.2 | 20002 | core / data center; gateway VPRN SCADA |
+| SR1-ACC1 | 100.0.0.1 | 20003 | aggregazione |
+| SR1-ACC2 | 100.0.0.2 | **nessuno** (vedi [anomalie](#11-limiti-e-anomalie-note)) | aggregazione |
+| ACCESS1-1 | 100.10.0.1 | 20010 | accesso: RTU1, VPLS 100, VPRN 200 |
+| ACCESS1-2 | 100.10.0.2 | 20011 | accesso (transito) |
+| ACCESS1-3 | 100.10.0.3 | 20013 | accesso: RTU2, VPLS 100 |
+
+### Link tra router (tutti con metrica IS-IS 10)
+
+| Link | Estremi (porta) | Subnet |
+|---|---|---|
+| L1 | dc1 `1/1/c1/1` ↔ SR1-ACC1 `1/1/c1/1` | 192.168.10.0/29 |
+| L2 | dc2 `1/1/c1/1` ↔ SR1-ACC2 `1/1/c1/1` | 192.168.20.0/29 |
+| L3 | ACCESS1-1 `1/1/c1/1` ↔ ACCESS1-2 `1/1/c1/1` | 192.168.70.0/29 |
+| L4 | ACCESS1-2 `1/1/c2/1` ↔ ACCESS1-3 `1/1/c1/1` | 192.168.80.0/29 |
+| L5 | SR1-ACC1 `1/1/c2/1` ↔ ACCESS1-1 `1/1/c2/1` | 192.168.50.0/29 |
+| L6 | SR1-ACC2 `1/1/c2/1` ↔ ACCESS1-3 `1/1/c2/1` | 192.168.60.0/29 |
+| L7 | SR1-ACC1 `1/1/c3/1` ↔ SR1-ACC2 `1/1/c3/1` | 192.168.10.24/29 |
+| L8 | dc1 `1/1/c2/1` ↔ dc2 `1/1/c2/1` | 172.10.0.0/29 |
+
+(Le porte `1/1/cX/1` sono breakout da 100G dichiarati dal config; i nomi `L1`…`L8` sono quelli usati da Agentic IP Lab.)
+
+### Collegamenti degli apparati
+
+| Apparato | Interfaccia | Indirizzo | Collegato a | Uso |
+|---|---|---|---|---|
+| RTU1 | eth1 | 192.168.100.3/24 | ACCESS1-1 `1/1/c3/1` | teleprotezione (VPLS 100) |
+| RTU1 | eth2 | 192.168.200.20/29 | ACCESS1-1 `1/1/c4/1` | SCADA (VPRN 200) |
+| RTU2 | eth1 | 192.168.100.4/24 | ACCESS1-3 `1/1/c3/1` | teleprotezione (VPLS 100) |
+| RTU2 | eth2 | 192.168.200.10/29 | ACCESS1-3 `1/1/c4/1` | **non servita** (nessuna VPRN su ACCESS1-3) |
+| SCADA | eth2 | 192.168.200.1/29 | dc2 `1/1/c3/1` | primario |
+| SCADA | eth1 | — | dc1 `1/1/c3/1` | backup (failover) |
+
+## 4. Rete: piano di controllo e servizi
+
+- **IGP:** IS-IS **istanza 1**, livello 2 (l'istanza 0 sui dc è vuota), metrica 10 su ogni link.
+- **Segment Routing MPLS** (SRGB 20000–40000, verificato su dc1) con **TI-LFA** su tutti i nodi: dopo un guasto il traffico passa al percorso di backup in ~35 ms.
+- **BGP:** AS 65000, iBGP VPN-IPv4 tra ACCESS1-1 e i due dc (gruppo `SCADA`, 2 sessioni Established).
+- **Servizi:**
+
+| Servizio | Tipo | Dove | Cosa trasporta |
+|---|---|---|---|
+| 100 `TELEPROTECTION` | VPLS (spoke-sdp 100:100, SDP `sr-isis`) | ACCESS1-1 ↔ ACCESS1-3, SAP `1/1/c3/1` | GOOSE RTU1 ↔ RTU2, rete 192.168.100.0/24 |
+| 200 `SCADA` / `RTU-SCADA` | VPRN (RD/RT 65000:200) | dc1, dc2 (gateway 192.168.200.2) e ACCESS1-1 (gateway 192.168.200.21) | IEC 104 SCADA ↔ RTU1, rete 192.168.200.0/29 |
+
+- **LSP SR-TE** `to-ACCESS1-3` su ACCESS1-1 (primario con hop `loose` su ACCESS1-2, secondario in standby `strict` su SR1-ACC1), operativo; e `TO-ACCESS1-1` su ACCESS1-3. Si vede con `show router mpls sr-te-lsp` (non con `show router mpls lsp`).
+- **Percorso normale della teleprotezione:** ACCESS1-1 → ACCESS1-2 → ACCESS1-3 (L3, L4, metrica 20); backup: L5 → L7 → L6 via SR1-ACC1 e SR1-ACC2.
+
+Comandi utili sul router:
+```
+show router isis 1 adjacency          show router bgp neighbor
+show service service-using             show router mpls sr-te-lsp
+show system license                    show port
+```
+
+## 5. Host applicativi: RTU e SCADA
+
+| Host | Processi | Porte |
+|---|---|---|
+| RTU1, RTU2 | `tpt-daemon.py` (GOOSE, generatore di carico, API) e `rtu_responder.py` (server IEC 104) | GOOSE UDP **61850**, carico UDP **61851**, API HTTP **8850**, IEC 104 TCP **2404** |
+| SCADA | `scada_server.py` (client IEC 104 con failover primario/backup) | — |
+
+- **Teleprotezione (`tpt-daemon.py`):** macchina a stati IEC 61850-8-1 (GOOSE su UDP, codifica BER): battito ogni 1000 ms, raffica di ritrasmissioni a ogni trip/clear. Un trip ricevuto dal peer viene specchiato (intertripping); il clear resta un'azione esplicita dell'operatore. API: `/status /log /start /stop /trip /clear /telemetry /load /load/start /load/stop`.
+- **SCADA ↔ RTU1:** IEC 60870-5-104 su TCP/2404; se il collegamento primario cade, `failover.sh` sposta il servizio sul backup (documentazione in `SMART-GRID-DEMO/scada-simulator/README.md`).
+- **File montati nei container** (da `network.yaml`): `./scripts/tpt-daemon.py` → `/app/tpt-daemon.py` e `./scada-simulator` → `/opt/scada`, entrambi relativi a **`SMART-GRID-DEMO/`**. Il daemon eseguito è quello di `SMART-GRID-DEMO/scripts/`, non quello di `SmartGrid-Nokia-Dashboard/scripts/`: vedi [rilascio del daemon](#rilasciare-un-nuovo-tpt-daemonpy).
+
+## 6. Telemetria
+
+```
+router (gNMI :57400) ──► gnmic (:9804, esportatore) ──► Prometheus (:9090, scrape 15 s) ──► Grafana (:3001)
+```
+- **gnmic** sottoscrive i 7 router: contatori e stato porte (ogni 10 s), stato interfacce e IS-IS (on-change), statistiche IS-IS, BGP, LSP, tabella di routing (ogni 30 s).
+- **Prometheus** applica tre regole di registrazione: `interface_traffic_rate_in_bps`, `interface_traffic_rate_out_bps`, `interface_oper_state`.
+- **Grafana** (configurazione in `SMART-GRID-DEMO/configs/grafana/`): dashboard `smart-grid-mpls` (43 pannelli, è la home) e `network-telemetry`, con il plugin *flow panel*.
+- Il backend della dashboard (§7) interroga i router direttamente con `gnmic` sull'host, non passa da Prometheus.
+
+## 7. Dashboard Smart Grid
+
+`SmartGrid-Nokia-Dashboard/` — backend Node.js `ping-service.js` (porta **3000**, serve anche le pagine) e pagina principale `smart-grid.html`. Contenuto:
+- simulazione animata della rete elettrica (4 centrali, sottostazioni, alimentatori, città) legata allo stato della rete di telecomunicazione;
+- topologia MPLS live, con link guasti in rosso lampeggiante, popup di telemetria dei nodi (porte, interfacce, adiacenze IS-IS, Segment Routing);
+- pannello teleprotezione GOOSE con comandi Trip/Clear verso entrambi gli RTU;
+- **Fault simulation** (interruttore «ACCESS1-1 Node Isolation»): spegne le porte del nodo via gNMI (`POST /api/sim/port-state`);
+- pagine accessorie: `telemetry.html`, `network-topology.html`, `tpt-simulator.html`, `turbine.html`, `diagrams.html`, `index.html`.
+
+Dettagli, API e configurazione: `SmartGrid-Nokia-Dashboard/README.md` e `SmartGrid-Documento-Tecnico.md`. La configurazione è in `config.json` (nodi, IP, RTU, porte dei servizi).
+
+## 8. Traffico di fondo RTU1 ↔ RTU2
+
+Di suo la teleprotezione scambia solo il battito GOOSE (**~1,4 kbit/s** per direzione). Il daemon include un generatore di carico UDP (porta 61851, indipendente dal GOOSE).
+
+```bash
+cd SmartGrid-Nokia-Dashboard
+./scripts/traffic-load.sh profile high     # 10 Mbit/s per direzione (low = 2, medium = 6)
+./scripts/traffic-load.sh start 8 1472     # personalizzato: Mbit/s [byte per pacchetto]
+./scripts/traffic-load.sh status           # velocità misurate, perdita, ritardo, salute del GOOSE
+./scripts/traffic-load.sh measure 10       # controllo indipendente dai contatori di eth1
+./scripts/traffic-load.sh stop
+```
+Il carico è **attivo ora a 10 Mbit/s** (profilo `high`). Nelle prove la perdita è stata 0% per ore a ritmo costante; il contatore cumulativo dopo oltre un'ora segna 0,01–0,15% (qualche migliaio di pacchetti su milioni, probabilmente durante interventi sul lab). Il carico **non riparte da solo** dopo il riavvio dei container o dei daemon.
+
+**Limite misurato:** SR-SIM 25.10 inoltra al massimo **~1000 pacchetti/s per porta d'ingresso**, qualunque sia la dimensione del pacchetto o il numero di flussi (i pacchetti arrivano al container del router ma il piano dati ne conta 1000/s; le code non perdono nulla). Quindi la banda massima è `1000 × dimensione del pacchetto`: con le porte SAP da 1514 byte circa **12 Mbit/s**. Il limite è per porta, non per nodo (il traffico SCADA, che entra da un'altra porta, non ne risente).
+
+**Protezioni del generatore:** tetto a 900 pacchetti/s (il GOOSE passa dalla stessa porta e deve restare in grado di passare); si mette in pausa se il GOOSE tace per 10 s e riparte da solo dopo 5 s di GOOSE regolare (al massimo 3 volte in 10 minuti); uno stop esplicito è definitivo.
+
+**Per superare i 12 Mbit/s** servono pacchetti più grandi: alzare l'MTU delle porte SAP `1/1/c3/1` di ACCESS1-1 e ACCESS1-3 (ora 1514) e quella del servizio VPLS 100. Le porte di rete (8936) e le `eth1` degli RTU (9500) lo permettono già; con pacchetti da 9000 byte gli stessi 1000 pkt/s porterebbero ~70 Mbit/s. È una modifica di configurazione dei router, **non applicata**.
+
+Test del generatore (solo loopback, non toccano il lab): `python3 scripts/test_load_generator.py`.
+
+### Rilasciare un nuovo `tpt-daemon.py`
+1. Copiare **in place** il file nella cartella montata: `cat SmartGrid-Nokia-Dashboard/scripts/tpt-daemon.py > SMART-GRID-DEMO/scripts/tpt-daemon.py` (stesso inode, così il bind mount lo vede).
+2. Verificare **dentro** il container: `docker exec RTU1 md5sum /app/tpt-daemon.py` (e `grep` di una stringa nuova). `install-tpt.sh` non basta: salta la copia se il file esiste già.
+3. Riavviare i due daemon (un processo Python tiene in memoria il codice vecchio), con gli stessi argomenti di `network.yaml`:
+```bash
+docker exec RTU1 sh -c "pkill -f '^python3 /app/tpt-daemon.py'"
+docker exec -d RTU1 sh -c "nohup python3 /app/tpt-daemon.py --local 192.168.100.3 --peer 192.168.100.4 --api-port 8850 --auto-start --sim-telemetry >/tmp/tpt-daemon.log 2>&1 </dev/null &"
+# RTU2: --local 192.168.100.4 --peer 192.168.100.3
+```
+Il riavvio interrompe il GOOSE per qualche secondo e ferma il carico di fondo.
+
+## 9. Agentic IP Lab
+
+`/home/massimiliano/agentic-ip-lab/` — demo interattiva (Node.js ≥ 18, nessuna dipendenza) del ciclo di controllo agentico del white paper Appledore/Nokia: **intento → osserva → decidi (digital twin + guardrail) → agisci → verifica**, con approvazione umana, rollback ed escalation. Documentazione completa nel suo `README.md`.
+
+- **Modello:** `config.json` descrive i 7 router, gli 8 link, gli host e i due servizi (`S-TP`, `S-SCADA`); i test confrontano questa descrizione con `network.yaml` (`node bin/check-lab.js`).
+- **Scenari:** degrado ottico silenzioso (L3), taglio fibra (L4), change errato (L6), picco di traffico SCADA, nodo spento (SR1-ACC1).
+- **Iniezione reale sul lab** (attiva di default): quando l'interfaccia simula un guasto, viene eseguito sui router veri.
+
+| Guasto | Effetto reale |
+|---|---|
+| taglio fibra, change errato | `admin-state disable` delle due porte (gNMI) |
+| nodo spento | spegne tutte le porte del nodo, comprese le SAP verso RTU/SCADA (il management resta su) |
+| degrado ottico | perdita di pacchetti crescente (`tc netem`) sulle interfacce, poi perdita di segnale |
+| picco di traffico SCADA | `iperf3` SCADA → RTU1 in scala 1:100 (tetto 30 Mbit/s) |
+| metrica IS-IS dell'agente | scritta sui due router, cancellata al rollback |
+
+- **Sicurezza:** tutto è reversibile e tracciato in `agentic-ip-lab/.lab-state.json`; si toccano solo porte e metriche cambiate dal driver (una porta già spenta dall'operatore non viene toccata né riaccesa). Reset, «Ripara» e l'uscita del server (`SIGINT`/`SIGTERM`) ripristinano il lab; all'avvio vengono annullati i residui di un'esecuzione interrotta. Non esegue mai `docker stop` né `admin save`. Dopo un crash: `node bin/restore-lab.js` (o `--force`). `CLAB_EXEC=0 node server.js` = prova a secco, senza comandi.
+- **Stato attuale:** il server sulla porta 3100 è in modalità **reale**.
+- **Interazioni da conoscere:** l'interruttore *Fault simulation* della dashboard e Agentic IP Lab agiscono entrambi sull'`admin-state` delle porte: non usarli insieme sugli stessi link. Se un guasto isola gli RTU per più di 10 s, il generatore di carico (§8) si mette in pausa e riparte da solo a GOOSE ripristinato.
+- **Interfaccia:** nello stile della dashboard Smart Grid (carta grigio-beige, Archivo + IBM Plex Mono), con stepper del ciclo di controllo, telemetria del link selezionato con le soglie dell'agente e scheda «Lab reale» con ogni comando eseguito.
+
+## 10. Avvio, arresto, ripristino
+
+### Avvio completo
+```bash
+cd /home/massimiliano/SMART-GRID-LAB/SMART-GRID-DEMO
+bash start-lab.sh                 # clab deploy + avvio di ping-service.js (porta 3000, log /tmp/ping-service.log)
+bash start-lab.sh --redeploy      # prima distrugge il lab (clab destroy --cleanup), poi lo ricrea
+```
+Poi, a mano:
+```bash
+cd ../SmartGrid-Nokia-Dashboard && ./scripts/traffic-load.sh profile high    # traffico di fondo (§8)
+cd /home/massimiliano/agentic-ip-lab && node server.js                         # Agentic IP Lab sulla 3100
+```
+Gli IP sono fissi e i daemon degli RTU partono da soli (`exec` in `network.yaml`); i router impiegano alcuni minuti ad avviarsi.
+
+### Verifica rapida
+```bash
+docker ps --format '{{.Names}}\t{{.Status}}'                  # 14 container del lab
+ssh admin@192.168.30.11 'show router isis 1 adjacency'        # adiacenze attese: dc 2, aggregazione 3, accesso 2
+./scripts/traffic-load.sh status                              # RTU: GOOSE e carico
+node /home/massimiliano/agentic-ip-lab/bin/check-lab.js       # modello dell'agente allineato a network.yaml
+```
+
+### Configurazione e persistenza
+- La configurazione di avvio dei router è in `SMART-GRID-DEMO/clab-Smart-Grid/<nodo>/A/config/cf3/config.cfg`. **Le modifiche non salvate (`admin save`) si perdono al riavvio del router.**
+- ⚠ `clab destroy --cleanup` (usato da `start-lab.sh --redeploy`) rimuove la cartella del lab: fai prima una copia di `clab-Smart-Grid/` se contiene configurazioni salvate che vuoi conservare.
+- Per le modifiche permanenti: modificare la configurazione, poi `admin save` su ogni nodo toccato.
+
+### Arresto
+```bash
+cd SMART-GRID-DEMO && sudo clab destroy -t network.yaml --cleanup     # attenzione: vedi sopra
+```
+Prima di fermare Agentic IP Lab con un guasto attivo usa `SIGTERM` (non `kill -9`): ripristina il lab prima di uscire.
+
+## 11. Limiti e anomalie note
+
+| Tema | Cosa | Effetto / cosa fare |
+|---|---|---|
+| **Licenza** | la licenza SR-SIM (`license.txt`, «Standard», `TiMOS-[BC]-25.*`) **scade il 12 novembre 2026** (`show system license`) | dopo la scadenza i router non ripartono: rinnovarla prima |
+| Prestazioni | ~1000 pacchetti/s per porta d'ingresso (§8) | banda massima ~12 Mbit/s con pacchetti da 1514 byte |
+| Segment Routing | **SR1-ACC2 non ha il Node-SID** sull'interfaccia `system` (SR1-ACC1 ha 20003) | i tunnel SR verso SR1-ACC2 non sono utilizzabili |
+| Nomi interfaccia | su SR1-ACC2 l'interfaccia `TO-DC1` è collegata a **dc2**; su SR1-ACC1 l'interfaccia verso ACCESS1-1 si chiama `TO-ACCESS-1-1` (con trattino in più) | solo estetico, ma attenzione negli script che usano i nomi |
+| Servizio SCADA di RTU2 | RTU2 ha `eth2` 192.168.200.10/29 ma ACCESS1-3 non ha la VPRN 200 | la gamba SCADA di RTU2 non è servita; il SCADA parla solo con RTU1 |
+| IS-IS | sui dc esiste un'istanza `isis 0` vuota | usare sempre l'istanza **1** nei comandi e nei path gNMI |
+| Etichette | nella mappa MPLS di `smart-grid.html` e in `diagrams.html` RTU1 e RTU2 hanno gli IP di management **scambiati** (reali: RTU1 `.6`, RTU2 `.7`; `telemetry.html` è corretto) | solo documentazione a video |
+| Script obsoleti | `SmartGrid-Nokia-Dashboard/scripts/update-ips.sh` ha una mappatura di un lab precedente (`DC-1`, `leaf-…`) e non serve più: gli IP sono fissi | ignorarlo |
+| Copie del daemon | `SMART-GRID-DEMO/script/tpt-daemon.py` (singolare) è una copia vecchia non usata | usare solo `scripts/` (§5, §8) |
+| README della dashboard | contiene indicazioni datate (`update-ips.sh`, apertura del file locale) | la pagina è servita da http://172.18.172.179:3000/smart-grid.html |
+| Rete dei container | i container non hanno accesso diretto a Internet; `network.yaml` usa il proxy `http://135.245.192.7:8000` per `apk` | per installare pacchetti serve il proxy |
+| Privilegi | `tc` e `nsenter` richiedono `sudo` senza password (presente) | necessario per la perdita di pacchetti (`netem`) di Agentic IP Lab |
+
+## 12. Problemi frequenti
+
+| Sintomo | Causa probabile | Rimedio |
+|---|---|---|
+| La dashboard mostra tutto offline o «Backend checking…» | `ping-service.js` fermo | da `SmartGrid-Nokia-Dashboard/`: `NO_PROXY=localhost,127.0.0.1,192.168.30.*,192.168.100.*,192.168.200.* nohup node ping-service.js > /tmp/ping-service.log 2>&1 &` (`start-lab.sh` rifà anche il deploy del lab) |
+| `peer_alive: false` sugli RTU | GOOSE interrotto (porta spenta, nodo isolato, daemon fermo) | controllare le porte `1/1/c3/1`; `docker exec RTU1 ps` |
+| Il carico di fondo è a zero | si è fermato (restart dei daemon, pausa per GOOSE perso, stop esplicito) | `./scripts/traffic-load.sh status` poi `profile high` |
+| Un link resta «giù» dopo una prova | guasto iniettato non ripristinato (crash) | `node /home/massimiliano/agentic-ip-lab/bin/restore-lab.js --force` |
+| `gnmic` risponde «tls: first record does not look like a TLS handshake» | manca `--insecure` | usare `--insecure` (e `skip-verify` non basta) |
+| Metrica o configurazione sparite dopo un riavvio | non era stato fatto `admin save` | rifare la modifica e salvare |
+| Nuovo `tpt-daemon.py` che «non fa effetto» | il container esegue la copia di `SMART-GRID-DEMO/scripts/` o il processo non è stato riavviato | vedi «Rilasciare un nuovo `tpt-daemon.py`» |
+
+## 13. Struttura delle cartelle
+
+```
+SMART-GRID-LAB/
+├── README.md                          questo file
+├── SMART-GRID-DEMO/                   definizione e stato del lab containerlab
+│   ├── network.yaml                   topologia (fonte di verità), host, telemetria
+│   ├── start-lab.sh                   deploy del lab + avvio del backend della dashboard
+│   ├── license.txt                    licenza SR-SIM (scade il 12/11/2026)
+│   ├── gnmic.yaml                     sottoscrizioni gNMI
+│   ├── configs/prometheus, configs/grafana   configurazione di Prometheus e Grafana
+│   ├── scada-simulator/               IEC 104: server RTU, client SCADA, failover (montato in /opt/scada)
+│   ├── scripts/tpt-daemon.py          daemon realmente eseguito dagli RTU (montato in /app)
+│   ├── clab-Smart-Grid/               stato del lab: config salvate, inventari ansible/nornir
+│   └── network.drawio, *.svg          diagrammi della topologia
+└── SmartGrid-Nokia-Dashboard/         dashboard web e backend
+    ├── ping-service.js                backend (porta 3000): ping, gNMI, TPT, simulazione guasti
+    ├── smart-grid.html / smart-grid.js / turbine-*.{js,css}   pagina principale
+    ├── telemetry.html, network-topology.html, tpt-simulator.html, diagrams.html, …   pagine accessorie
+    ├── config.json                    nodi, IP, RTU e servizi
+    ├── scripts/tpt-daemon.py          sorgente del daemon (da copiare in SMART-GRID-DEMO/scripts)
+    ├── scripts/traffic-load.sh        traffico di fondo RTU1 ↔ RTU2
+    ├── scripts/test_load_generator.py test del generatore di carico (loopback)
+    ├── scripts/install-tpt.sh         installazione dei daemon (vedi §8 per i limiti)
+    ├── README.md                      documentazione della dashboard
+    └── SmartGrid-Documento-Tecnico.md documento tecnico
+
+/home/massimiliano/agentic-ip-lab/     Agentic IP Lab (agente AI, twin, iniezione reale)
+```

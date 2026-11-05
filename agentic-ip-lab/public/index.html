@@ -1,0 +1,739 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>Agentic IP Lab · Smart Grid</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
+/* ============ Stile della dashboard Smart Grid (smart-grid.css): carta grigio-beige, linee nere sottili, Archivo + IBM Plex Mono.
+   Colori di servizi e stati validati su carta e fasce (validate_palette: ΔE ≥ 28, segni ≥ 3:1); gli stati hanno SEMPRE icona + parola. */
+:root{
+  --sans:'Archivo',system-ui,-apple-system,"Segoe UI",sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  --page:#e8e6e1; --surface:#f2f0eb; --surface-2:#e4e1db; --tier:#e0ded8; --ink:#1a1a1a; --ink-2:#4a4a4a; --ink-3:#6a6a6a;
+  --hair:#c9c5bb; --axis:#b5b0a5; --ctl:#3a3a3a; --ochre:#7a5a1a;
+  --accent:#4a4a68; --on-accent:#f2f0eb; --link:#4a4a68; --focus:#4a4a68;
+  --tp:#7b5fd9; --scada:#a8741a;
+  --k-core:#6a6a8a; --k-agg:#7a6aa8; --k-acc:#3f8a74;
+  --good:#3f7a5a; --warn:#9a7414; --serious:#b4541f; --crit:#c0303a;
+  --crit-tint:rgba(192,48,58,.10); --warn-tint:rgba(154,116,20,.13); --wash:rgba(74,74,104,.10);
+  --device:#141c26; --led:#3dbb8a; --ledoff:#dc3545;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 var(--sans)}
+h1,h2,h3,p,ul,ol,dl,dd,figure{margin:0;padding:0}ul,ol{list-style:none}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.skip{position:absolute;left:8px;top:-80px;z-index:60;background:var(--ink);color:var(--page);padding:10px 14px;font-weight:600}
+.skip:focus{top:8px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:2px}
+button,select{font:inherit;color:inherit}
+small,.sm{font-size:12px}
+.mut{color:var(--ink-2)}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:var(--mono)}
+.eyebrow{font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ochre)}
+
+/* ---------- intestazione ---------- */
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 36px;padding:28px 48px 18px;border-bottom:1px solid var(--ink)}
+@media (max-width:1100px){header.top{padding:20px}}
+header.top .ttl{border-left:4px solid var(--ink);padding-left:16px}
+header.top h1{font:300 40px/1.1 var(--sans);letter-spacing:-.015em}
+header.top p{font-size:13px;color:var(--ink-2);margin-top:4px;max-width:70ch}
+.sp{flex:1}
+.stat{display:flex;flex-direction:column;gap:3px}
+.stat .l{font:500 12px var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2)}
+.stat .v{font:500 14px var(--mono);min-height:24px;display:flex;align-items:center;gap:8px}
+.led{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c,var(--ink-3))}
+.led.good{--c:var(--good)}.led.warn{--c:var(--warn)}.led.crit{--c:var(--crit)}
+
+/* ---------- controlli ---------- */
+.btn{min-height:40px;padding:0 16px;border-radius:2px;border:1px solid var(--ctl);background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.btn:hover{background:rgba(26,26,26,.07)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--page)}
+.btn.pri:hover{background:#000}
+.btn i,.pill i,.tag i{font-style:normal}
+select{min-height:40px;border:1px solid var(--ctl);border-radius:2px;background:var(--surface);padding:0 10px;font:13px var(--mono)}
+.seg{display:inline-flex;border:1px solid var(--ctl);border-radius:2px;overflow:hidden}
+.seg button{min-height:40px;padding:0 16px;border:0;background:transparent;cursor:pointer;font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.seg button+button{border-left:1px solid var(--ctl)}
+.seg button[aria-checked="true"]{background:var(--ink);color:var(--page)}
+.seg button:not([aria-checked="true"]):hover{background:rgba(26,26,26,.07)}
+.sw{display:inline-flex;align-items:center;gap:10px;min-height:40px;padding:0;background:transparent;border:0;cursor:pointer;font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase}
+.sw .trk{width:44px;height:24px;border-radius:12px;border:1px solid var(--ctl);background:var(--surface-2);position:relative}
+.sw .trk::after{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--ink-2);transition:transform .15s}
+.sw[aria-checked="true"] .trk{background:var(--ink);border-color:var(--ink)}
+.sw[aria-checked="true"] .trk::after{transform:translateX(20px);background:var(--page)}
+
+/* ---------- layout ---------- */
+.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(380px,1fr);gap:24px;padding:24px 48px 48px;max-width:1760px;margin:0 auto;align-items:start}
+@media (max-width:1100px){.layout{padding:16px 20px 32px}}
+.col{display:flex;flex-direction:column;gap:24px;min-width:0}
+@media (max-width:1100px){.layout{display:flex;flex-direction:column;align-items:stretch}.col{display:contents}.card,.kpis{max-width:100%}}
+.card{background:var(--surface);border:1px solid var(--hair);border-radius:4px;padding:20px;min-width:0}
+.card>h2,.cardh{font:400 17px var(--sans);letter-spacing:.05em;text-transform:uppercase;margin:0 0 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hint{font-size:12px;color:var(--ink-2)}
+
+/* ---------- pill e tag di stato: icona colorata + parola in inchiostro ---------- */
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:0 10px;border-radius:99px;border:1px solid var(--hair);background:var(--surface-2);font:500 12px var(--mono);letter-spacing:.04em;color:var(--ink);white-space:nowrap}
+.pill i{color:var(--c,var(--ink-2));font-size:12px;line-height:1}
+.pill.good{--c:var(--good)}.pill.warn{--c:var(--warn)}.pill.serious{--c:var(--serious)}.pill.crit{--c:var(--crit)}.pill.info{--c:var(--accent)}
+.tag{display:inline-flex;align-items:center;min-height:20px;padding:0 7px;border-radius:2px;background:var(--surface-2);border:1px solid var(--hair);font:500 12px var(--mono);letter-spacing:.04em;color:var(--ink-2)}
+
+/* ---------- KPI ---------- */
+.kpis{display:grid;grid-template-columns:minmax(220px,1.3fr) repeat(3,minmax(120px,1fr));gap:0;border:1px solid var(--hair);background:var(--surface)}
+@media (max-width:720px){.kpis{grid-template-columns:1fr 1fr 1fr}.kpis .hero{grid-column:1/-1}}
+.hero,.tile{padding:16px 20px;border-left:1px solid var(--hair)}
+.hero{border-left:0}
+.hero .hv{font:300 60px/1.05 var(--sans);letter-spacing:-.02em}
+.hero .hl,.tile .tl{font:500 12px var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);margin:2px 0 8px}
+.tile .tl{margin:0 0 6px}
+.tile .tv{font:600 28px/1.15 var(--mono)}
+.tile .ts{font-size:12px;color:var(--ink-2);margin-top:2px}
+
+/* ---------- scenari ---------- */
+.scn-list{display:flex;flex-direction:column;gap:8px}
+.scn{display:grid;grid-template-columns:36px 1fr auto;gap:4px 12px;align-items:center;padding:12px;border:1px solid var(--hair);border-radius:2px;background:var(--surface-2)}
+.scn .ic{grid-row:1/3;width:36px;height:36px;border-radius:2px;border:1px solid var(--ctl);display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--ink)}
+.scn b{font-weight:600}.scn .d{font-size:12px;color:var(--ink-2);grid-column:2}
+.scn .go{grid-column:3;grid-row:1/3;display:flex;gap:8px;align-items:center}
+@media (max-width:520px){.scn{grid-template-columns:36px 1fr}.scn .go{grid-column:1/-1;grid-row:auto}}
+.faults{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.fchip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 6px 0 12px;border:1px solid var(--crit);border-radius:2px;background:var(--crit-tint);cursor:pointer;font:13px var(--sans)}
+.fchip span.x{min-height:28px;display:inline-flex;align-items:center;padding:0 10px;border-radius:2px;background:var(--surface);border:1px solid var(--ctl);font:500 12px var(--mono);letter-spacing:.06em;text-transform:uppercase}
+
+/* ---------- mappa: fasce per livello, apparati scuri con LED, collegamenti sottili (come la dashboard Smart Grid) ---------- */
+.map-scroll{overflow-x:auto}
+.map{min-width:740px;color:var(--ink)}
+.map svg{display:block;width:100%;height:auto}
+.map text{font-family:var(--mono);fill:var(--ink);paint-order:stroke;stroke:var(--tier);stroke-width:4px;stroke-linejoin:round}
+.map .chipt{stroke:none}
+.band{fill:var(--tier)}
+.tl1{font-size:13px;font-weight:600;letter-spacing:.1em;fill:var(--ink-2)!important}.tl2{font-size:13px;fill:var(--ink-2)!important}
+.dev{fill:var(--device);stroke:#2b3a4d;stroke-width:1}
+.node.core .dev{stroke:#6a6a8a;stroke-width:1.5}
+.node.down .dev{stroke:var(--ledoff);stroke-width:2.5}
+.port{fill:var(--led);opacity:.85}.slot{fill:#222d3b}
+.led-on{fill:var(--led)}.node.down .led-on,.host.down .led-on{fill:var(--ledoff)}
+.xmark{stroke:var(--ledoff);stroke-width:3;stroke-linecap:round;fill:none}
+.nn{font-size:13.5px;font-weight:600;text-anchor:middle}.ns{font-size:13px;text-anchor:middle;fill:var(--ink-2)!important}
+.nd{font-size:13px;font-weight:600;text-anchor:middle;letter-spacing:.06em}
+.host .dev{fill:#1b2430}.hn{font-size:13.5px;font-weight:600;text-anchor:middle}
+.acc{stroke:var(--ink-3);stroke-width:1.3;stroke-dasharray:3 4;fill:none}
+.lk{fill:none;stroke-linecap:round}
+.hit{stroke:transparent;stroke-width:22;fill:none}
+.el{cursor:pointer;outline:none}
+.ring{fill:none;stroke:var(--focus);stroke-width:3;opacity:0;pointer-events:none}
+.el:focus-visible .ring{opacity:1}
+.selring{stroke:var(--accent);opacity:.35;fill:none;stroke-linecap:round;pointer-events:none}
+.ov{fill:none;stroke-linecap:round;pointer-events:none}
+.chipbg{fill:var(--surface);stroke-width:1.3}.chipt{font-size:13px;text-anchor:middle}
+.chip g{cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:14px;font-size:12px;color:var(--ink-2)}
+.legend .lgi{display:inline-flex;align-items:center;gap:6px}
+.legend .lg{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;flex-basis:100%}.legend .lg b{font:500 12px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink);min-width:74px}
+.legend svg{width:34px;height:10px;display:inline-block}
+
+/* ---------- tabelle ---------- */
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th{font:500 12px var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);text-align:left;padding:6px 8px;border-bottom:1px solid var(--ink);white-space:nowrap}
+.tbl td{padding:10px 8px;border-bottom:1px solid var(--hair);vertical-align:top}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .rowbtn{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;flex-direction:column;gap:2px;min-height:40px;padding:2px 8px;margin:-2px -8px;border-radius:2px;border:1px solid transparent}
+.tbl .rowbtn:hover{background:var(--surface-2)}
+.tbl .rowbtn[aria-pressed="true"]{border-color:var(--ink);background:var(--wash)}
+.tbl .rowbtn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.tbl.scroll{display:block;overflow-x:auto}
+.tun{margin-top:18px;border-top:1px solid var(--hair);padding-top:14px}
+.tun h3{font:500 12px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink);margin:0 0 8px}
+.tun h3+.chg,.tn-list+h3{margin-top:16px}
+.tn{border:1px solid var(--hair);border-left:3px solid var(--ink);border-radius:2px;padding:8px 12px;margin-bottom:8px;background:var(--surface-2)}
+.tn.new{border-left-color:var(--warn)}
+.tn .hd{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px}
+.tn .ln{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;margin-top:6px;font-size:12px}
+.tn .ln .k{color:var(--ink-2)}
+.chg{list-style:none;margin:0;padding:0}
+.chg li{display:grid;grid-template-columns:56px minmax(0,1fr);gap:2px 12px;padding:8px 0;border-bottom:1px solid var(--hair);font-size:12px}
+.chg li:last-child{border-bottom:0}
+.chg .pill,.tn .pill{white-space:normal;max-width:100%}
+.tn .ln .k{min-width:0;flex-basis:150px}
+.chg .t{font:500 12px var(--mono);color:var(--ink-2)}
+.chg .row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.path{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center;font-size:12px}
+.path b{font:500 12px var(--mono)}.path span{color:var(--ink-2)}
+.meter{height:8px;border-radius:0;background:var(--surface-2);border:1px solid var(--hair);width:100%;min-width:90px;overflow:hidden;margin-top:4px}
+.meter>i{display:block;height:100%;background:var(--c,var(--good))}
+.sw-s1,.sw-s2{display:inline-block;width:22px;height:0;border-top:3px solid var(--tp);vertical-align:middle;margin-right:6px}
+.sw-s2{border-top:3px dotted var(--scada)}
+
+/* ---------- agente ---------- */
+.toolbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-bottom:6px}
+.toolbar .lab{font-size:12px;color:var(--ink-2);display:block;margin-bottom:2px}
+.inc{border:1px solid var(--ctl);border-radius:2px;margin-top:14px;overflow:hidden;background:var(--surface)}
+.inc>button.h{all:unset;box-sizing:border-box;width:100%;display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface-2);cursor:pointer;min-height:48px}
+.inc>button.h:hover{filter:brightness(.97)}
+.inc>button.h:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.inc .h b{flex:1;font:600 13px var(--mono);letter-spacing:.02em}
+.loop{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px 4px;align-items:center}
+.stg{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 10px;border-radius:99px;border:1px solid var(--hair);font:500 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ink-2)}
+.stg i{font-style:normal;width:16px;text-align:center}
+.stg.done{color:var(--ink);background:var(--surface-2)}
+.stg.done i{color:var(--good)}
+.stg.cur{color:var(--ink);border-color:var(--ink);background:var(--wash)}
+.stg.omit{text-decoration:line-through;opacity:.85}
+.stg.cur i{color:var(--ink)}
+.arrow{color:var(--ink-2);font-size:12px}
+.steps{padding:4px 12px 8px}
+.step{display:grid;grid-template-columns:28px 1fr;gap:10px;padding:10px 0;border-top:1px solid var(--hair)}
+.step:first-child{border-top:0}
+.step .n{width:28px;height:28px;border-radius:50%;border:1px solid var(--ctl);display:flex;align-items:center;justify-content:center;font:600 12px var(--mono)}
+.step h3{margin:0;font-size:14px;font-weight:600;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.step h3 small{font-weight:400;color:var(--ink-2)}
+.step p{margin:2px 0 0;max-width:72ch}
+.calls{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.call{font:12px var(--mono);background:var(--surface-2);border:1px solid var(--hair);border-radius:2px;padding:1px 7px;color:var(--ink)}
+.chk{margin-top:6px;display:grid;gap:2px;font-size:13px}.chk li{display:flex;gap:8px}
+.chk i{font-style:normal;font-weight:700;width:16px}.chk .ok i{color:var(--good)}.chk .ko i{color:var(--crit)}
+.twin{margin-top:6px;display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px}
+.twin div{background:var(--surface-2);border:1px solid var(--hair);border-radius:2px;padding:6px 10px;font-size:13px}
+.twin b{display:block;font:600 14px var(--mono)}
+.appr{margin:8px 12px 12px;padding:14px;border:1px solid var(--warn);border-radius:2px;background:var(--warn-tint)}
+.appr p{margin-bottom:8px}.appr .row{display:flex;gap:8px;flex-wrap:wrap}
+.appr details{margin-top:8px;font-size:12px}.appr code{font:12px var(--mono);word-break:break-all}
+.empty{color:var(--ink-2);padding:14px;border:1px dashed var(--ctl);border-radius:2px;text-align:center}
+
+/* ---------- dettaglio, grafici ---------- */
+.dtools{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:end;margin:-4px 0 12px}
+.dtools label{display:flex;flex-direction:column;font-size:12px;color:var(--ink-2);gap:2px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.chart{position:relative;border:1px solid var(--hair);border-radius:2px;padding:10px 10px 2px}
+.chart h3{font:500 12px var(--sans);letter-spacing:.09em;text-transform:uppercase;display:flex;justify-content:space-between;gap:8px}
+.chart h3 span{font:400 12px var(--mono);letter-spacing:0;text-transform:none;color:var(--ink-2)}
+.chart svg{display:block;width:100%;touch-action:pan-y}
+.chart text{font:12px var(--mono);fill:var(--ink-2)}
+.chart .val{fill:var(--ink);font-weight:600}
+.chart .g{stroke:var(--hair);stroke-width:1}.chart .ax{stroke:var(--axis);stroke-width:1}
+.chart .ln{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .ar{fill:var(--wash);stroke:none}
+.chart .rf{stroke:var(--ink-2);stroke-width:1;stroke-dasharray:4 3}
+.chart .mk{stroke:var(--ink-2);stroke-width:1}
+.chart .cx{stroke:var(--ink-2);stroke-width:1}
+.chart .dot{fill:var(--accent);stroke:var(--surface);stroke-width:2}
+.chart .tip{position:absolute;pointer-events:none;z-index:5;background:var(--surface);border:1px solid var(--ctl);border-radius:2px;padding:4px 8px;font:12px var(--mono);white-space:nowrap}
+.chart .tip b{font-size:14px}
+.chartwrap:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.onto{margin-top:14px}
+.onto .ohead{display:flex;gap:8px;align-items:center;margin-bottom:8px}
+.attrs{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 16px;font-size:13px}
+.attrs div{display:flex;flex-direction:column}
+.attrs dt{font:500 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2)}.attrs dd{overflow-wrap:anywhere;font:13px var(--mono)}
+.rels{margin-top:10px;display:grid;gap:6px}
+.rels li{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.rels .rn{font-size:12px;color:var(--ink-2);min-width:116px}
+.chipb{min-height:40px;padding:0 12px;border:1px solid var(--ctl);border-radius:2px;background:var(--surface);cursor:pointer;font:12px var(--mono)}
+.chipb:hover{background:var(--surface-2)}
+
+/* ---------- registro a schede ---------- */
+.tabs{display:flex;gap:4px;flex-wrap:wrap;border-bottom:1px solid var(--ink);margin:-4px 0 10px}
+.tabs button{min-height:40px;padding:0 12px;border:0;border-bottom:3px solid transparent;background:transparent;cursor:pointer;font:500 12px var(--mono);letter-spacing:.07em;text-transform:uppercase;color:var(--ink-2)}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--ink)}
+.tabs button:hover{color:var(--ink)}
+.log{max-height:300px;overflow:auto;font-size:13px}
+.log li{display:grid;grid-template-columns:54px 1fr;gap:4px 10px;padding:6px 2px;border-bottom:1px solid var(--hair)}
+.log li:last-child{border-bottom:0}
+.log .t{font:12px var(--mono);color:var(--ink-2)}
+.log .m{font:12px var(--mono);overflow-wrap:anywhere}
+.think{margin-top:6px;font-size:12px;color:var(--ink-2)}.think summary{cursor:pointer;min-height:24px;display:flex;align-items:center}.think p{margin-top:4px;font-style:italic}
+.tk{padding:8px 0 8px 12px;border-left:3px solid var(--accent);margin-bottom:8px}
+.tk.escalated{border-color:var(--warn)}.tk.resolved{border-color:var(--good)}
+
+/* ---------- centro allarmi ---------- */
+.ac-sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));border:1px solid var(--hair);margin-bottom:16px}
+.ac-sum>div{padding:12px 16px;border-left:1px solid var(--hair)}.ac-sum>div:first-child{border-left:0}
+.ac-sum .v{font:600 28px/1.15 var(--mono)}.ac-sum .l{font:500 12px var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2)}.ac-sum .s{font-size:12px;color:var(--ink-2)}
+.ac-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;margin-bottom:16px}
+@media (max-width:900px){.ac-grid{grid-template-columns:1fr}}
+.ac-grid h3{font:500 12px var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2);margin-bottom:8px}
+.lay{display:grid;grid-template-columns:104px 1fr 34px;gap:8px;align-items:center;min-height:26px;font:12px var(--mono)}
+.lay .bar{height:12px;background:var(--surface-2);border:1px solid var(--hair)}.lay .bar i{display:block;height:100%;background:var(--accent)}
+.lay.zero{color:var(--ink-3)}.lay .n{text-align:right;font-weight:600}
+.ac-tools{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin-bottom:10px}
+.ac-tools label{display:flex;flex-direction:column;gap:3px;font:500 12px var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2)}
+.ac-tools input[type=search]{min-height:40px;border:1px solid var(--ctl);border-radius:2px;background:var(--surface);padding:0 10px;font:13px var(--mono);min-width:200px}
+.ac-wrap{max-height:460px;overflow:auto;border:1px solid var(--hair)}
+.ac-wrap .tbl th{position:sticky;top:0;background:var(--surface);z-index:1}
+.ac-wrap .tbl td{padding:7px 8px}
+.ac-wrap tr.clr td{color:var(--ink-3)}
+.ac-wrap .tx{overflow-wrap:anywhere}
+.ac-note{margin-top:10px;font-size:13px;color:var(--ink-2);max-width:90ch}
+
+@media (prefers-reduced-motion:no-preference){
+  .stg.cur i{animation:pulse 1.4s ease-in-out infinite}
+  @keyframes pulse{50%{opacity:.35}}
+}
+@media (forced-colors:active){.pill,.tag,.stg,.fchip,.btn{border:1px solid CanvasText}.nb,.lk{stroke:CanvasText}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Vai al contenuto</a>
+<header class="top">
+  <div class="ttl">
+    <h1>Agentic IP Lab</h1>
+    <p>Ciclo di controllo agentico sul lab containerlab «Smart-Grid»: intento → osserva → decidi → agisci → verifica</p>
+  </div>
+  <div class="sp"></div>
+  <div class="stat"><span class="l">Tempo simulato</span><span class="v num" id="clk">t = 0 s</span></div>
+  <div class="stat"><span class="l">Lab reale</span><span class="v" id="realst" role="status">—</span></div>
+  <button class="btn" id="reset" type="button"><span aria-hidden="true">↺</span> Reset</button>
+</header>
+<div class="sr" role="status" aria-live="polite" id="live"></div>
+
+<main id="main" class="layout" tabindex="-1">
+  <div class="col">
+    <section id="kpi" class="kpis" style="order:1" aria-label="Sintesi dello stato"></section>
+
+    <section class="card" style="order:3" aria-labelledby="h-map">
+      <h2 id="h-map">Topologia e servizi <span class="hint" id="maphint">Clic o Invio su un nodo o un link per telemetria e ontologia</span></h2>
+      <div class="map-scroll" role="region" aria-label="Mappa della rete (scorri in orizzontale su schermi stretti)" tabindex="0">
+        <div class="map"><svg id="topo" viewBox="0 0 800 470" role="group" aria-label="Topologia della rete Smart-Grid"></svg></div>
+      </div>
+      <ul class="legend" id="legend"></ul>
+      <div class="tun">
+        <h3 id="h-tun">Tunnel e LSP attivi</h3>
+        <div id="tun" class="tn-list"></div>
+        <h3 id="h-chg">Cambi di percorso</h3>
+        <ol id="chg" class="chg" aria-labelledby="h-chg"></ol>
+      </div>
+    </section>
+
+    <section class="card" style="order:4" aria-labelledby="h-svc">
+      <h2 id="h-svc">Servizi e intenti</h2>
+      <table class="tbl scroll" id="svc"></table>
+    </section>
+
+    <section class="card" style="order:6" aria-labelledby="h-det">
+      <h2 id="h-det">Dettaglio · <span id="detTitle" style="text-transform:none;letter-spacing:.02em">—</span></h2>
+      <div class="dtools">
+        <label>Elemento<select id="detSel" aria-label="Elemento da esaminare"></select></label>
+        <button class="btn" id="tview" type="button" aria-pressed="false" hidden>Vista tabella</button>
+      </div>
+      <div id="tele"></div>
+      <div id="onto" class="onto"></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card" style="order:2" aria-labelledby="h-scn">
+      <h2 id="h-scn">Inietta un guasto</h2>
+      <p class="hint" id="realhint" style="margin:-6px 0 12px"></p>
+      <div class="scn-list" id="scn"></div>
+      <div class="faults"><span class="hint">Guasti attivi:</span><span id="active" style="display:contents"></span></div>
+    </section>
+
+    <section class="card" style="order:5" aria-labelledby="h-ag">
+      <h2 id="h-ag">Agente</h2>
+      <div class="toolbar">
+        <div><span class="lab" id="autlab">Livello di autonomia</span>
+          <div class="seg" id="aut" role="radiogroup" aria-labelledby="autlab">
+            <button type="button" role="radio" data-l="observe">Osserva</button>
+            <button type="button" role="radio" data-l="propose">Proponi</button>
+            <button type="button" role="radio" data-l="auto">Auto</button>
+          </div></div>
+        <div><span class="lab" id="brnlab">Cervello</span>
+          <div class="seg" id="brn" role="radiogroup" aria-labelledby="brnlab">
+            <button type="button" role="radio" data-m="deterministic">Deterministico</button>
+            <button type="button" role="radio" data-m="claude">Claude</button>
+          </div></div>
+        <div><span class="lab" id="enalab">Agente</span>
+          <button class="sw" id="ena" type="button" role="switch" aria-labelledby="enalab enatxt"><span class="trk" aria-hidden="true"></span><span id="enatxt">Attivo</span></button></div>
+      </div>
+      <p class="hint" id="autdesc" style="margin-bottom:4px"></p>
+      <p class="hint" id="brndesc" style="margin-bottom:4px" role="status"></p>
+      <div id="agent"></div>
+    </section>
+
+    <section class="card" style="order:7" aria-labelledby="h-log">
+      <h2 id="h-log">Registro</h2>
+      <div class="tabs" role="tablist" aria-label="Registri" id="tabs"></div>
+      <div id="logbody" role="tabpanel" tabindex="0" aria-live="off"></div>
+    </section>
+  </div>
+  <section class="card" id="ac" style="order:8;grid-column:1/-1" aria-labelledby="h-ac">
+    <h2 id="h-ac">Centro allarmi <span class="hint">tutti gli allarmi grezzi che un operatore dovrebbe leggere e correlare a mano</span></h2>
+    <div class="ac-sum" id="ac-sum"></div>
+    <div class="ac-grid"><div><h3>Allarmi attivi per livello della pila</h3><div id="ac-lay"></div></div><div><h3>Allarmi generati negli ultimi 60 s</h3><div id="ac-tl"></div></div></div>
+    <div class="ac-tools">
+      <label>Stato<select id="af-st"><option value="active">Attivi</option><option value="all">Tutti</option><option value="cleared">Chiusi</option></select></label>
+      <label>Gravità<select id="af-sev"><option value="">Tutte</option><option value="critical">Critica</option><option value="major">Maggiore</option><option value="minor">Minore</option><option value="warning">Avviso</option></select></label>
+      <label>Livello<select id="af-lay"><option value="">Tutti</option></select></label>
+      <label>Tipo<select id="af-kind"><option value="">Tutti</option><option value="root">Segnali di partenza</option><option value="sym">Sintomi a cascata</option></select></label>
+      <label>Cerca<input type="search" id="af-q" placeholder="nodo, link, servizio…" aria-label="Cerca negli allarmi"></label>
+    </div>
+    <div class="ac-wrap" id="ac-tbl" role="region" aria-label="Elenco degli allarmi" tabindex="0"></div>
+    <p class="ac-note" id="ac-note"></p>
+  </section>
+</main>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nf=(v,d=1)=>v==null?'—':Number(v).toLocaleString('it-IT',{maximumFractionDigits:d});
+const post=(p,b)=>fetch(p,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(b||{})}).then(r=>r.json());
+
+let S=null,A=null,CFG=null;
+const sel={type:'link',id:null,auto:true};
+const HIST=new Map(), ENT=new Map(), BASEP={}, openInc={};
+let hoverT=null, tview=false, tab='tools', lastT=-1, lastAnn='';
+
+/* ---------- aiuti di rendering: niente perdita del focus a ogni tick ---------- */
+function setHTML(el,html){
+  if(el._h===html)return; el._h=html;
+  const a=document.activeElement, key=a&&el.contains(a)?(a.dataset.k||null):null, inside=!!key;
+  el.innerHTML=html;
+  if(inside){const n=el.querySelector(`[data-k="${CSS.escape(key)}"]`);if(n)n.focus({preventScroll:true})}
+}
+const pill=(k,ico,txt)=>`<span class="pill ${k}"><i aria-hidden="true">${ico}</i>${esc(txt)}</span>`;
+const ROLE={core:['DC','data center'],agg:['AGG','aggregazione'],sub:['ACC','accesso']};
+const REL={carries:'trasporta',carried_by:'trasportato da',connects:'collega',terminates_on:'termina su',adjacent_via:'adiacente via',has_port:'ha le porte',belongs_to:'appartiene a',from:'da',to:'a',has_intent:'ha l\'intento',applies_to:'si applica a',modified_by:'modificato da',modified:'ha modificato',hosts:'ospita',attached_to:'collegato a',terminates:'termina il servizio'};
+const SCN_ICON={latency_up:'⏱',link_degrade:'◔',link_down:'✂',bad_change:'✎',congestion:'▲',node_down:'■'};
+const FTYPE={latency_up:'Aumento di latenza',link_down:'Taglio fibra',link_degrade:'Degrado ottico',node_down:'Nodo spento',congestion:'Picco di traffico'};
+const AUT={observe:'Osserva: l\'agente analizza e propone, ma non agisce.',propose:'Proponi: l\'agente agisce solo dopo la tua approvazione.',auto:'Auto: l\'agente agisce da solo, entro i guardrail (twin e policy).'};
+
+/* ---------- stato dei link: icona + parola + colore (mai solo colore) ---------- */
+function linkState(l){
+  if(!l.up)return{k:'crit',i:'✕',t:'giù',c:'var(--crit)'};
+  if(l.util>.9)return{k:'serious',i:'◆',t:'saturo',c:'var(--serious)'};
+  if(l.util>.7)return{k:'warn',i:'▲',t:'carico alto',c:'var(--warn)'};
+  if(l.rx<-12)return{k:'warn',i:'▲',t:'segnale degradato',c:'var(--warn)'};
+  if(l.owdMs-l.baseDelayMs>CFG.thresholds.latencyMs)return{k:'warn',i:'▲',t:'ritardo alto',c:'var(--warn)'};
+  return{k:'good',i:'●',t:'ok',c:'var(--good)'};
+}
+
+/* ---------- KPI ---------- */
+function drawKpi(){
+  const ok=S.services.filter(x=>x.up&&!x.violations.length).length,n=S.services.length,dis=S.services.reduce((a,x)=>a+x.disruptionMs,0),inc=A?A.incidents.length:0;
+  const good=ok===n, st=good?pill('good','✓','intenti rispettati'):pill('crit','✕',`${n-ok} fuori intento`);
+  setHTML($('kpi'),`<div class="hero"><div class="hv num">${ok}/${n}</div><div class="hl">servizi nel loro intento</div>${st}</div>
+  <div class="tile"><div class="tv num">${S.activeAlarms}</div><div class="tl">allarmi grezzi attivi</div><div class="ts">${S.rawAlarmsTotal} totali</div></div>
+  <div class="tile"><div class="tv num">${inc}</div><div class="tl">incidenti gestiti</div><div class="ts">dall'agente</div></div>
+  <div class="tile"><div class="tv num">${nf(dis,0)} ms</div><div class="tl">interruzione cumulata</div><div class="ts">sui servizi</div></div>`);
+}
+
+/* ---------- mappa ---------- */
+const SERIES=['var(--tp)','var(--scada)'];   // S-TP viola (linea piena), S-SCADA ambra (puntinata): come nella mappa MPLS della dashboard Smart Grid
+function linkAria(l){const st=linkState(l);return `Link ${l.id}, ${l.a} verso ${l.b}: ${st.t}, utilizzo ${Math.round(l.util*100)}%, metrica ${l.metric}${l.metric!==l.baseMetric?` (modificata, base ${l.baseMetric})`:''}${l.rx<-12&&l.up?`, potenza RX ${nf(l.rx,1)} dBm`:''}. Invio per i dettagli.`}
+const TIERS=[['core','CORE','IP/MPLS'],['agg','AGGREGAZIONE','PE/P · SR-TE'],['sub','ACCESSO','IS-IS']];
+const LKIND=(a,b)=>a.role==='agg'&&b.role==='agg'?'agg':(a.role==='core'||b.role==='core')&&a.role!=='sub'&&b.role!=='sub'?'core':'acc';
+const KCOL={core:'var(--k-core)',agg:'var(--k-agg)',acc:'var(--k-acc)'};
+const anc=n=>({x:n.x,y:n.y-6});                       // il collegamento parte dal centro dell'apparato
+function drawTopo(){
+  const N=Object.fromEntries(S.nodes.map(n=>[n.id,n]));let h='';
+  for(const [role,name,sub] of TIERS){const ns=S.nodes.filter(n=>n.role===role);if(!ns.length)continue;
+    const y0=Math.min(...ns.map(n=>n.y))-46,y1=Math.max(...ns.map(n=>n.y))+54;
+    h+=`<rect class="band" x="10" y="${y0}" width="780" height="${y1-y0}" rx="4"/><text class="tl1" x="16" y="${y0+18}">${name}</text><text class="tl2" x="16" y="${y0+34}">${sub}</text>`}
+  const hs=S.hosts||[];if(hs.length){const y0=Math.min(...hs.filter(x=>x.y>300).map(x=>x.y))-24;h+=`<rect class="band" x="10" y="${y0}" width="780" height="${470-y0-2}" rx="4"/><text class="tl1" x="16" y="${y0+18}">APPARATI</text><text class="tl2" x="16" y="${y0+34}">RTU/SCADA</text>`}
+  for(const hh of hs)for(const at of hh.attach){const n=N[at.node];if(n){const a=anc(n);h+=`<line class="acc" x1="${hh.x}" y1="${hh.y-4}" x2="${a.x}" y2="${a.y}"/>`}}
+  const geo={};
+  for(const l of S.links){const na=N[l.a],nb=N[l.b],a=anc(na),b=anc(nb),st=linkState(l),kind=LKIND(na,nb),ok=st.k==='good',w=(l.bw>=10000?3:2)+(ok?0:1.5),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),px=-dy/len,py=dx/len;
+    geo[l.id]={a,b,w,px,py,st};const s=sel.type==='link'&&sel.id===l.id;
+    h+=`<g class="el" data-k="l${l.id}" data-type="link" data-id="${l.id}" tabindex="0" role="button" aria-label="${esc(linkAria(l))}">`
+      +`<line class="ring" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="stroke-width:${w+10}" stroke-linecap="round"/>`
+      +(s?`<line class="selring" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="stroke-width:${w+9}"/>`:'')
+      +`<line class="hit" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`
+      +`<line class="lk" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${ok?KCOL[kind]:st.c}" stroke-width="${w}"${l.up?'':' stroke-dasharray="7 6"'}/></g>`}
+  S.services.forEach((sv,i)=>{if(!sv.links)return;const dim=sel.type==='service'&&sel.id!==sv.id,emph=sel.type==='service'&&sel.id===sv.id;
+    for(const id of sv.links){const g=geo[id];if(!g)continue;const o=(g.w/2+3.5)*(i%2?-1:1);
+      h+=`<line class="ov" x1="${g.a.x+g.px*o}" y1="${g.a.y+g.py*o}" x2="${g.b.x+g.px*o}" y2="${g.b.y+g.py*o}" stroke="${SERIES[i%2]}" stroke-width="${emph?3.5:2.5}" ${i%2?'stroke-dasharray="0.1 5.5"':''} opacity="${dim?.25:1}"/>`}});
+  h+='<g class="chip">';
+  for(const l of S.links){const g=geo[l.id],st=g.st,mx=(g.a.x+g.b.x)/2,my=(g.a.y+g.b.y)/2;
+    const txt=`${l.id} · ${l.up?Math.round(l.util*100)+'%':'giù'}${l.metric!==l.baseMetric?` · m${l.metric}↑`:''}`,w=Math.max(80,(txt.length+2)*7.9+10);
+    h+=`<g data-type="link" data-id="${l.id}" aria-hidden="true"><rect class="chipbg" x="${mx-w/2}" y="${my-12}" width="${w}" height="24" rx="12" stroke="${st.k==='good'?'var(--ink-3)':st.c}"/><text class="chipt" x="${mx}" y="${my+4}"><tspan fill="${st.c}">${st.i}</tspan> ${esc(txt)}</text></g>`}
+  h+='</g>';
+  for(const n of S.nodes){const s=sel.type==='node'&&sel.id===n.id,r=ROLE[n.role]||['',''],x=n.x,y=n.y;
+    h+=`<g class="el node ${n.role} ${n.up?'':'down'}" data-k="n${esc(n.id)}" data-type="node" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="Nodo ${esc(n.id)}, ${r[1]}, ${esc(n.sys||'')}: ${n.up?'operativo':'non raggiungibile'}. Invio per i dettagli.">`
+      +`<rect class="ring" x="${x-36}" y="${y-34}" width="72" height="82" rx="6"/>`+(s?`<rect class="selring" x="${x-35}" y="${y-33}" width="70" height="80" rx="5" style="stroke-width:4"/>`:'')
+      +`<rect class="dev" x="${x-28}" y="${y-26}" width="56" height="40" rx="3"/><rect class="port" x="${x-22}" y="${y-21}" width="7" height="5"/><rect class="port" x="${x-13}" y="${y-21}" width="7" height="5"/><rect class="port" x="${x-4}" y="${y-21}" width="7" height="5"/><circle class="led-on" cx="${x+19}" cy="${y-18}" r="3.5"/><rect class="slot" x="${x-22}" y="${y-8}" width="44" height="16" rx="1"/>`
+      +(n.up?'':`<path class="xmark" d="M${x-24} ${y-22}L${x+24} ${y+10}M${x+24} ${y-22}L${x-24} ${y+10}"/>`)
+      +`<text class="nn" x="${x}" y="${y+30}">${esc(n.label)}</text><text class="ns" x="${x}" y="${y+44}">${esc(n.sys||'')}</text>`
+      +(n.up?'':`<text class="nd" x="${x}" y="${y-33}"><tspan style="fill:var(--crit)">✕</tspan> NODO GIÙ</text>`)+'</g>'}
+  for(const hh of hs){const s=sel.type==='host'&&sel.id===hh.id,x=hh.x,y=hh.y;
+    h+=`<g class="el host ${hh.up?'':'down'}" data-k="h${esc(hh.id)}" data-type="host" data-id="${esc(hh.id)}" tabindex="0" role="button" aria-label="Apparato ${esc(hh.id)}: ${hh.up?'raggiungibile':'isolato'}. Invio per i dettagli.">`
+      +`<rect class="ring" x="${x-32}" y="${y-26}" width="64" height="56" rx="6"/>`+(s?`<rect class="selring" x="${x-31}" y="${y-25}" width="62" height="54" rx="5" style="stroke-width:4"/>`:'')
+      +`<rect class="dev" x="${x-22}" y="${y-18}" width="44" height="28" rx="3"/><circle class="led-on" cx="${x-12}" cy="${y-8}" r="3"/><circle class="led-on" cx="${x}" cy="${y-8}" r="3"/><rect class="slot" x="${x-16}" y="${y-1}" width="32" height="7" rx="1"/>`
+      +`<text class="hn" x="${x}" y="${y+25}">${esc(hh.label)}</text></g>`}
+  setHTML($('topo'),h);
+}
+function drawLegend(){
+  const sv=S.services.map((s,i)=>`<span class="lgi"><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${SERIES[i%2]}" stroke-width="3" stroke-linecap="round" ${i%2?'stroke-dasharray="0.1 5.5"':''}/></svg>${esc(s.id)}${s.critical?' (critico)':''}</span>`).join('');
+  const kl=(c,t)=>`<span class="lgi"><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${c}" stroke-width="3" stroke-linecap="round"/></svg>${t}</span>`;
+  setHTML($('legend'),`<li class="lg"><b>Dorsale</b>${kl('var(--k-core)','core')}${kl('var(--k-agg)','aggregazione')}${kl('var(--k-acc)','accesso')}<span>spessa = 10 Gbps, sottile = 1 Gbps</span></li>
+  <li class="lg"><b>Stato</b>${pill('good','●','ok')}${pill('warn','▲','carico alto / segnale degradato')}${pill('serious','◆','saturo (oltre 90%)')}${pill('crit','✕','giù')}</li>
+  <li class="lg"><b>Servizi</b>${sv}</li>`);
+}
+
+/* ---------- servizi ---------- */
+/* ---------- tunnel/LSP attivi e cambi di percorso ---------- */
+const chain=n=>n?`<span class="path">${n.map((p,i)=>`${i?'<span aria-hidden="true">›</span>':''}<b>${esc(p)}</b>`).join('')}</span>`:'<span class="hint">nessun percorso</span>';
+const tunLabel=d=>d.transport==='lsp'?'LSP '+(d.lsp||[]).map(x=>x?x.lsp+' ('+(x.role==='primary'?'principale':'backup')+')':'giù').join(' / '):'SR-ISIS (IGP)';
+const CAUSE={guasto:['crit','✕'],change:['info','✎'],igp:['info','↻']};
+function drawTunnels(){
+  if(!S.pathChanges)return;
+  setHTML($('tun'),S.services.map(x=>{const t=x.tunnel,last=S.pathChanges.find(c=>c.svc===x.id),fresh=last&&S.t-last.t<=20;
+    const lines=t.ends.length?t.ends.map((e,i)=>{const to=e.nodes?e.nodes[e.nodes.length-1]:'';const dir=t.type==='lsp'?`${esc(e.node)} → ${esc(t.ends[1-i].node)}`:'percorso IGP';
+      return `<div class="ln"><span class="k">${dir}${e.lsp?` · LSP <b>${esc(e.lsp)}</b>`:''}${t.type==='lsp'?` · ${e.role==='primary'?'principale':'backup'}`:''}</span>${chain(e.nodes)}<span class="num">${e.latency==null?'':nf(e.latency,2)+' ms'}</span></div>`}).join(''):'<div class="ln"><span class="hint">servizio fuori: nessun tunnel operativo</span></div>';
+    return `<div class="tn${fresh?' new':''}"><div class="hd"><b>${esc(x.id)}</b>${x.critical?pill('info','●','critico'):''}<span class="hint">${esc(t.binding)}</span>${t.type==='lsp'?pill('good','⇄','su LSP '+t.lsp):pill('info','↻','segue l\'IGP (sr-isis)')}${fresh?pill('warn','↻','percorso cambiato '+(S.t-last.t)+' s fa'):''}</div>${lines}${t.spare&&t.spare.length?`<div class="hint" style="margin-top:6px">LSP pre-configurati non in uso: ${t.spare.map(esc).join(' / ')}</div>`:''}</div>`}).join(''));
+  setHTML($('chg'),S.pathChanges.length?S.pathChanges.slice(0,8).map(c=>{const k=CAUSE[c.cause.kind]||CAUSE.igp,lat=c.latencyBefore!=null&&c.latency!=null?`${nf(c.latencyBefore,2)} → ${nf(c.latency,2)} ms`:c.latency!=null?nf(c.latency,2)+' ms':'';
+    return `<li><span class="t">t=${c.t} s</span><div><div class="row"><b>${esc(c.svc)}</b>${pill(k[0],k[1],c.cause.text)}${lat?`<span class="num">${lat}</span>`:''}</div>
+      <div class="row"><span class="hint">da</span> <span>${esc(tunLabel(c.from))}</span> ${chain(c.from.nodes)}</div><div class="row"><span class="hint">a</span> <span><b>${esc(tunLabel(c.to))}</b></span> ${chain(c.to.nodes)}</div></div></li>`}).join(''):'<li style="display:block" class="hint">Nessun cambio di percorso: i servizi sono sui tunnel di partenza.</li>');
+}
+function drawSvc(){
+  const rows=S.services.map(x=>{
+    const key=x.links?x.links.join():'';if(BASEP[x.id]===undefined&&x.links)BASEP[x.id]=key;
+    const onBk=x.links&&BASEP[x.id]!==undefined&&key!==BASEP[x.id];
+    const st=!x.up?pill('crit','✕','fuori'):x.violations.length?pill('serious','◆','intento violato'):pill('good','✓','nel suo intento');
+    const prot=x.up?(x.protected?pill('good','✓','protetto (TI-LFA)'):pill('warn','▲','non protetto')):'';
+    const ratio=x.latency==null?0:Math.min(1,x.latency/x.sla),mc=!x.up||ratio>=1?'var(--crit)':ratio>=.8?'var(--serious)':ratio>=.5?'var(--warn)':'var(--good)';
+    const si=S.services.indexOf(x);
+    return `<tr><td><button class="rowbtn" data-k="s${esc(x.id)}" data-type="service" data-id="${esc(x.id)}" aria-pressed="${sel.type==='service'&&sel.id===x.id}"><span><span class="${si%2?'sw-s2':'sw-s1'}" aria-hidden="true"></span><b>${esc(x.id)}</b> ${x.critical?'<span class="tag">critico</span>':''}</span><small class="mut">${esc(x.name)}</small></button>
+      <div class="hint" style="margin-top:4px">Intento: latenza ≤ ${x.sla} ms${x.critical?' e percorso protetto':''}</div></td>
+      <td><div class="path">${x.path?x.path.map((p,i)=>`${i?'<span aria-hidden="true">›</span>':''}<b>${esc(p)}</b>`).join(''):'—'}</div>${onBk?`<div style="margin-top:4px">${pill('info','⟲',(BASEP[x.id]||'').split(',').some(id=>{const l=S.links.find(q=>q.id===id);return l&&!l.up})?'su percorso di backup':'re-route pianificato (metrica IS-IS)')}</div>`:''}${x.hasLsp?`<div class="hint" style="margin-top:4px">${x.transport==='lsp'?`<b>SDP → LSP</b>: ${esc((x.lspName||[]).join(' · '))}`:'SDP: segue l\'IGP (sr-isis)'}</div>`:''}</td>
+      <td class="num" style="min-width:120px">${x.latency==null?'—':nf(x.latency,2)+' ms'} <span class="hint">/ ${x.sla} ms</span><div class="meter" role="img" aria-label="Latenza ${x.latency==null?'non disponibile':nf(x.latency,2)+' ms su '+x.sla+' ms di SLA'}"><i style="width:${Math.round(ratio*100)}%;--c:${mc}"></i></div>${x.rateLimit!=null?`<div class="hint">limite ${nf(x.rateLimit,0)} Mbps</div>`:''}</td>
+      <td><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">${st}${prot}</div></td></tr>`}).join('');
+  setHTML($('svc'),`<caption class="sr">Servizi, percorso corrente, latenza rispetto allo SLA e stato dell'intento</caption><thead><tr><th scope="col">Servizio e intento</th><th scope="col">Percorso</th><th scope="col">Latenza / SLA</th><th scope="col">Stato</th></tr></thead><tbody>${rows}</tbody>`);
+}
+
+/* ---------- scenari (costruiti una volta) ---------- */
+function buildScenarios(){
+  const opt=(k,def)=>(k==='link'?CFG.links:k==='node'?CFG.nodes:CFG.services).map(x=>`<option${x===def?' selected':''}>${esc(x)}</option>`).join('');
+  $('scn').innerHTML=CFG.scenarios.map((s,i)=>`<div class="scn"><span class="ic" aria-hidden="true">${SCN_ICON[s.type]||'●'}</span><b>${esc(s.name)}</b>
+    <span class="d">${esc(s.desc)}</span><div class="go"><label class="sr" for="ft${i}">Elemento colpito da ${esc(s.name)}</label><select id="ft${i}">${opt(s.kind,s.target)}</select>
+    <button class="btn" type="button" data-i="${i}" aria-label="Inietta: ${esc(s.name)}">Inietta</button></div></div>`).join('');
+  $('scn').onclick=e=>{const b=e.target.closest('button');if(!b)return;const s=CFG.scenarios[+b.dataset.i];post('/api/inject',{type:s.type,target:$('ft'+b.dataset.i).value,params:s.params||{}})};
+}
+function drawActive(){
+  setHTML($('active'),S.faults.length?S.faults.map(f=>`<button class="fchip" type="button" data-k="f${esc(f.type)}${esc(f.target)}" data-t="${esc(f.type.split(' ')[0])}" data-g="${esc(f.target)}" aria-label="Ripara ${esc(FTYPE[f.type.split(' ')[0]]||f.type)} su ${esc(f.target)}"><span><i aria-hidden="true" style="color:var(--crit);font-style:normal">✕</i> ${esc(FTYPE[f.type.split(' ')[0]]||f.type)} · <b>${esc(f.target)}</b></span><span class="x">Ripara</span></button>`).join(''):pill('good','✓','nessuno'));
+  $('active').onclick=e=>{const p=e.target.closest('[data-t]');if(p)post('/api/clear',{type:p.dataset.t,target:p.dataset.g})};
+}
+
+/* ---------- agente ---------- */
+const PH={detect:1,correlate:1,enrich:1,impact:1,rca:1,plan:2,twin:2,guardrails:2,approval:2,apply:3,verify:4,close:4};
+function stepper(inc){
+  const reached=new Set(inc.steps.map(s=>PH[s.phase]).filter(x=>x!==undefined)),last=inc.steps.length?PH[inc.steps[inc.steps.length-1].phase]:1;
+  const fin=['resolved','escalated'].includes(inc.status), noAct=!reached.has(3)&&reached.has(4);
+  const chips=['Intento','Osserva','Decidi','Agisci','Verifica'].map((n,i)=>{let c='',ico='○';
+    if(i===0){c='done';ico='✓'}
+    else if(i===3&&noAct&&fin){c='omit';ico='–'}
+    else if(i<last||(fin&&reached.has(i))||(fin&&i<=last)){c='done';ico='✓'}
+    else if(i===last&&!fin){c='cur';ico='●'}
+    return `<span class="stg ${c}"><i aria-hidden="true">${ico}</i>${n}${c==='omit'?'<span class="sr"> (saltato: nessuna azione di configurazione)</span>':''}</span>`}).join('<span class="arrow" aria-hidden="true">→</span>');
+  const out=inc.status==='resolved'?pill('good','✓','risolto'):inc.status==='escalated'?pill('warn','↗','passato all\'umano'):inc.status==='awaiting_approval'?pill('warn','◐','attende la tua approvazione'):pill('info','●','in corso');
+  return `<div class="loop" role="group" aria-label="Ciclo di controllo: ${esc(inc.status)}">${chips}<span class="arrow" aria-hidden="true">→</span>${out}</div>`;
+}
+function describe(p){
+  if(!p)return'';
+  if(p.type==='set_isis_metric')return`Alzare la metrica IS-IS di ${p.link} a ${p.to} per spostare il traffico su un altro percorso.`;
+  if(p.type==='apply_rate_limit')return`Limitare ${p.service} a ${p.mbps} Mbps (traffico non critico).`;
+  if(p.type==='rollback_change')return`Annullare il change ${p.change_id} e ripristinare la configurazione precedente.`;
+  return`Applicare l'azione ${p.type}.`;
+}
+function stepHtml(s){
+  let x='';
+  if(s.guard)x=`<ul class="chk">${s.guard.checks.map(c=>`<li class="${c.ok?'ok':'ko'}"><i aria-hidden="true">${c.ok?'✓':'✕'}</i><span><span class="sr">${c.ok?'superato: ':'NON superato: '}</span>${esc(c.name)} — ${esc(c.detail)}</span></li>`).join('')}</ul>`;
+  if(s.twin)x=`<div class="twin"><div>Utilizzo massimo<b class="num">${Math.round(s.twin.maxUtilBefore*100)}% → ${Math.round(s.twin.maxUtilAfter*100)}%</b></div><div>Violazioni<b>nuove ${s.twin.newViolations.length} · risolte ${s.twin.resolved.length}</b></div>${s.twin.critDelta.map(c=>`<div>${esc(c.id)} (latenza)<b class="num">${nf(c.before,2)} → ${nf(c.after,2)} ms</b></div>`).join('')}</div>`+(s.guard?`<ul class="chk">${s.guard.checks.map(c=>`<li class="${c.ok?'ok':'ko'}"><i aria-hidden="true">${c.ok?'✓':'✕'}</i><span><span class="sr">${c.ok?'superato: ':'NON superato: '}</span>${esc(c.name)} — ${esc(c.detail)}</span></li>`).join('')}</ul>`:'');
+  if(s.thinking)x+=`<details class="think"><summary>Ragionamento di Claude (riassunto)</summary><p>${esc(s.thinking)}</p></details>`;
+  return `<li class="step"><span class="n" aria-hidden="true">${s.n}</span><div><h3>${esc(s.title)} <small>t=${s.t}s${s.source?' · '+esc(s.source):''}${s.tokens?' · '+nf(s.tokens.input+s.tokens.output+s.tokens.cached,0)+' token':''}</small></h3><p>${esc(s.detail)}</p>${x}${s.calls&&s.calls.length?`<div class="calls" role="group" aria-label="Strumenti chiamati">${s.calls.map(c=>`<span class="call">${esc(c.name)}() → ${esc(c.summary)}</span>`).join('')}</div>`:''}</div></li>`;
+}
+function drawAgent(){
+  if(!A)return;
+  for(const b of document.querySelectorAll('#aut button'))b.setAttribute('aria-checked',b.dataset.l===A.autonomy);
+  for(const b of document.querySelectorAll('#brn button')){b.setAttribute('aria-checked',b.dataset.m===A.brain);if(b.dataset.m==='claude')b.disabled=!A.brainAvailable&&A.brain!=='claude'}
+  $('brndesc').textContent=A.brain==='claude'?`Claude (${A.brainModel}) decide quali strumenti chiamare e cosa concludere; twin, guardrail e autonomia li applica il codice, non il modello.`:A.brainAvailable?'Ragionamento deterministico: una sequenza fissa di passi. Passa a Claude per farlo decidere a un modello.':`Claude non disponibile: ${A.brainWhy}.`;
+  if(A.brainError)$('brndesc').textContent+=` Ultimo errore: ${A.brainError}.`;
+  $('ena').setAttribute('aria-checked',A.enabled);$('enatxt').textContent=A.enabled?'Attivo':'Spento';$('autdesc').textContent=(AUT[A.autonomy]||'')+(CFG&&CFG.agentStepMs?` Un passo ogni ${nf(CFG.agentStepMs/1000,0)} s, per poter seguire il ragionamento.`:'');
+  const html=A.incidents.length?A.incidents.map((i,k)=>{const o=openInc[i.id]!==undefined?openInc[i.id]:k===0;
+    const aw=i.status==='awaiting_approval'?`<div class="appr" role="group" aria-label="Richiesta di approvazione"><p><b>L'agente propone:</b> ${esc(describe(i.proposal))}</p><div class="row"><button class="btn pri" type="button" id="ok" data-k="ok">Approva</button><button class="btn" type="button" id="ko" data-k="ko">Rifiuta</button></div><details><summary>Dettaglio tecnico</summary><code>${esc(JSON.stringify(i.proposal))}</code></details></div>`:'';
+    return `<article class="inc"><button class="h" type="button" data-k="i${esc(i.id)}" data-id="${esc(i.id)}" aria-expanded="${o}"><span aria-hidden="true">${o?'▾':'▸'}</span><b>${esc(i.id)} · ${esc(i.title)}</b>${i.brain==='claude'?` <span class="tag">Claude${i.tokens?' · '+nf(i.tokens.total,0)+' token':''}</span>`:''}</button>${o?stepper(i)+`<ol class="steps">${i.steps.map(stepHtml).join('')}</ol>${aw}`:''}</article>`}).join(''):`<div class="empty" style="margin-top:12px">L'agente è in ascolto. Inietta un guasto per vedere il ciclo di controllo.</div>`;
+  setHTML($('agent'),html);
+  const ok=$('ok');if(ok){ok.onclick=()=>post('/api/approve');$('ko').onclick=()=>post('/api/reject')}
+}
+function announce(){
+  if(!A||!A.incidents.length)return;const i=A.incidents[0],s=i.steps[i.steps.length-1];if(!s)return;
+  const sig=`${i.id}|${i.steps.length}|${i.status}`;if(sig===lastAnn)return;lastAnn=sig;
+  $('live').textContent=`Agente, ${i.title}: ${s.title}. ${s.detail}`.slice(0,300)+(i.status==='awaiting_approval'?' Serve la tua approvazione.':'');
+}
+
+/* ---------- selezione, dettaglio, ontologia ---------- */
+function typeOf(id){return S.links.some(l=>l.id===id)?'link':S.nodes.some(n=>n.id===id)?'node':(S.hosts||[]).some(h=>h.id===id)?'host':S.services.some(s=>s.id===id)?'service':'ent'}
+function select(id,user){sel.id=id;sel.type=typeOf(id);if(user)sel.auto=false;hoverT=null;tview=false;
+  if(sel.type==='link'&&!HIST.has(id))loadHist(id);loadEnt(id);redraw()}
+function pickAuto(){
+  let best=null,bs=10;for(const l of S.links){const sc=!l.up?1000:Math.max(l.util*100,(-9-l.rx)*10);if(sc>bs){bs=sc;best=l.id}}
+  const id=best||(CFG.scenarios.find(s=>s.kind==='link')||{}).target||S.links[0].id;
+  if(sel.id!==id){sel.id=id;sel.type='link';if(!HIST.has(id))loadHist(id);loadEnt(id)}
+}
+async function loadHist(id){try{const r=await fetch('/api/history/'+encodeURIComponent(id));HIST.set(id,await r.json());drawDetail()}catch(e){}}
+async function loadEnt(id){try{const r=await fetch('/api/entity/'+encodeURIComponent(id));ENT.set(id,await r.json());drawOnto()}catch(e){}}
+function pushHist(){for(const l of S.links){const a=HIST.get(l.id);if(!a)continue;if(!a.length||a[a.length-1].t<S.t){a.push({t:S.t,up:l.up,rx:l.rx,err:l.err,util:l.util,owd:l.owdMs});if(a.length>150)a.shift()}}}
+
+const ATTR={a:'estremo A',b:'estremo B',metric:'metrica IS-IS',baseMetric:'metrica base',bwMbps:'banda (Mbps)',up:'attivo',delayMs:'ritardo (ms)',role:'ruolo',node:'router',name:'nome',port:'porta',kind:'tipo',critical:'critico',latencyMs:'latenza (ms)',protected:'protetto',text:'testo',slaMs:'SLA (ms)',requireProtection:'richiede protezione',type:'tipo',by:'autore',from:'da',to:'a',t:'istante (s)',rolledBack:'annullato',nics:'interfacce'};
+function fmtAttr(v){if(typeof v==='boolean')return v?'sì':'no';if(Array.isArray(v))return v.join(' · ');if(v&&typeof v==='object')return JSON.stringify(v);return v}
+function drawOnto(){
+  const e=ENT.get(sel.id);if(!e||!e.type){setHTML($('onto'),`<p class="hint">Entità non trovata.</p>`);return}
+  const groups={};for(const r of e.rel){(groups[r.rel]=groups[r.rel]||new Set()).add(r.to)}
+  const tp={Link:'Link',Node:'Nodo',Host:'Apparato',Service:'Servizio',Port:'Porta',Intent:'Intento',Change:'Change'}[e.type]||e.type;
+  setHTML($('onto'),`<div class="ohead"><span class="tag">${esc(tp)}</span><b>${esc(e.id)}</b><span class="hint">dall'ontologia di dominio</span></div>
+   <dl class="attrs">${Object.entries(e.attrs).map(([k,v])=>`<div><dt>${esc(ATTR[k]||k)}</dt><dd>${esc(fmtAttr(v))}</dd></div>`).join('')}</dl>
+   <ul class="rels" aria-label="Relazioni">${Object.entries(groups).map(([r,set])=>`<li><span class="rn" title="${esc(r)}">${esc(REL[r]||r)}</span>${[...set].slice(0,14).map(t=>`<button class="chipb" type="button" data-ent="${esc(t)}" data-k="e${esc(r)}${esc(t)}">${esc(t)}</button>`).join('')}${set.size>14?`<span class="hint">+${set.size-14}</span>`:''}</li>`).join('')}</ul>`);
+}
+function buildDetSel(){
+  const g=(l,a)=>`<optgroup label="${l}">${a.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('')}</optgroup>`;
+  $('detSel').innerHTML=g('Link',CFG.links)+g('Router',CFG.nodes)+g('Apparati',(S.hosts||[]).map(h=>h.id))+g('Servizi',CFG.services);
+  $('detSel').onchange=e=>select(e.target.value,true);
+}
+
+/* ---------- grafici di telemetria (SVG, misura reale in pixel: testo sempre 12px) ---------- */
+function chartDefs(){const th=CFG.thresholds,ag=CFG.agentTrigger,L=S.links.find(x=>x.id===sel.id),bd=L?L.baseDelayMs:0;return[
+  {k:'rx',title:'Potenza ottica RX',unit:'dBm',get:s=>s.rx,dom:[-20,-6],ticks:[-20,-13,-6],refs:[[th.rxBaseline-ag.rxDropDb,`agente ${th.rxBaseline-ag.rxDropDb} dBm`],[th.rxLow,`allarme ${th.rxLow} dBm`]],dec:1},
+  {k:'err',title:'Errori di frame',unit:'/s',get:s=>s.err,dom:null,refs:[[ag.errPerSec,`agente ${ag.errPerSec}/s`],[th.errors,`allarme ${th.errors}/s`]],dec:0,min:ag.errPerSec*2.5},
+  {k:'owd',title:'Ritardo one-way',unit:'ms',get:s=>s.owd==null?bd:s.owd,dom:null,step:10,refs:[[bd+th.latencyMs,`agente +${th.latencyMs} ms`]],dec:1,min:8},
+  {k:'util',title:'Utilizzo del link',unit:'%',get:s=>s.util*100,dom:[0,100],ticks:[0,50,100],refs:[[70,'carico alto 70%'],[90,'saturo 90%']],dec:0}]}
+function lineChart(d,data,W,mark){
+  const H=170,m={l:44,r:62,t:12,b:26},pw=W-m.l-m.r,ph=H-m.t-m.b,tmax=data.length?data[data.length-1].t:1,span=Math.max(30,Math.min(90,tmax-(data.length?data[0].t:tmax))),tmin=tmax-span;
+  const vals=data.map(d.get);let dom=d.dom;if(!dom){const mx=Math.max(d.min,...vals)*1.15;const st=d.step||50;dom=[0,Math.ceil(mx/st)*st||st]}
+  const ticks=d.ticks||[0,dom[1]/2,dom[1]],cl=v=>Math.max(dom[0],Math.min(dom[1],v)),X=t=>m.l+(t-tmin)/(tmax-tmin)*pw,Y=v=>m.t+(1-(cl(v)-dom[0])/(dom[1]-dom[0]))*ph;
+  let s=`<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(d.title)}: ultimo valore ${data.length?nf(d.get(data[data.length-1]),d.dec)+' '+d.unit:'non disponibile'}">`;
+  for(const t of ticks)s+=`<line class="g" x1="${m.l}" x2="${W-m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l-8}" y="${Y(t)+4}" text-anchor="end">${nf(t,0)}</text>`;
+  s+=`<line class="ax" x1="${m.l}" x2="${W-m.r}" y1="${m.t+ph}" y2="${m.t+ph}"/><text x="${m.l}" y="${H-6}">−${span} s</text><text x="${W-m.r}" y="${H-6}" text-anchor="end">ora</text>`;
+  let note='';
+  for(const[v,l]of d.refs){if(v<dom[0]||v>dom[1]){note=l;continue}s+=`<line class="rf" x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${m.l+6}" y="${Y(v)-5}">${esc(l)}</text>`}
+  let lastX=-99;for(const mk of mark){if(mk.t<tmin||mk.t>tmax)continue;const x=X(mk.t);s+=`<line class="mk" x1="${x}" x2="${x}" y1="${m.t}" y2="${m.t+ph}"/>`;if(x-lastX>64){s+=`<text x="${x+4}" y="${m.t+11}">${esc(mk.l)}</text>`;lastX=x}}
+  const pts=data.filter(p=>p.t>=tmin);
+  if(pts.length>1){const path=pts.map((p,i)=>`${i?'L':'M'}${X(p.t).toFixed(1)} ${Y(d.get(p)).toFixed(1)}`).join('');s+=`<path class="ar" d="${path}L${X(pts[pts.length-1].t)} ${m.t+ph}L${X(pts[0].t)} ${m.t+ph}Z"/><path class="ln" d="${path}"/>`}
+  const hv=hoverT!=null?pts.find(p=>p.t===hoverT):null,end=hv||pts[pts.length-1];
+  if(hv)s+=`<line class="cx" x1="${X(hv.t)}" x2="${X(hv.t)}" y1="${m.t}" y2="${m.t+ph}"/>`;
+  if(end){const x=X(end.t),y=Y(d.get(end));s+=`<circle class="dot" cx="${x}" cy="${y}" r="5"/>`;if(!hv)s+=`<text class="val" x="${x+10}" y="${y+4}">${nf(d.get(end),d.dec)}</text>`}
+  s+=`<rect x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" fill="transparent" data-plot="${d.k}" data-m="${m.l}" data-pw="${pw}" data-tmin="${tmin}" data-tmax="${tmax}"/></svg>`;
+  let tip='';if(hv){const x=X(hv.t),left=x>W*.6;tip=`<div class="tip" style="top:34px;${left?`right:${W-x+10}px`:`left:${x+16}px`}"><span class="mut">t = ${hv.t} s</span><br><b class="num">${nf(d.get(hv),d.dec)} ${d.unit}</b></div>`}
+  return{html:`<figure class="chart"><h3>${esc(d.title)} <span>${d.unit}${note&&!d.refs.every(r=>r[0]>=dom[0]&&r[0]<=dom[1])?' · '+esc(note)+' (fuori scala)':''}</span></h3>${s}${tip}</figure>`,pts}
+}
+function markers(id){
+  const mk=[],a=HIST.get(id)||[];for(let i=1;i<a.length;i++)if(a[i-1].up&&!a[i].up){mk.push({t:a[i].t,l:'link giù'});break}
+  for(const c of S.changes)if(c.link===id)mk.push({t:c.t,l:c.id});return mk.sort((x,y)=>x.t-y.t);
+}
+function drawDetail(){
+  const isL=sel.type==='link';$('tview').hidden=!isL;$('tview').setAttribute('aria-pressed',tview);
+  const l=isL&&S.links.find(x=>x.id===sel.id);
+  $('detTitle').textContent=l?`${l.id} · ${l.a} ↔ ${l.b}`:sel.id||'—';
+  if($('detSel').value!==sel.id)$('detSel').value=sel.id;
+  if(!isL){setHTML($('tele'),'');return}
+  const data=(HIST.get(sel.id)||[]).slice(-91);
+  if(!data.length){setHTML($('tele'),'<p class="hint">Caricamento della telemetria…</p>');return}
+  if(tview){const rows=data.slice(-15).reverse().map(p=>`<tr><td class="num">${p.t}</td><td class="num">${p.up?nf(p.rx,2):'—'}</td><td class="num">${nf(p.err,0)}</td><td class="num">${p.owd==null?'—':nf(p.owd,1)}</td><td class="num">${p.up?nf(p.util*100,0):'—'}</td><td>${p.up?pill('good','●','su'):pill('crit','✕','giù')}</td></tr>`).join('');
+    setHTML($('tele'),`<table class="tbl scroll"><caption class="sr">Ultimi 15 campioni di telemetria del link ${esc(sel.id)}</caption><thead><tr><th scope="col">t (s)</th><th scope="col">RX (dBm)</th><th scope="col">Errori/s</th><th scope="col">Ritardo (ms)</th><th scope="col">Utilizzo %</th><th scope="col">Stato</th></tr></thead><tbody>${rows}</tbody></table>`);return}
+  const cw=$('tele').clientWidth||700,cols=cw>=840?3:cw>=560?2:1,W=Math.max(220,Math.floor((cw-(cols-1)*12)/cols)-22),mk=markers(sel.id);
+  const out=chartDefs().map(d=>lineChart(d,data,W,mk));
+  const pts=out[0].pts;if(hoverT!=null&&!pts.some(p=>p.t===hoverT))hoverT=null;
+  setHTML($('tele'),`<div class="chartwrap" tabindex="0" data-k="cw" role="group" aria-label="Grafici di telemetria del link ${esc(sel.id)}. Frecce sinistra e destra per scorrere nel tempo, Esc per uscire."><div class="charts">${out.map(o=>o.html).join('')}</div></div><p class="hint" style="margin-top:6px">Le linee tratteggiate sono le soglie: l'agente interviene alla soglia «agente», molto prima dell'allarme.</p>`);
+}
+
+/* ---------- registro ---------- */
+const TABS=[['tools','Chiamate MCP'],['events','Eventi'],['tickets','Ticket'],['real','Lab reale']];
+function drawLog(){
+  const cnt={tools:S.toolLog.length,events:S.events.length,tickets:S.tickets.length,real:S.real?S.real.log.length:0};
+  setHTML($('tabs'),TABS.map(([k,n])=>`<button type="button" role="tab" id="tab-${k}" data-k="t${k}" data-tab="${k}" aria-selected="${tab===k}" aria-controls="logbody" tabindex="${tab===k?0:-1}">${n} <span class="tag">${cnt[k]}</span></button>`).join(''));
+  const SV={critical:['crit','✕','critico'],major:['serious','◆','maggiore'],minor:['warn','▲','minore'],warning:['info','●','avviso']};
+  let b='';
+  if(tab==='tools')b=S.toolLog.map(t=>`<li><span class="t">t=${t.t}s</span><span><span class="tag">${t.write?'✎ scrive':'◉ legge'}</span> <b>${esc(t.by)}</b> → <span class="m">${esc(t.name)}(${esc(JSON.stringify(t.args)).slice(0,110)})</span></span></li>`).join('')||'<li><span></span><span class="mut">Nessuna chiamata.</span></li>';
+  if(tab==='events')b=S.events.map(e=>`<li><span class="t">t=${e.t}s</span><span>${esc(e.text)}</span></li>`).join('')||'<li><span></span><span class="mut">Nessun evento.</span></li>';
+  if(tab==='tickets')b=S.tickets.length?S.tickets.map(t=>`<li style="display:block"><div class="tk ${esc(t.status)}"><b>${esc(t.id)}</b> ${pill(t.status==='resolved'?'good':t.status==='escalated'?'warn':'info',t.status==='resolved'?'✓':t.status==='escalated'?'↗':'●',t.status)} ${esc(t.title)}<br><small class="mut">${esc(t.updates[t.updates.length-1].text).slice(0,260)}</small></div></li>`).join(''):'<li style="display:block"><span class="mut">Nessun ticket.</span></li>';
+  if(tab==='real'){const r=S.real;b=!r?'<li><span></span><span class="mut">Nessun driver collegato: la demo gira solo sul simulatore.</span></li>':r.log.map(e=>{const d=new Date(e.ts),hh=[d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':');return`<li><span class="t">${hh}</span><span>${e.ok?pill('good','✓','ok'):pill('crit','✕','errore')} <span class="m">${esc(e.what)}</span>${e.ok&&e.detail!=='ok'?` <span class="hint">· ${esc(e.detail)}</span>`:''}${e.ok?'':`<br><span class="hint">${esc(e.detail)}</span>`}</span></li>`}).join('')||'<li><span></span><span class="mut">Nessun comando eseguito finora.</span></li>'}
+  $('logbody').setAttribute('aria-labelledby','tab-'+tab);setHTML($('logbody'),`<ul class="log">${b}</ul>`);
+}
+
+/* ---------- centro allarmi ---------- */
+const SEVS={critical:['crit','✕','critico',0],major:['serious','◆','maggiore',1],minor:['warn','▲','minore',2],warning:['info','●','avviso',3]};
+const LAYERS=['fisico','bfd','igp','mpls','bgp','servizio','applicazione','gestione','capacità'];
+const LAYN={fisico:'Fisico/ottico',bfd:'BFD',igp:'IS-IS (IGP)',mpls:'MPLS · SR-TE',bgp:'BGP VPN',servizio:'Servizio',applicazione:'Applicazione',gestione:'Gestione',capacità:'Capacità'};
+const af={st:'active',sev:'',lay:'',kind:'',q:''};
+function drawAlarms(){
+  const all=S.alarms,act=all.filter(a=>a.state==='active'),clr=all.length-act.length;
+  const bySev={critical:0,major:0,minor:0,warning:0};act.forEach(a=>{if(bySev[a.sev]!==undefined)bySev[a.sev]++});
+  const byLay={};act.forEach(a=>byLay[a.layer]=(byLay[a.layer]||0)+1);
+  const nLay=Object.keys(byLay).length,roots=act.filter(a=>a.root).length,nInc=A?A.incidents.filter(i=>i.status==='running'||i.status==='awaiting_approval').length:0;
+  const devs=new Set();act.forEach(a=>{if(a.node)devs.add(a.node);else if(a.host)devs.add(a.host);else if(a.link&&S.links.find(l=>l.id===a.link)){const l=S.links.find(x=>x.id===a.link);devs.add(l.a);devs.add(l.b)}else if(a.svc)devs.add(a.svc)});
+  setHTML($('ac-sum'),`<div><div class="v num">${act.length}</div><div class="l">allarmi attivi</div><div class="s">${clr} già chiusi · ${S.rawAlarmsTotal} generati</div></div>
+  <div><div class="v num">${nLay}<small style="font-size:14px;font-weight:400"> / ${LAYERS.length}</small></div><div class="l">livelli coinvolti</div><div class="s">dal fisico all'applicazione</div></div>
+  <div><div class="v num">${devs.size}</div><div class="l">apparati ed elementi</div><div class="s">con almeno un allarme</div></div>
+  <div><div class="v num">${roots}</div><div class="l">segnali di partenza</div><div class="s">${act.length-roots} sono sintomi a cascata</div></div>
+  <div><div class="v num">${act.length?Math.max(nInc,1):0}</div><div class="l">incidenti reali</div><div class="s">${act.length?'quello che l\'agente deve ricostruire':'nessuno'}</div></div>
+  <div><div class="l" style="margin-bottom:6px">per gravità</div><div style="display:flex;flex-wrap:wrap;gap:4px">${Object.keys(SEVS).map(k=>pill(SEVS[k][0],SEVS[k][1],`${bySev[k]} ${SEVS[k][2]}`)).join('')}</div></div>`);
+  const mx=Math.max(1,...Object.values(byLay));
+  setHTML($('ac-lay'),LAYERS.map(l=>{const n=byLay[l]||0;return`<div class="lay${n?'':' zero'}"><span>${esc(LAYN[l])}</span><span class="bar" aria-hidden="true"><i style="width:${Math.round(n/mx*100)}%"></i></span><span class="n num">${n}</span></div>`}).join(''));
+  // andamento: allarmi generati per secondo simulato, ultimi 60 s
+  const t1=S.t,t0=Math.max(0,t1-59),cnt=new Array(60).fill(0);all.forEach(a=>{const i=a.t-t0;if(i>=0&&i<60)cnt[i]++});
+  const m2=Math.max(3,...cnt),W=520,H=96,bw=W/60;let bars='';
+  cnt.forEach((c,i)=>{if(c)bars+=`<rect x="${(i*bw+.5).toFixed(1)}" y="${(H-6-c/m2*(H-22)).toFixed(1)}" width="${(bw-1).toFixed(1)}" height="${(c/m2*(H-22)).toFixed(1)}" fill="var(--serious)"/>`});
+  const tot=cnt.reduce((x,y)=>x+y,0),pk=Math.max(...cnt);
+  setHTML($('ac-tl'),`<svg viewBox="0 0 ${W} ${H+16}" style="width:100%;height:auto;display:block" role="img" aria-label="${tot} allarmi generati negli ultimi 60 secondi simulati, con un massimo di ${pk} in un secondo"><line x1="0" y1="${H-6}" x2="${W}" y2="${H-6}" stroke="var(--axis)"/>${bars}<text x="0" y="${H+10}" style="font:11px var(--mono);fill:var(--ink-2)">${t0} s</text><text x="${W}" y="${H+10}" text-anchor="end" style="font:11px var(--mono);fill:var(--ink-2)">ora · ${t1} s</text><text x="${W}" y="11" text-anchor="end" style="font:11px var(--mono);fill:var(--ink-2)">picco ${pk}/s · totale ${tot}</text></svg>`);
+  // elenco filtrato
+  const q=af.q.trim().toLowerCase();
+  const rows=all.filter(a=>(af.st==='all'||(af.st==='active')===(a.state==='active'))&&(!af.sev||a.sev===af.sev)&&(!af.lay||a.layer===af.lay)&&(!af.kind||(af.kind==='root')===!!a.root)&&(!q||`${a.type} ${a.src} ${a.text} ${a.link||''} ${a.node||''} ${a.svc||''}`.toLowerCase().includes(q)));
+  rows.sort((x,y)=>y.t-x.t||SEVS[x.sev][3]-SEVS[y.sev][3]);
+  const body=rows.map(a=>{const v=SEVS[a.sev]||['info','●',a.sev];return`<tr class="${a.state==='active'?'':'clr'}"><td class="num mono">${a.t}s</td><td>${pill(v[0],v[1],v[2])}</td><td>${esc(LAYN[a.layer]||a.layer)}</td><td class="mono">${esc(a.type)}</td><td class="mono">${esc(a.src)}</td><td class="tx">${esc(a.text)}</td><td>${a.root?'<span class="tag">partenza</span>':'<span class="tag">sintomo</span>'}</td><td>${a.state==='active'?pill('crit','●','attivo'):`<span class="tag">chiuso ${a.clearedAt}s</span>`}</td></tr>`}).join('');
+  setHTML($('ac-tbl'),`<table class="tbl"><caption class="sr">Allarmi, dal più recente: ${rows.length} righe</caption><thead><tr><th scope="col">Ora</th><th scope="col">Gravità</th><th scope="col">Livello</th><th scope="col">Tipo</th><th scope="col">Origine</th><th scope="col">Descrizione</th><th scope="col">Ruolo</th><th scope="col">Stato</th></tr></thead><tbody>${body||'<tr><td colspan="8" class="mut">Nessun allarme con questi filtri.</td></tr>'}</tbody></table>`);
+  $('ac-note').textContent=act.length>=4?`${act.length} allarmi su ${nLay} livelli per ${nInc>1?nInc+' incidenti':'un solo incidente'}: senza correlazione un operatore dovrebbe leggerli uno a uno, in ordine di arrivo, e dedurre da solo la causa.`:act.length?'Pochi allarmi attivi.':(S.faults&&S.faults.length?'Nessun allarme attivo pur con un guasto in corso: un degrado silenzioso della telemetria ottica non genera allarmi finché non supera la soglia, lo vede solo l\'agente.':'Nessun allarme attivo: inietta un guasto per vedere la cascata di allarmi.');
+}
+
+/* ---------- ciclo di disegno ---------- */
+function drawReal(){
+  const r=S.real,el=$('realst'),hint=$('realhint');
+  if(!r){setHTML(el,'<span class="led"></span>solo simulatore');hint.textContent='Nessun driver collegato: i guasti restano nel simulatore.';return}
+  const a=r.active,n=a.ports+a.metrics+a.netem+a.traffic,live=r.mode==='reale',bad=!r.ok||r.unreachable.length;
+  const txt=bad?`errori (${r.errors})`:live?(n?`ATTIVO · ${[a.ports&&a.ports+' porte spente',a.metrics&&a.metrics+' metriche',a.netem&&a.netem+' perdite',a.traffic&&'traffico'].filter(Boolean).join(', ')}`:'ATTIVO · nessun guasto sul lab'):'PROVA A SECCO';
+  setHTML(el,`<span class="led ${bad?'crit':live?'good':'warn'}" aria-hidden="true"></span>${esc(txt)}`);
+  hint.textContent=live?'I guasti sono iniettati sui router reali del lab (gNMI, tc netem, iperf3) e si annullano con Ripara, Reset o all\'uscita del server.':'Prova a secco: nessun comando viene eseguito sul lab (CLAB_EXEC=0).';
+  if(bad)hint.textContent+=' '+(r.unreachable.length?'Router non raggiungibili: '+r.unreachable.join(', ')+'. ':'')+(r.lastError?'Ultimo errore: '+r.lastError:'');
+}
+function redraw(){if(!S||!CFG)return;drawKpi();drawTopo();drawLegend();drawSvc();drawTunnels();drawActive();drawDetail();drawOnto();drawLog();drawReal();drawAlarms();
+  $('clk').textContent=`t = ${S.t} s`}
+
+/* ---------- eventi ---------- */
+$('topo').addEventListener('click',e=>{const t=e.target.closest('[data-type]');if(t)select(t.dataset.id,true)});
+$('topo').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target.closest('[data-type]');if(t){e.preventDefault();select(t.dataset.id,true)}});
+$('svc').addEventListener('click',e=>{const b=e.target.closest('[data-type="service"]');if(b)select(b.dataset.id,true)});
+$('onto').addEventListener('click',e=>{const b=e.target.closest('[data-ent]');if(b)select(b.dataset.ent,true)});
+$('tview').addEventListener('click',()=>{tview=!tview;drawDetail()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){tab=b.dataset.tab;drawLog();$('tab-'+tab).focus()}});
+$('tabs').addEventListener('keydown',e=>{if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;const i=TABS.findIndex(t=>t[0]===tab),j=(i+(e.key==='ArrowRight'?1:TABS.length-1))%TABS.length;tab=TABS[j][0];drawLog();$('tab-'+tab).focus();e.preventDefault()});
+$('agent').addEventListener('click',e=>{const h=e.target.closest('button.h');if(!h)return;const id=h.dataset.id,k=A.incidents.findIndex(i=>i.id===id),cur=openInc[id]!==undefined?openInc[id]:k===0;openInc[id]=!cur;drawAgent()});
+$('aut').addEventListener('click',e=>{const b=e.target.closest('button');if(b)post('/api/autonomy',{level:b.dataset.l})});
+$('aut').addEventListener('keydown',e=>{const o=['observe','propose','auto'];if(!['ArrowRight','ArrowLeft','ArrowDown','ArrowUp'].includes(e.key))return;const i=o.indexOf(A.autonomy),j=(i+(e.key==='ArrowRight'||e.key==='ArrowDown'?1:2))%3;post('/api/autonomy',{level:o[j]}).then(()=>{const b=document.querySelector(`#aut [data-l="${o[j]}"]`);if(b)b.focus()});e.preventDefault()});
+$('brn').addEventListener('click',e=>{const b=e.target.closest('button');if(b&&!b.disabled&&b.dataset.m!==A.brain)post('/api/brain',{mode:b.dataset.m}).then(r=>{if(r.error)$('brndesc').textContent=r.error})});
+$('ena').addEventListener('click',()=>post('/api/agent/enabled',{enabled:!(A&&A.enabled)}));
+$('reset').addEventListener('click',()=>{for(const k of Object.keys(BASEP))delete BASEP[k];HIST.clear();sel.auto=true;post('/api/reset')});
+/* grafici: puntatore e tastiera */
+function plotAt(e){const r=e.target.closest&&e.target.closest('[data-plot]');return r}
+$('tele').addEventListener('pointermove',e=>{const r=plotAt(e);if(!r)return;const bb=r.getBoundingClientRect(),f=(e.clientX-bb.left)/bb.width,tt=+r.dataset.tmin+f*(+r.dataset.tmax-+r.dataset.tmin),a=(HIST.get(sel.id)||[]);let best=null;for(const p of a)if(best===null||Math.abs(p.t-tt)<Math.abs(best-tt))best=p.t;if(best!==hoverT){hoverT=best;drawDetail()}});
+$('tele').addEventListener('pointerleave',()=>{if(hoverT!=null){hoverT=null;drawDetail()}});
+$('tele').addEventListener('keydown',e=>{const a=(HIST.get(sel.id)||[]).slice(-91);if(!a.length)return;
+  if(e.key==='Escape'){hoverT=null;drawDetail();return}
+  if(e.key!=='ArrowLeft'&&e.key!=='ArrowRight')return;e.preventDefault();let i=hoverT==null?a.length-1:a.findIndex(p=>p.t===hoverT);i=Math.max(0,Math.min(a.length-1,i+(e.key==='ArrowRight'?1:-1)));hoverT=a[i].t;drawDetail()});
+new ResizeObserver(()=>{if(S&&sel.type==='link'){$('tele')._h='';drawDetail()}}).observe($('tele'));
+
+$('af-lay').innerHTML+=LAYERS.map(l=>`<option value="${l}">${LAYN[l]}</option>`).join('');
+for(const [id,k] of [['af-st','st'],['af-sev','sev'],['af-lay','lay'],['af-kind','kind']])$(id).addEventListener('change',e=>{af[k]=e.target.value;if(S)drawAlarms()});
+$('af-q').addEventListener('input',e=>{af.q=e.target.value;if(S)drawAlarms()});
+
+/* ---------- avvio ---------- */
+fetch('/api/config').then(r=>r.json()).then(c=>{CFG=c;buildScenarios();if(S){buildDetSel();pickAuto();redraw()}});
+const es=new EventSource('/api/events');
+es.addEventListener('state',e=>{
+  const first=!S;S=JSON.parse(e.data);
+  if(S.t<lastT){for(const k of Object.keys(BASEP))delete BASEP[k];HIST.clear();sel.auto=true}lastT=S.t;
+  if(!CFG)return;if(first)buildDetSel();pushHist();if(sel.auto||!sel.id)pickAuto();redraw()});
+es.addEventListener('agent',e=>{A=JSON.parse(e.data);drawAgent();if(S&&CFG)drawKpi();announce()});
+</script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+name: Smart-Grid
+prefix: ""
+mgmt:
+  network: smart_grid_lab_mgmt
+  ipv4-subnet: 192.168.30.0/24
+  external-access: true
+topology:
+  kinds:
+    nokia_srsim:
+      image: localhost/nokia/srsim:25.10.R1
+      license: license.txt
+
+  nodes:
+    ### Data Center Declaration ####
+    dc1:
+      kind: nokia_srsim
+      type: SR-1
+      mgmt-ipv4: 192.168.30.2
+
+      components:
+        - mda:
+            - slot: 1
+              type: me12-100gb-qsfp28
+
+    dc2:
+      kind: nokia_srsim
+      type: SR-1
+      mgmt-ipv4: 192.168.30.3
+      components:
+        - mda:
+            - slot: 1
+              type: me12-100gb-qsfp28
+    SR1-ACC1:
+      kind: nokia_srsim
+      type: sr-1
+      mgmt-ipv4: 192.168.30.4
+      image: localhost/nokia/srsim:25.10.R1
+    SR1-ACC2:
+      kind: nokia_srsim
+      type: sr-1
+      mgmt-ipv4: 192.168.30.5
+      image: localhost/nokia/srsim:25.10.R1
+    ACCESS1-1:
+      kind: nokia_srsim
+      mgmt-ipv4: 192.168.30.11
+      type: sr-1
+      image: localhost/nokia/srsim:25.10.R1
+    ACCESS1-2:
+      kind: nokia_srsim
+      mgmt-ipv4: 192.168.30.12
+      type: sr-1
+      image: localhost/nokia/srsim:25.10.R1
+    ACCESS1-3:
+      kind: nokia_srsim
+      mgmt-ipv4: 192.168.30.13
+      type: sr-1
+      image: localhost/nokia/srsim:25.10.R1
+    RTU1:
+      kind: linux
+      image: ghcr.io/srl-labs/network-multitool:latest
+      mgmt-ipv4: 192.168.30.6
+      binds:
+        - ./scripts/tpt-daemon.py:/app/tpt-daemon.py:ro
+        # scada-simulator now lives in this repo; containerlab resolves
+        # relative binds against the topology-file directory.
+        - ./scada-simulator:/opt/scada:ro
+      exec:
+        - ip link set address 00:c1:ab:00:01:03 dev eth1
+        - ip link set address 00:c1:ab:00:11:03 dev eth2
+        - ip addr add 192.168.100.3/24 dev eth1
+        # IEC 60870-5-104 service IP: RTU1 listens on 192.168.200.20:2404 via eth2.
+        - ip addr add 192.168.200.20/29 dev eth2
+
+        - ifconfig eth2 mtu 1500
+
+        - "sh -c 'sed -i s/https:/http:/g /etc/apk/repositories 2>/dev/null; rm -f /var/cache/apk/.lock /lib/apk/db/lock; http_proxy=${LAB_HTTP_PROXY} apk add --no-cache python3 >>/tmp/apk-python3.log 2>&1 || true'"
+        - "sh -c 'nohup python3 /app/tpt-daemon.py --local 192.168.100.3 --peer
+          192.168.100.4 --api-port 8850 --auto-start --sim-telemetry
+          >/tmp/tpt-daemon.log 2>&1 </dev/null &'"
+        # IEC 60870-5-104 responder bound to the eth2 service address.
+        # RTU_BIND pins the server to 192.168.200.20 (SCADA-facing NIC only).
+        # PYTHONDONTWRITEBYTECODE avoids writes into the read-only bind mount.
+        - "sh -c 'PYTHONDONTWRITEBYTECODE=1 RTU_BIND=192.168.200.20 nohup python3 /opt/scada/rtu_responder.py
+          >/tmp/rtu-responder.log 2>&1 </dev/null &'"
+        - ip route add 192.168.200.0/29 via 192.168.200.21
+    RTU2:
+      kind: linux
+      image: ghcr.io/srl-labs/network-multitool:latest
+      mgmt-ipv4: 192.168.30.7
+      binds:
+        - ./scripts/tpt-daemon.py:/app/tpt-daemon.py:ro
+        - ./scada-simulator:/opt/scada:ro
+      exec:
+        - ip link set address 00:c1:ab:00:01:04 dev eth1
+        - ip link set address 00:c1:ab:00:11:04 dev eth2
+        - ip addr add 192.168.100.4/24 dev eth1
+        - ip addr add 192.168.200.10/29 dev eth2
+        - ifconfig eth2 mtu 1500
+        - "sh -c 'sed -i s/https:/http:/g /etc/apk/repositories 2>/dev/null; rm -f /var/cache/apk/.lock /lib/apk/db/lock; http_proxy=${LAB_HTTP_PROXY} apk add --no-cache python3 >>/tmp/apk-python3.log 2>&1 || true'"
+        - "sh -c 'nohup python3 /app/tpt-daemon.py --local 192.168.100.4 --peer
+          192.168.100.3 --api-port 8850 --auto-start --sim-telemetry
+          >/tmp/tpt-daemon.log 2>&1 </dev/null &'"
+        - "sh -c 'PYTHONDONTWRITEBYTECODE=1 nohup python3 /opt/scada/rtu_responder.py
+          >/tmp/rtu-responder.log 2>&1 </dev/null &'"
+    ## Telemetry stack
+    gnmic:
+      kind: linux
+      image: ghcr.io/openconfig/gnmic:latest
+      mgmt-ipv4: 192.168.30.10
+      binds:
+        - ./gnmic.yaml:/app/gnmic.yaml:ro
+      ports:
+        - "9804:9804"
+      cmd: --config /app/gnmic.yaml subscribe
+
+    gnmi-relay:
+      kind: linux
+      image: alpine/socat
+      mgmt-ipv4: 192.168.30.20
+      cmd: TCP-LISTEN:57400,fork,reuseaddr TCP:192.168.30.2:57400
+      ports:
+        - "57400:57400"
+
+    ## Prometheus — scrapes gnmic Prometheus endpoint (:9804)
+    prometheus:
+      kind: linux
+      image: prom/prometheus:latest
+      mgmt-ipv4: 192.168.30.30
+      binds:
+        - ./configs/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+        - ./configs/prometheus/rules.yml:/etc/prometheus/rules.yml:ro
+      ports:
+        - "9090:9090"
+      cmd: >-
+        --config.file=/etc/prometheus/prometheus.yml
+        --storage.tsdb.retention.time=7d --web.enable-lifecycle
+
+    ## Grafana — visualises data from Prometheus
+    grafana:
+      kind: linux
+      image: grafana/grafana:latest
+      mgmt-ipv4: 192.168.30.31
+      binds:
+        - ./configs/grafana/grafana.ini:/etc/grafana/grafana.ini:ro
+        - ./configs/grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+        - ./configs/grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+        - ./configs/grafana/dashboards:/var/lib/grafana/dashboards:ro
+        - ./configs/grafana/plugins:/var/lib/grafana/plugins:ro
+      ports:
+        - "3001:3000"
+      env:
+        GF_SECURITY_ADMIN_PASSWORD: NokiaSros1!
+        GF_SECURITY_ADMIN_USER: admin
+        GF_AUTH_ANONYMOUS_ENABLED: "true"
+        GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+        GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/smart-grid-mpls.json
+        GF_PANELS_DISABLE_SANITIZE_HTML: "true"
+    SCADA:
+      kind: linux
+      image: ghcr.io/srl-labs/network-multitool:latest
+      mgmt-ipv4: 192.168.30.50
+      binds:
+        - ./scada-simulator:/opt/scada:ro
+      exec:
+        - ip link set address 00:c1:ab:00:01:05 dev eth1
+        - ip link set address 00:c1:ab:00:11:06 dev eth2
+        - ifconfig eth1 mtu 1500
+        - ifconfig eth2 mtu 1500
+        # Floating service IP 192.168.200.1/29 — active on eth2 (primary, via dc2).
+        # dc2 VPRN "SCADA" (service-id 200) has admin-state enable; dc1 has it disabled.
+        # Only dc2 responds at 192.168.200.2, so eth2 must be the primary path.
+        # failover.sh migrates the IP to eth1 (backup, via dc1) if eth2 ever goes down.
+        # arp_ignore/arp_announce ensure the IP is always unique to one active NIC.
+        # setup.sh is bypassed here because it hard-codes CIDR=24; we set /29 directly.
+        - sysctl -w net.ipv4.conf.all.arp_ignore=1
+        - sysctl -w net.ipv4.conf.all.arp_announce=2
+        - ip link set eth1 up
+        - ip link set eth2 up
+        - ip addr add 192.168.200.1/29 dev eth2
+        # L3VPN route: RTU1 subnet (192.168.200.16/29) reachable via dc2's VPRN
+        # interface at 192.168.200.2; the MPLS backbone carries traffic to ACCESS1-1.
+       
+        # IEC 60870-5-104 master — connects to RTU1 (192.168.200.20) on TCP/2404.
+        # Primary path: eth2 via dc2 (VPRN enabled). Backup path: eth1 via dc1.
+        # SCADA_SVC_CIDR=29 ensures failover.sh migrates the /29 prefix correctly.
+        # Route to RTU1 subnet must exist before scada_server.py attempts its first
+        # TCP connect — add it first to avoid EHOSTUNREACH on the primary path.
+        - ip route add 192.168.200.16/29 via 192.168.200.2
+        - "sh -c 'sed -i s/https:/http:/g /etc/apk/repositories 2>/dev/null; rm -f /var/cache/apk/.lock /lib/apk/db/lock; http_proxy=${LAB_HTTP_PROXY} apk add --no-cache python3 >>/tmp/apk-python3.log 2>&1 || true'"
+        - "sh -c 'PYTHONDONTWRITEBYTECODE=1 SCADA_RTU_IP=192.168.200.20 SCADA_SVC_IP=192.168.200.1 SCADA_SVC_CIDR=29 SCADA_PRIMARY_IF=eth2 SCADA_BACKUP_IF=eth1 nohup python3 /opt/scada/scada_server.py >/tmp/scada.log 2>&1 </dev/null &'"
+
+  links:
+    - endpoints: [ "dc1:1/1/c1/1", "SR1-ACC1:1/1/c1/1" ]
+    - endpoints: [ "dc2:1/1/c1/1", "SR1-ACC2:1/1/c1/1" ]
+    - endpoints: [ "ACCESS1-1:1/1/c1/1", "ACCESS1-2:1/1/c1/1" ]
+    - endpoints: [ "ACCESS1-2:1/1/c2/1", "ACCESS1-3:1/1/c1/1" ]
+    - endpoints: [ "SR1-ACC1:1/1/c2/1", "ACCESS1-1:1/1/c2/1" ]
+    - endpoints: [ "SR1-ACC2:1/1/c2/1", "ACCESS1-3:1/1/c2/1" ]
+    - endpoints: [ "ACCESS1-1:1/1/c3/1", "RTU1:eth1" ]
+    - endpoints: [ "ACCESS1-3:1/1/c3/1", "RTU2:eth1" ]
+    - endpoints: [ "SR1-ACC1:1/1/c3/1", "SR1-ACC2:1/1/c3/1" ]
+    - endpoints: [ "dc1:1/1/c2/1", "dc2:1/1/c2/1" ]
+    - endpoints: [ "SCADA:eth1", "dc1:1/1/c3/1" ]
+    - endpoints: [ "SCADA:eth2", "dc2:1/1/c3/1" ]
+    - endpoints: [ "RTU1:eth2", "ACCESS1-1:1/1/c4/1" ]
+    - endpoints: [ "RTU2:eth2", "ACCESS1-3:1/1/c4/1" ]

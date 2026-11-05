@@ -1,0 +1,3 @@
+[submodule "SmartGrid-Nokia-Dashboard"]
+	path = SmartGrid-Nokia-Dashboard
+	url = https://github.com/maxtiberi/smartgrid.git

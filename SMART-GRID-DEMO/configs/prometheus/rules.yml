@@ -1,0 +1,22 @@
+groups:
+  - name: smart_grid_interface_metrics
+    interval: 15s
+    rules:
+      # Traffic rates derived from port octet counters.
+      # Labels preserved: source (node name), port_port_id (interface id).
+      - record: interface_traffic_rate_in_bps
+        expr: >
+          rate(state_port_statistics_in_octets{subscription_name="state-counters"}[2m]) * 8
+
+      - record: interface_traffic_rate_out_bps
+        expr: >
+          rate(state_port_statistics_out_octets{subscription_name="state-counters"}[2m]) * 8
+
+      # Pseudo oper-state: 1 for every port gnmic is receiving statistics for.
+      # SR-OS oper-state is a string enum; gnmic cannot export it as a Prometheus
+      # metric. Ports visible in statistics are configured and up in normal lab
+      # operation. Value goes absent (treated as 0 by Grafana thresholds) if gnmic
+      # loses the subscription for that port.
+      - record: interface_oper_state
+        expr: >
+          state_port_statistics_in_octets{subscription_name="state-counters"} * 0 + 1

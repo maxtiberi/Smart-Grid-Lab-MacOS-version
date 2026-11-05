@@ -1,0 +1,13 @@
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    # Grafana container reaches Prometheus by its management IP inside the lab
+    url: http://192.168.30.30:9090
+    isDefault: true
+    uid: prometheus-smartgrid
+    jsonData:
+      timeInterval: "15s"
+      httpMethod: POST

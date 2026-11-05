@@ -1,0 +1,430 @@
+{
+ "name": "Smart Grid IP/MPLS - Agentic AI lab (containerlab «Smart-Grid»)",
+ "driver": "clab",
+ "tickMs": 1000,
+ "frrMs": 35,
+ "degradeRate": 0.02,
+ "agent": {
+  "stepDelayMs": 2000,
+  "approvalTimeoutMs": 300000,
+  "verifyTicks": 2,
+  "defaultAutonomy": "propose",
+  "errTrigger": 20,
+  "rxDropTriggerDb": 2.0
+ },
+ "thresholds": {
+  "util": 0.9,
+  "errors": 1000,
+  "rxLow": -18,
+  "rxBaseline": -9,
+  "latencyMs": 2
+ },
+ "guardrails": {
+  "allowedActions": [
+   "set_isis_metric",
+   "rollback_change",
+   "apply_rate_limit",
+   "set_sdp_transport"
+  ],
+  "metricRange": [
+   10,
+   1000
+  ],
+  "rateLimitMinMbps": 50,
+  "maxAgentChangesPerWindow": 3,
+  "windowS": 120,
+  "maxBlastRadius": 2,
+  "maxCriticalLatencyIncreaseMs": 3
+ },
+ "lab": {
+  "name": "Smart-Grid",
+  "topologyFile": [
+   "../SMART-GRID-LAB/SMART-GRID-DEMO/network.yaml",
+   "../SMART-GRID-DEMO/network.yaml"
+  ],
+  "isisInstance": 1,
+  "mgmtSubnet": "192.168.30.0/24",
+  "note": "Fonte di verità: network.yaml del lab. Banda e ritardo dei link NON sono nel lab (porte SR-SIM virtuali da 100G): sono capacità di progetto della demo.",
+  "execute": true,
+  "degradeMaxLossPct": 20,
+  "trafficScale": 0.01,
+  "maxRealMbps": 30,
+  "realNote": "Iniezione REALE: link_down/bad_change e node_down spengono le porte via gNMI; link_degrade applica perdita di pacchetti (tc netem) fino al LOS; congestion avvia iperf3 SCADA→RTU1 in scala 1:100 (il percorso reale regge pochi Mbps); le metriche IS-IS dell'agente sono scritte sui router. CLAB_EXEC=0 = prova a secco.",
+  "topologyFileNote": "Candidati in ordine: il primo che esiste è usato (disposizione nella home, poi disposizione del repository GitHub)."
+ },
+ "defaults": {
+  "congestion": "S-SCADA",
+  "bad_change": "L6"
+ },
+ "nodes": [
+  {
+   "id": "dc1",
+   "role": "core",
+   "label": "dc1",
+   "x": 290,
+   "y": 78,
+   "sys": "10.0.0.1",
+   "sid": 20001,
+   "mgmt": "192.168.30.2"
+  },
+  {
+   "id": "dc2",
+   "role": "core",
+   "label": "dc2",
+   "x": 510,
+   "y": 78,
+   "sys": "10.0.0.2",
+   "sid": 20002,
+   "mgmt": "192.168.30.3"
+  },
+  {
+   "id": "SR1-ACC1",
+   "role": "agg",
+   "label": "SR1-ACC1",
+   "x": 170,
+   "y": 205,
+   "sys": "100.0.0.1",
+   "sid": 20003,
+   "mgmt": "192.168.30.4"
+  },
+  {
+   "id": "SR1-ACC2",
+   "role": "agg",
+   "label": "SR1-ACC2",
+   "x": 630,
+   "y": 205,
+   "sys": "100.0.0.2",
+   "sid": null,
+   "mgmt": "192.168.30.5"
+  },
+  {
+   "id": "ACCESS1-1",
+   "role": "sub",
+   "label": "ACCESS1-1",
+   "x": 110,
+   "y": 340,
+   "sys": "100.10.0.1",
+   "sid": 20010,
+   "mgmt": "192.168.30.11"
+  },
+  {
+   "id": "ACCESS1-2",
+   "role": "sub",
+   "label": "ACCESS1-2",
+   "x": 400,
+   "y": 340,
+   "sys": "100.10.0.2",
+   "sid": 20011,
+   "mgmt": "192.168.30.12"
+  },
+  {
+   "id": "ACCESS1-3",
+   "role": "sub",
+   "label": "ACCESS1-3",
+   "x": 690,
+   "y": 340,
+   "sys": "100.10.0.3",
+   "sid": 20013,
+   "mgmt": "192.168.30.13"
+  }
+ ],
+ "links": [
+  {
+   "id": "L1",
+   "a": "dc1",
+   "b": "SR1-ACC1",
+   "portA": "1/1/c1/1",
+   "portB": "1/1/c1/1",
+   "ifA": "To-SR1-ACC1",
+   "ifB": "TO-DC1",
+   "metric": 10,
+   "bw": 10000,
+   "delay": 0.3
+  },
+  {
+   "id": "L2",
+   "a": "dc2",
+   "b": "SR1-ACC2",
+   "portA": "1/1/c1/1",
+   "portB": "1/1/c1/1",
+   "ifA": "TO-SR1-ACC2",
+   "ifB": "TO-DC1",
+   "metric": 10,
+   "bw": 10000,
+   "delay": 0.3
+  },
+  {
+   "id": "L3",
+   "a": "ACCESS1-1",
+   "b": "ACCESS1-2",
+   "portA": "1/1/c1/1",
+   "portB": "1/1/c1/1",
+   "ifA": "TO-ACCESS1-2",
+   "ifB": "TO-ACCESS1-1",
+   "metric": 10,
+   "bw": 1000,
+   "delay": 0.6
+  },
+  {
+   "id": "L4",
+   "a": "ACCESS1-2",
+   "b": "ACCESS1-3",
+   "portA": "1/1/c2/1",
+   "portB": "1/1/c1/1",
+   "ifA": "TO-ACCESS1-3",
+   "ifB": "TO-ACCESS1-2",
+   "metric": 10,
+   "bw": 1000,
+   "delay": 0.6
+  },
+  {
+   "id": "L5",
+   "a": "SR1-ACC1",
+   "b": "ACCESS1-1",
+   "portA": "1/1/c2/1",
+   "portB": "1/1/c2/1",
+   "ifA": "TO-ACCESS-1-1",
+   "ifB": "TO-SR1-ACC1",
+   "metric": 10,
+   "bw": 1000,
+   "delay": 0.5
+  },
+  {
+   "id": "L6",
+   "a": "SR1-ACC2",
+   "b": "ACCESS1-3",
+   "portA": "1/1/c2/1",
+   "portB": "1/1/c2/1",
+   "ifA": "TO-ACCESS1-3",
+   "ifB": "TO-SR1-ACC2",
+   "metric": 10,
+   "bw": 1000,
+   "delay": 0.5
+  },
+  {
+   "id": "L7",
+   "a": "SR1-ACC1",
+   "b": "SR1-ACC2",
+   "portA": "1/1/c3/1",
+   "portB": "1/1/c3/1",
+   "ifA": "TO-SR1-ACC2",
+   "ifB": "TO-SR1-ACC1",
+   "metric": 10,
+   "bw": 10000,
+   "delay": 0.3
+  },
+  {
+   "id": "L8",
+   "a": "dc1",
+   "b": "dc2",
+   "portA": "1/1/c2/1",
+   "portB": "1/1/c2/1",
+   "ifA": "TO-DC2",
+   "ifB": "TO-DC1",
+   "metric": 10,
+   "bw": 10000,
+   "delay": 0.2
+  }
+ ],
+ "hosts": [
+  {
+   "id": "SCADA",
+   "label": "SCADA",
+   "x": 400,
+   "y": 24,
+   "attach": [
+    {
+     "node": "dc2",
+     "port": "1/1/c3/1",
+     "nic": "eth2",
+     "ip": "192.168.200.1/29",
+     "role": "primario",
+     "service": "S-SCADA"
+    },
+    {
+     "node": "dc1",
+     "port": "1/1/c3/1",
+     "nic": "eth1",
+     "ip": null,
+     "role": "backup",
+     "service": "S-SCADA"
+    }
+   ]
+  },
+  {
+   "id": "RTU1",
+   "label": "RTU1",
+   "x": 110,
+   "y": 436,
+   "attach": [
+    {
+     "node": "ACCESS1-1",
+     "port": "1/1/c3/1",
+     "nic": "eth1",
+     "ip": "192.168.100.3/24",
+     "service": "S-TP"
+    },
+    {
+     "node": "ACCESS1-1",
+     "port": "1/1/c4/1",
+     "nic": "eth2",
+     "ip": "192.168.200.20/29",
+     "service": "S-SCADA"
+    }
+   ]
+  },
+  {
+   "id": "RTU2",
+   "label": "RTU2",
+   "x": 690,
+   "y": 436,
+   "attach": [
+    {
+     "node": "ACCESS1-3",
+     "port": "1/1/c3/1",
+     "nic": "eth1",
+     "ip": "192.168.100.4/24",
+     "service": "S-TP"
+    },
+    {
+     "node": "ACCESS1-3",
+     "port": "1/1/c4/1",
+     "nic": "eth2",
+     "ip": "192.168.200.10/29",
+     "service": null
+    }
+   ]
+  }
+ ],
+ "services": [
+  {
+   "id": "S-TP",
+   "name": "Teleprotezione RTU1 ↔ RTU2 (VPLS 100)",
+   "kind": "Teleprotezione (tpt-daemon)",
+   "a": "ACCESS1-1",
+   "b": "ACCESS1-3",
+   "critical": true,
+   "sla": 8,
+   "demand": 2,
+   "hosts": [
+    "RTU1",
+    "RTU2"
+   ],
+   "binding": "SDP 100 · VPLS 100"
+  },
+  {
+   "id": "S-SCADA",
+   "name": "SCADA ↔ RTU1 (VPRN 200, SCADA dual-homed dc2→dc1)",
+   "kind": "IEC 60870-5-104",
+   "a": "ACCESS1-1",
+   "b": [
+    "dc2",
+    "dc1"
+   ],
+   "critical": false,
+   "sla": 50,
+   "demand": 5,
+   "hosts": [
+    "SCADA",
+    "RTU1"
+   ],
+   "binding": "VPRN 200 · auto-bind sr-isis"
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "degrade",
+   "type": "link_degrade",
+   "target": "L3",
+   "kind": "link",
+   "name": "Degrado ottico silenzioso",
+   "desc": "ACCESS1-1 ↔ ACCESS1-2: nessun allarme finché non cade"
+  },
+  {
+   "id": "latency",
+   "type": "latency_up",
+   "target": "L3",
+   "kind": "link",
+   "name": "Aumento di latenza",
+   "desc": "ACCESS1-1 ↔ ACCESS1-2: +12 ms; l'agente porta l'SDP della teleprotezione su un LSP pre-configurato",
+   "params": {
+    "ms": 12
+   }
+  },
+  {
+   "id": "cut",
+   "type": "link_down",
+   "target": "L4",
+   "kind": "link",
+   "name": "Taglio fibra",
+   "desc": "ACCESS1-2 ↔ ACCESS1-3: guasto netto, TI-LFA"
+  },
+  {
+   "id": "bad_change",
+   "type": "bad_change",
+   "target": "L6",
+   "kind": "link",
+   "name": "Change errato",
+   "desc": "uplink di backup di ACCESS1-3 spento"
+  },
+  {
+   "id": "burst",
+   "type": "congestion",
+   "target": "S-SCADA",
+   "kind": "svc",
+   "name": "Picco di traffico SCADA",
+   "desc": "raffica IEC 104 / download firmware su RTU1"
+  },
+  {
+   "id": "node",
+   "type": "node_down",
+   "target": "SR1-ACC1",
+   "kind": "node",
+   "name": "Nodo spento",
+   "desc": "SR1-ACC1: anello di accesso senza secondo uplink"
+  }
+ ],
+ "lsps": [
+  {
+   "id": "LSP-TP",
+   "service": "S-TP",
+   "sdp": 100,
+   "note": "LSP SR-TE p2p pre-configurati sui due PE della teleprotezione. L'SDP 100 oggi usa sr-isis (segue l'IGP): l'agente può legarlo all'LSP. planned = percorso da creare sul lab (vedi README, bin/check-lsp.js).",
+   "ends": [
+    {
+     "node": "ACCESS1-1",
+     "lsp": "to-ACCESS1-3",
+     "primary": {
+      "name": "to-ACCESS1-3",
+      "via": [
+       "ACCESS1-2"
+      ]
+     },
+     "secondary": {
+      "name": "to-ACCESS1-3-backup",
+      "via": [
+       "SR1-ACC1"
+      ],
+      "standby": true
+     }
+    },
+    {
+     "node": "ACCESS1-3",
+     "lsp": "TO-ACCESS1-1",
+     "primary": {
+      "name": "to-ACCESS1-1",
+      "via": []
+     },
+     "secondary": {
+      "name": "to-ACCESS1-1-backup",
+      "via": [
+       "SR1-ACC2"
+      ],
+      "standby": true,
+      "planned": true
+     }
+    }
+   ]
+  }
+ ]
+}
