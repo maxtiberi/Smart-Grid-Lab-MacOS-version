@@ -34,7 +34,7 @@ function makeClient() {
 function availability(custom) {
   if (custom) return { ok: true, model: 'client di prova' };
   if (!loadSdk()) return { ok: false, why: 'SDK non installato (npm install @anthropic-ai/sdk)' };
-  if (!hasCredentials()) return { ok: false, why: 'credenziali mancanti (esporta ANTHROPIC_API_KEY prima di avviare il server)' };
+  if (!hasCredentials()) return { ok: false, why: 'credenziali mancanti: scrivi ANTHROPIC_API_KEY=… nel file agentic-ip-lab/.env (oppure esportala nella shell) e riavvia il server' };
   return { ok: true, model: model() };
 }
 
@@ -93,8 +93,8 @@ function compact(name, r) {
   if (name === 'get_topology') {
     return {
       t: r.t, nodesDown: r.nodes.filter((n) => !n.up).map((n) => n.id),
-      links: r.links.map((l) => ({ id: l.id, a: l.a, b: l.b, up: l.up, util: l.util, rx_dbm: l.rx, err_per_s: l.err, owd_ms: l.owdMs, base_owd_ms: l.baseDelayMs, metric: l.metric, baseMetric: l.baseMetric })),
-      services: r.services.map((s) => ({ id: s.id, critical: s.critical, up: s.up, path: s.path, latency_ms: s.latency, sla_ms: s.sla, protected: s.protected, violations: s.violations }))
+      links: r.links.map((l) => ({ id: l.id, a: l.a, b: l.b, up: l.up, util: l.util, rx_dbm: l.rx, err_per_s: l.err, owd_ms: l.owdMs, base_owd_ms: l.baseDelayMs, jitter_ms: l.jitterMs, metric: l.metric, baseMetric: l.baseMetric })),
+      services: r.services.map((s) => ({ id: s.id, critical: s.critical, up: s.up, path: s.path, latency_ms: s.latency, sla_ms: s.sla, jitter_ms: s.jitter, jitter_sla_ms: s.jitterSla, protected: s.protected, violations: s.violations }))
     };
   }
   if (name === 'simulate_change') {
@@ -117,7 +117,7 @@ Come lavorare:
 - Gli allarmi sono grezzi e ridondanti (un guasto ne genera decine su più livelli): distingui i segnali di partenza (root) dai sintomi a cascata e ragiona sulla causa, non sui singoli allarmi.
 - Raccogli il contesto prima di agire: allarmi, telemetria del link, ontologia (cosa trasporta) e impatto sui servizi.
 - Azioni consentite: set_isis_metric (metrica ${g.metricRange[0]}-${g.metricRange[1]}), set_sdp_transport (SDP su LSP pre-configurato), rollback_change, apply_rate_limit (solo servizi non critici, almeno ${g.rateLimitMinMbps} Mbps). Un guasto fisico (link o nodo giù) non si risolve con la configurazione: non proporre azioni, verifica che la protezione abbia messo in sicurezza i servizi ed escala (outcome «escalate») per l'intervento sul campo.
-- Per un aumento di latenza su un link (owd_ms molto sopra base_owd_ms, link su, RX ed errori normali) l'IGP non se ne accorge: la metrica IS-IS non segue il ritardo. Se un servizio critico (teleprotezione) passa da quel link e rischia lo SLA, sposta il traffico sul percorso più veloce. Prima guarda con list_lsps se esiste un LSP pre-configurato il cui percorso evita il link lento: in quel caso la scelta preferita è set_sdp_transport (transport lsp sul servizio, con path primary o secondary secondo quale percorso evita il link; l'SDP oggi segue l'IGP con sr-isis, il principale può passare proprio dal link lento). Solo se nessun LSP serve, alza la metrica del link lento con set_isis_metric. In ogni caso prova con simulate_change e confronta critDelta (latenza prima/dopo) e il percorso scelto. Non limitare la banda: non è un problema di capacità.
+- Ritardo e jitter: la teleprotezione (S-TP) è sensibile a entrambi (SLA di latenza e di jitter in get_topology). Il suo SDP 100 usa un LSP SR-TE a ritardo minimo (Flex-Algo: tool list_lsps, metric delay): quando owd_ms di un link sale (link su, RX ed errori normali) o jitter_ms supera la soglia, la rete si corregge da sola ricalcolando l'LSP dopo qualche secondo (reoptS, con il link con jitter escluso dall'admin-group). La metrica IS-IS non segue il ritardo e non serve. Quindi: non agire subito; controlla con get_topology che S-TP sia rientrato nello SLA dopo la riconvergenza e che il percorso in list_lsps sia cambiato; se è rientrato, chiudi con finish_incident (resolved) senza change e documenta il cambio di percorso. Solo se dopo l'attesa S-TP è ancora fuori intento sposta il traffico sul percorso più veloce. Prima guarda con list_lsps se esiste un LSP pre-configurato il cui percorso evita il link lento: in quel caso la scelta preferita è set_sdp_transport (transport lsp sul servizio, con path primary o secondary secondo quale percorso evita il link; l'SDP oggi segue l'IGP con sr-isis, il principale può passare proprio dal link lento). Solo se nessun LSP serve, alza la metrica del link lento con set_isis_metric. In ogni caso prova con simulate_change e confronta critDelta (latenza prima/dopo) e il percorso scelto. Non limitare la banda: non è un problema di capacità.
 - Per un degrado silenzioso agisci PRIMA del guasto, spostando il traffico altrove con la metrica IS-IS; per un change errato dell'operatore usa rollback_change sul change giusto (list_changes); per la congestione limita un servizio non critico.
 - Prima di apply_change prova con simulate_change e check_guardrails. apply_change rifà questi controlli da sé e rifiuta ciò che non li supera. Il rimedio può restare in attesa dell'approvazione umana: non puoi approvarlo tu e non devi riprovare.
 - Dopo un change controlla l'esito con get_topology (gli effetti sono visibili dopo qualche secondo), poi chiudi con finish_incident: una sola volta, con la causa radice e le prove.

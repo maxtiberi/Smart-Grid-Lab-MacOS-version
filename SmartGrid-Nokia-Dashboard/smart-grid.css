@@ -3898,8 +3898,11 @@ body {
 /* SVG diagram */
 .mpls-diagram {
     width: 100%;
+    max-width: 1500px;      /* la topologia non deve dominare la pagina: era a tutta larghezza (fino a ~960 px di altezza) */
     height: auto;
     min-height: 320px;
+    display: block;
+    margin: 0 auto;
 }
 
 /* ---- Zone bands ---- */
@@ -7155,3 +7158,38 @@ body {
     padding: 0 4px;
 }
 .scada-iec-description em { color: var(--text-primary); font-style: normal; font-weight: 600; }
+
+/* ── LSP sulla mappa MPLS — stile come nell'Agentic IP Lab ─────────────────────
+   alone viola, dash animati nel verso del traffico con frecce, hop numerati,
+   ritorno tratteggiato, percorso precedente in rosso puntinato, barra riassuntiva. */
+#mpls-srte-overlay { --lsp: #7b5fd9; pointer-events: none; }
+#mpls-srte-overlay.down    { --lsp: #c0303a; }
+#mpls-srte-overlay.unknown { --lsp: #6a6a6a; }
+.lsp-halo, .lsp-ghost { fill: none; stroke-linecap: round; }
+.lsp-halo  { stroke: var(--lsp); stroke-width: 12; opacity: .24; }
+.lsp-ghost { stroke: #c0303a; stroke-width: 4; stroke-dasharray: 2 8; opacity: .75; }
+.lsp-flow  { fill: none; stroke: var(--lsp); stroke-width: 3.2; stroke-dasharray: 9 8; animation: lspflow 1s linear infinite; }
+.lsp-ret   { fill: none; stroke: var(--lsp); stroke-width: 2.2; stroke-dasharray: 5 6; opacity: .85; animation: lspflow 1s linear infinite; }
+.lsp-arrow { fill: var(--lsp); stroke: #f2f0eb; stroke-width: 1.4; stroke-linejoin: round; }
+.lsp-badge { fill: var(--lsp); stroke: #f2f0eb; stroke-width: 2.5; }
+.lsp-badge-n { fill: #fff; font: 700 12px 'IBM Plex Mono', monospace; text-anchor: middle; }
+@keyframes lspflow { to { stroke-dashoffset: -17; } }
+@media (prefers-reduced-motion: reduce) { .lsp-flow, .lsp-ret { animation: none; } }
+
+.mpls-lspbar { margin: 12px auto 0; max-width: 1500px; }
+.lspbar { border: 2px solid #7b5fd9; border-radius: 4px; background: #e4e1db; padding: 10px 14px; color: var(--text-primary, #1a1a1a); }
+.lspbar.new { border-color: #9a7414; box-shadow: 0 0 0 3px rgba(154,116,20,.25); }
+.lspbar.down { border-color: #c0303a; }
+.lspbar + .lspbar { margin-top: 8px; }
+.lspbar .hd { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: 13px; }
+.lspbar .hd b.t { font: 500 12px 'IBM Plex Mono', monospace; letter-spacing: .09em; text-transform: uppercase; }
+.lspbar .hint { font-size: 12px; color: #4a4a4a; }
+.lspbar .hops { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 8px; font: 500 13px 'IBM Plex Mono', monospace; }
+.lspbar .hops i { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: #7b5fd9; color: #fff; font: 700 12px 'IBM Plex Mono', monospace; font-style: normal; margin-right: 4px; }
+.lspbar .row2 { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; margin-top: 6px; font-size: 12px; color: #4a4a4a; }
+.lsp-pill { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; padding: 0 10px; border-radius: 99px; border: 1px solid #b9b6ae; background: #e4e1db; font: 500 12px 'IBM Plex Mono', monospace; letter-spacing: .04em; color: #1a1a1a; white-space: normal; max-width: 100%; }
+.lsp-pill i { font-style: normal; font-size: 12px; line-height: 1; color: var(--c, #4a4a4a); }
+.lsp-pill.good { --c: #3f7a5a; } .lsp-pill.warn { --c: #9a7414; } .lsp-pill.crit { --c: #c0303a; } .lsp-pill.serious { --c: #b4541f; } .lsp-pill.info { --c: #7b5fd9; }
+.mpls-lsp-legend { list-style: none; margin: 10px auto 0; max-width: 1500px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 12px; color: #4a4a4a; }
+.mpls-lsp-legend .lgi { display: inline-flex; align-items: center; gap: 6px; }
+.mpls-lsp-legend svg { width: 34px; height: 14px; }

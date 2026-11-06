@@ -145,6 +145,18 @@ select{min-height:40px;border:1px solid var(--ctl);border-radius:2px;background:
 .tbl .rowbtn[aria-pressed="true"]{border-color:var(--ink);background:var(--wash)}
 .tbl .rowbtn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .tbl.scroll{display:block;overflow-x:auto}
+.lsp-halo,.lsp-ghost,.lsp-pend{fill:none;stroke-linecap:round}
+.flow{fill:none;stroke-dasharray:9 8;animation:flow 1s linear infinite}
+.flow.rev{animation-direction:reverse}
+@keyframes flow{to{stroke-dashoffset:-17}}
+@media (prefers-reduced-motion:reduce){.flow{animation:none}}
+.lspbar{margin-top:12px;border:2px solid var(--tp);border-radius:4px;background:var(--surface-2);padding:10px 14px}
+.lspbar.new{border-color:var(--warn);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 25%,transparent)}
+.lspbar .hd{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;font-size:13px}
+.lspbar .hd b.t{font:500 12px var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.lspbar .hops{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;margin-top:8px;font:500 13px var(--mono)}
+.lspbar .hops i{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--tp);color:#fff;font:700 12px var(--mono);font-style:normal;margin-right:4px}
+.lspbar .row2{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;margin-top:6px;font-size:12px;color:var(--ink-2)}
 .tun{margin-top:18px;border-top:1px solid var(--hair);padding-top:14px}
 .tun h3{font:500 12px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink);margin:0 0 8px}
 .tun h3+.chg,.tn-list+h3{margin-top:16px}
@@ -158,6 +170,7 @@ select{min-height:40px;border:1px solid var(--ctl);border-radius:2px;background:
 .chg li:last-child{border-bottom:0}
 .chg .pill,.tn .pill{white-space:normal;max-width:100%}
 .tn .ln .k{min-width:0;flex-basis:150px}
+.chg b,.tn b{word-spacing:.12em}
 .chg .t{font:500 12px var(--mono);color:var(--ink-2)}
 .chg .row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .path{display:flex;flex-wrap:wrap;gap:2px 4px;align-items:center;font-size:12px}
@@ -298,6 +311,7 @@ select{min-height:40px;border:1px solid var(--ctl);border-radius:2px;background:
       <div class="map-scroll" role="region" aria-label="Mappa della rete (scorri in orizzontale su schermi stretti)" tabindex="0">
         <div class="map"><svg id="topo" viewBox="0 0 800 470" role="group" aria-label="Topologia della rete Smart-Grid"></svg></div>
       </div>
+      <div id="lspbar"></div>
       <ul class="legend" id="legend"></ul>
       <div class="tun">
         <h3 id="h-tun">Tunnel e LSP attivi</h3>
@@ -397,8 +411,8 @@ function setHTML(el,html){
 const pill=(k,ico,txt)=>`<span class="pill ${k}"><i aria-hidden="true">${ico}</i>${esc(txt)}</span>`;
 const ROLE={core:['DC','data center'],agg:['AGG','aggregazione'],sub:['ACC','accesso']};
 const REL={carries:'trasporta',carried_by:'trasportato da',connects:'collega',terminates_on:'termina su',adjacent_via:'adiacente via',has_port:'ha le porte',belongs_to:'appartiene a',from:'da',to:'a',has_intent:'ha l\'intento',applies_to:'si applica a',modified_by:'modificato da',modified:'ha modificato',hosts:'ospita',attached_to:'collegato a',terminates:'termina il servizio'};
-const SCN_ICON={latency_up:'⏱',link_degrade:'◔',link_down:'✂',bad_change:'✎',congestion:'▲',node_down:'■'};
-const FTYPE={latency_up:'Aumento di latenza',link_down:'Taglio fibra',link_degrade:'Degrado ottico',node_down:'Nodo spento',congestion:'Picco di traffico'};
+const SCN_ICON={jitter_up:'≈',latency_up:'⏱',link_degrade:'◔',link_down:'✂',bad_change:'✎',congestion:'▲',node_down:'■'};
+const FTYPE={jitter_up:'Aumento di jitter',latency_up:'Aumento di latenza',link_down:'Taglio fibra',link_degrade:'Degrado ottico',node_down:'Nodo spento',congestion:'Picco di traffico'};
 const AUT={observe:'Osserva: l\'agente analizza e propone, ma non agisce.',propose:'Proponi: l\'agente agisce solo dopo la tua approvazione.',auto:'Auto: l\'agente agisce da solo, entro i guardrail (twin e policy).'};
 
 /* ---------- stato dei link: icona + parola + colore (mai solo colore) ---------- */
@@ -408,6 +422,7 @@ function linkState(l){
   if(l.util>.7)return{k:'warn',i:'▲',t:'carico alto',c:'var(--warn)'};
   if(l.rx<-12)return{k:'warn',i:'▲',t:'segnale degradato',c:'var(--warn)'};
   if(l.owdMs-l.baseDelayMs>CFG.thresholds.latencyMs)return{k:'warn',i:'▲',t:'ritardo alto',c:'var(--warn)'};
+  if(l.jitterMs-l.baseJitterMs>CFG.thresholds.jitterMs)return{k:'warn',i:'▲',t:'jitter alto',c:'var(--warn)'};
   return{k:'good',i:'●',t:'ok',c:'var(--good)'};
 }
 
@@ -428,6 +443,37 @@ const TIERS=[['core','CORE','IP/MPLS'],['agg','AGGREGAZIONE','PE/P · SR-TE'],['
 const LKIND=(a,b)=>a.role==='agg'&&b.role==='agg'?'agg':(a.role==='core'||b.role==='core')&&a.role!=='sub'&&b.role!=='sub'?'core':'acc';
 const KCOL={core:'var(--k-core)',agg:'var(--k-agg)',acc:'var(--k-acc)'};
 const anc=n=>({x:n.x,y:n.y-6});                       // il collegamento parte dal centro dell'apparato
+/* ---------- LSP sulla mappa: alone, flusso animato con frecce, hop numerati, percorso precedente e ricalcolo in corso ---------- */
+function lspLayers(N,geo){
+  const out={under:'',over:'',badges:''};if(!S.pathChanges)return out;
+  const LK=(a,b)=>S.links.find(l=>(l.a===a&&l.b===b)||(l.a===b&&l.b===a));
+  const segs=nodes=>{const r=[];for(let i=0;i<(nodes||[]).length-1;i++){const l=LK(nodes[i],nodes[i+1]);if(l&&geo[l.id])r.push({l,g:geo[l.id],fwd:l.a===nodes[i]})}return r};
+  const pt=(g,fwd,f)=>{const s=fwd?g.a:g.b,e=fwd?g.b:g.a;return{x:s.x+(e.x-s.x)*f,y:s.y+(e.y-s.y)*f,ang:Math.atan2(e.y-s.y,e.x-s.x)*180/Math.PI}};
+  const chev=(p,o,col,sz)=>`<path d="M${-sz} ${-sz*.85}L${sz*.75} 0L${-sz} ${sz*.85}Z" transform="translate(${p.x+o.x} ${p.y+o.y}) rotate(${p.ang})" fill="${col}" stroke="var(--surface)" stroke-width="1.4" stroke-linejoin="round"/>`;
+  const line=(g,o,cls,col,w,op,extra='')=>`<line class="${cls}" x1="${g.a.x+g.px*o}" y1="${g.a.y+g.py*o}" x2="${g.b.x+g.px*o}" y2="${g.b.y+g.py*o}" stroke="${col}" stroke-width="${w}" opacity="${op}" ${extra}/>`;
+  S.services.forEach((sv,si)=>{const t=sv.tunnel;if(!t||t.type!=='lsp'||!t.ends[0].nodes)return;
+    const col=SERIES[si%2],dim=sel.type==='service'&&sel.id!==sv.id,k=dim?.35:1;
+    const F=segs(t.ends[0].nodes),R=segs(t.ends[1]&&t.ends[1].nodes),last=S.pathChanges.find(c=>c.svc===sv.id),recent=last&&S.t-last.t<=30;
+    if(recent&&last.from&&last.from.nodes&&last.from.nodes.join()!==t.ends[0].nodes.join())for(const s of segs(last.from.nodes))out.under+=line(s.g,0,'lsp-ghost','var(--crit)',s.g.w+3,.7*k,'stroke-dasharray="2 8"');
+    const pend=t.ends[0].reopt;if(pend)for(const id of pend.target.split(',')){const g=geo[id];if(g)out.under+=line(g,0,'lsp-pend',col,g.w+9,.9*k,'stroke-dasharray="9 7"')}
+    for(const s of [...F,...R])out.under+=line(s.g,0,'lsp-halo',col,s.g.w+12,.24*k);
+    for(const s of F){out.over+=line(s.g,0,'flow'+(s.fwd?'':' rev'),col,3.2,k);out.over+=chev(pt(s.g,s.fwd,.3),{x:0,y:0},col,8)}
+    for(const s of R){const o=-(s.g.w/2+10);out.over+=line(s.g,o,'flow'+(s.fwd?'':' rev'),col,2.2,.85*k,'stroke-dasharray="5 6"');out.over+=chev(pt(s.g,s.fwd,.7),{x:s.g.px*o,y:s.g.py*o},col,6)}
+    (t.ends[0].nodes).forEach((id,i)=>{const n=N[id];if(!n)return;const x=n.x+32,y=n.y-30;
+      out.badges+=`<g aria-hidden="true" opacity="${k}"><circle cx="${x}" cy="${y}" r="10.5" fill="${col}" stroke="var(--surface)" stroke-width="2.5"/><text x="${x}" y="${y+4.5}" text-anchor="middle" fill="#fff" style="font:700 12px var(--mono)">${i+1}</text></g>`});
+  });
+  return out;
+}
+function drawLspBar(){
+  const el=$('lspbar');if(!el)return;
+  el.innerHTML=S.services.filter(x=>x.tunnel&&x.tunnel.type==='lsp'&&x.tunnel.ends[0].nodes).map(x=>{const t=x.tunnel,e=t.ends[0],r=t.ends[1],last=S.pathChanges.find(c=>c.svc===x.id),fresh=last&&S.t-last.t<=30,lat=e.latency;
+    const hops=e.nodes.map((n,i)=>`${i?'<span aria-hidden="true">›</span>':''}<span><i aria-hidden="true">${i+1}</i>${esc(n)}</span>`).join('');
+    const rv=r&&r.nodes&&r.nodes.join()!==[...e.nodes].reverse().join(),real=e.source==='router',miss=e.mismatch||(r&&r.mismatch);
+    return `<div class="lspbar${fresh?' new':''}"><div class="hd"><b class="t">LSP · ${esc(x.id)}</b><b>${esc(e.lsp)}</b><span class="hint">⇄ ${esc(r?r.lsp:'')}</span>${pill('good','⇄',e.role==='primary'?(t.metric==='delay'?'principale · ritardo minimo':'principale'):'backup · standby statico')}${lat!=null?`<span class="num"><b>${nf(lat,2)} ms</b> / SLA ${x.sla} ms</span>`:''}${real?pill('good','◉','percorso LETTO DAL ROUTER'):pill('warn','◌','percorso SIMULATO (nessuna lettura dai router)')}${fresh?pill('warn','↻','percorso cambiato '+(S.t-last.t)+' s fa'):''}${e.reopt?pill('warn','↻',"ricalcolo tra "+e.reopt.in+' s'):''}</div>
+      ${miss?`<div class="row2" style="margin-top:8px">${pill('serious','◆','il router NON ha ricalcolato')} <span>Il CSPF a ritardo minimo sceglierebbe ${esc((e.predicted||[]).join(' › '))}, ma il router tiene ${esc(e.nodes.join(' › '))}: manca un innesco di ricalcolo (fase <b>trigger</b> di bin/lab-config.js) o il ritardo non è ancora visto dal router.</span></div>`:''}
+      <div class="hops" role="img" aria-label="Percorso dell'LSP ${esc(e.lsp)}: ${esc(e.nodes.join(', poi '))}">${hops}</div>
+      <div class="row2">${rv?`<span>ritorno: ${esc((r.nodes||[]).join(' › '))}</span>`:'<span>ritorno sullo stesso percorso (verso opposto)</span>'}${fresh&&last.from&&last.from.nodes?`<span>precedente: <s>${esc(last.from.nodes.join(' › '))}</s> — ${esc(last.cause.text)}</span>`:''}</div></div>`}).join('');
+}
 function drawTopo(){
   const N=Object.fromEntries(S.nodes.map(n=>[n.id,n]));let h='';
   for(const [role,name,sub] of TIERS){const ns=S.nodes.filter(n=>n.role===role);if(!ns.length)continue;
@@ -443,9 +489,11 @@ function drawTopo(){
       +(s?`<line class="selring" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="stroke-width:${w+9}"/>`:'')
       +`<line class="hit" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`
       +`<line class="lk" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${ok?KCOL[kind]:st.c}" stroke-width="${w}"${l.up?'':' stroke-dasharray="7 6"'}/></g>`}
+  const LL=lspLayers(N,geo);h+=LL.under;
   S.services.forEach((sv,i)=>{if(!sv.links)return;const dim=sel.type==='service'&&sel.id!==sv.id,emph=sel.type==='service'&&sel.id===sv.id;
     for(const id of sv.links){const g=geo[id];if(!g)continue;const o=(g.w/2+3.5)*(i%2?-1:1);
       h+=`<line class="ov" x1="${g.a.x+g.px*o}" y1="${g.a.y+g.py*o}" x2="${g.b.x+g.px*o}" y2="${g.b.y+g.py*o}" stroke="${SERIES[i%2]}" stroke-width="${emph?3.5:2.5}" ${i%2?'stroke-dasharray="0.1 5.5"':''} opacity="${dim?.25:1}"/>`}});
+  h+=LL.over;
   h+='<g class="chip">';
   for(const l of S.links){const g=geo[l.id],st=g.st,mx=(g.a.x+g.b.x)/2,my=(g.a.y+g.b.y)/2;
     const txt=`${l.id} · ${l.up?Math.round(l.util*100)+'%':'giù'}${l.metric!==l.baseMetric?` · m${l.metric}↑`:''}`,w=Math.max(80,(txt.length+2)*7.9+10);
@@ -458,6 +506,7 @@ function drawTopo(){
       +(n.up?'':`<path class="xmark" d="M${x-24} ${y-22}L${x+24} ${y+10}M${x+24} ${y-22}L${x-24} ${y+10}"/>`)
       +`<text class="nn" x="${x}" y="${y+30}">${esc(n.label)}</text><text class="ns" x="${x}" y="${y+44}">${esc(n.sys||'')}</text>`
       +(n.up?'':`<text class="nd" x="${x}" y="${y-33}"><tspan style="fill:var(--crit)">✕</tspan> NODO GIÙ</text>`)+'</g>'}
+  h+=LL.badges;
   for(const hh of hs){const s=sel.type==='host'&&sel.id===hh.id,x=hh.x,y=hh.y;
     h+=`<g class="el host ${hh.up?'':'down'}" data-k="h${esc(hh.id)}" data-type="host" data-id="${esc(hh.id)}" tabindex="0" role="button" aria-label="Apparato ${esc(hh.id)}: ${hh.up?'raggiungibile':'isolato'}. Invio per i dettagli.">`
       +`<rect class="ring" x="${x-32}" y="${y-26}" width="64" height="56" rx="6"/>`+(s?`<rect class="selring" x="${x-31}" y="${y-25}" width="62" height="54" rx="5" style="stroke-width:4"/>`:'')
@@ -470,23 +519,29 @@ function drawLegend(){
   const kl=(c,t)=>`<span class="lgi"><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${c}" stroke-width="3" stroke-linecap="round"/></svg>${t}</span>`;
   setHTML($('legend'),`<li class="lg"><b>Dorsale</b>${kl('var(--k-core)','core')}${kl('var(--k-agg)','aggregazione')}${kl('var(--k-acc)','accesso')}<span>spessa = 10 Gbps, sottile = 1 Gbps</span></li>
   <li class="lg"><b>Stato</b>${pill('good','●','ok')}${pill('warn','▲','carico alto / segnale degradato')}${pill('serious','◆','saturo (oltre 90%)')}${pill('crit','✕','giù')}</li>
-  <li class="lg"><b>Servizi</b>${sv}</li>`);
+  <li class="lg"><b>Servizi</b>${sv}</li>
+  <li class="lg"><b>LSP</b><span class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--tp)" stroke-width="11" opacity=".24" stroke-linecap="round"/><line x1="3" y1="7" x2="31" y2="7" stroke="var(--tp)" stroke-width="3" stroke-dasharray="9 8"/></svg>percorso attivo (frecce = verso, numeri = hop)</span><span class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--crit)" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/></svg>percorso precedente</span><span class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--tp)" stroke-width="6" stroke-dasharray="9 7"/></svg>ricalcolo in corso (percorso di destinazione)</span></li>`);
 }
 
 /* ---------- servizi ---------- */
 /* ---------- tunnel/LSP attivi e cambi di percorso ---------- */
 const chain=n=>n?`<span class="path">${n.map((p,i)=>`${i?'<span aria-hidden="true">›</span>':''}<b>${esc(p)}</b>`).join('')}</span>`:'<span class="hint">nessun percorso</span>';
 const tunLabel=d=>d.transport==='lsp'?'LSP '+(d.lsp||[]).map(x=>x?x.lsp+' ('+(x.role==='primary'?'principale':'backup')+')':'giù').join(' / '):'SR-ISIS (IGP)';
-const CAUSE={guasto:['crit','✕'],change:['info','✎'],igp:['info','↻']};
+const CAUSE={guasto:['crit','✕'],change:['info','✎'],igp:['info','↻'],flexalgo:['good','⇄'],router:['good','◉']};
 function drawTunnels(){
   if(!S.pathChanges)return;
+  const fa=CFG.flexalgo,roleTxt=(t,e)=>e.role==='primary'?(t.metric==='delay'?'principale · CSPF a ritardo minimo':'principale'):'backup · standby statico';
   setHTML($('tun'),S.services.map(x=>{const t=x.tunnel,last=S.pathChanges.find(c=>c.svc===x.id),fresh=last&&S.t-last.t<=20;
-    const lines=t.ends.length?t.ends.map((e,i)=>{const to=e.nodes?e.nodes[e.nodes.length-1]:'';const dir=t.type==='lsp'?`${esc(e.node)} → ${esc(t.ends[1-i].node)}`:'percorso IGP';
-      return `<div class="ln"><span class="k">${dir}${e.lsp?` · LSP <b>${esc(e.lsp)}</b>`:''}${t.type==='lsp'?` · ${e.role==='primary'?'principale':'backup'}`:''}</span>${chain(e.nodes)}<span class="num">${e.latency==null?'':nf(e.latency,2)+' ms'}</span></div>`}).join(''):'<div class="ln"><span class="hint">servizio fuori: nessun tunnel operativo</span></div>';
-    return `<div class="tn${fresh?' new':''}"><div class="hd"><b>${esc(x.id)}</b>${x.critical?pill('info','●','critico'):''}<span class="hint">${esc(t.binding)}</span>${t.type==='lsp'?pill('good','⇄','su LSP '+t.lsp):pill('info','↻','segue l\'IGP (sr-isis)')}${fresh?pill('warn','↻','percorso cambiato '+(S.t-last.t)+' s fa'):''}</div>${lines}${t.spare&&t.spare.length?`<div class="hint" style="margin-top:6px">LSP pre-configurati non in uso: ${t.spare.map(esc).join(' / ')}</div>`:''}</div>`}).join(''));
-  setHTML($('chg'),S.pathChanges.length?S.pathChanges.slice(0,8).map(c=>{const k=CAUSE[c.cause.kind]||CAUSE.igp,lat=c.latencyBefore!=null&&c.latency!=null?`${nf(c.latencyBefore,2)} → ${nf(c.latency,2)} ms`:c.latency!=null?nf(c.latency,2)+' ms':'';
+    const lines=t.ends.length?t.ends.map((e,i)=>{const dir=t.type==='lsp'?`${esc(e.node)} → ${esc(t.ends[1-i].node)}`:'percorso IGP';
+      const rp=e.reopt?`<div class="ln"><span class="k"></span>${pill('warn','↻',`ricalcolo dell'LSP tra ${e.reopt.in} s → ${e.reopt.target.split(',').join(' › ')}`)}</div>`:'';
+      return `<div class="ln"><span class="k">${dir}${e.lsp?` · LSP <b>${esc(e.lsp)}</b>`:''}${t.type==='lsp'?` · ${roleTxt(t,e)}`:''}</span>${chain(e.nodes)}<span class="num">${e.latency==null?'':nf(e.latency,2)+' ms'}</span></div>${rp}`}).join(''):'<div class="ln"><span class="hint">servizio fuori: nessun tunnel operativo</span></div>';
+    const faNote=t.flexalgo?`<div class="hint" style="margin-top:6px">Flex-Algo ${t.flexalgo.id}: percorso a ritardo one-way minimo; i link con jitter oltre ${nf(t.flexalgo.maxJitterMs,1)} ms (admin-group ${esc(t.flexalgo.exclude)}) sono esclusi; riconvergenza ~${t.flexalgo.reoptS} s.</div>`:'';
+    return `<div class="tn${fresh?' new':''}"><div class="hd"><b>${esc(x.id)}</b>${x.critical?pill('info','●','critico'):''}<span class="hint">${esc(t.binding)}</span>${t.type==='lsp'?pill('good','⇄','su LSP '+t.lsp):pill('info','↻','segue l\'IGP (sr-isis)')}${t.type==='lsp'?(t.ends[0].source==='router'?pill('good','◉','letto dal router'):pill('warn','◌','simulato')):''}${t.flexalgo?pill('good','◈','Flex-Algo '+t.flexalgo.id+' · delay'):''}${x.jitterSla?pill('info','≈','sensibile a jitter e delay'):''}${fresh?pill('warn','↻','percorso cambiato '+(S.t-last.t)+' s fa'):''}</div>${lines}${faNote}${t.spare&&t.spare.length?`<div class="hint" style="margin-top:6px">LSP pre-configurati non in uso: ${t.spare.map(esc).join(' / ')}</div>`:''}</div>`}).join(''));
+  const dirs=d=>{const lspNames=d.transport==='lsp'?(d.lsp||[]):[];
+    return `<div class="row"><span class="hint">andata</span>${chain(d.nodes)}</div>${d.transport==='lsp'&&d.rev?`<div class="row"><span class="hint">ritorno</span>${chain(d.rev)}</div>`:''}`};
+  setHTML($('chg'),S.pathChanges.length?S.pathChanges.slice(0,10).map(c=>{const k=CAUSE[c.cause.kind]||CAUSE.igp,lat=c.latencyBefore!=null&&c.latency!=null?`${nf(c.latencyBefore,2)} → ${nf(c.latency,2)} ms`:c.latency!=null?nf(c.latency,2)+' ms':'';
     return `<li><span class="t">t=${c.t} s</span><div><div class="row"><b>${esc(c.svc)}</b>${pill(k[0],k[1],c.cause.text)}${lat?`<span class="num">${lat}</span>`:''}</div>
-      <div class="row"><span class="hint">da</span> <span>${esc(tunLabel(c.from))}</span> ${chain(c.from.nodes)}</div><div class="row"><span class="hint">a</span> <span><b>${esc(tunLabel(c.to))}</b></span> ${chain(c.to.nodes)}</div></div></li>`}).join(''):'<li style="display:block" class="hint">Nessun cambio di percorso: i servizi sono sui tunnel di partenza.</li>');
+      <div class="row"><span class="hint">da</span> <span>${esc(tunLabel(c.from))}</span></div>${dirs(c.from)}<div class="row"><span class="hint">a</span> <span><b>${esc(tunLabel(c.to))}</b></span></div>${dirs(c.to)}</div></li>`}).join(''):'<li style="display:block" class="hint">Nessun cambio di percorso: i servizi sono sui tunnel di partenza.</li>');
 }
 function drawSvc(){
   const rows=S.services.map(x=>{
@@ -497,11 +552,11 @@ function drawSvc(){
     const ratio=x.latency==null?0:Math.min(1,x.latency/x.sla),mc=!x.up||ratio>=1?'var(--crit)':ratio>=.8?'var(--serious)':ratio>=.5?'var(--warn)':'var(--good)';
     const si=S.services.indexOf(x);
     return `<tr><td><button class="rowbtn" data-k="s${esc(x.id)}" data-type="service" data-id="${esc(x.id)}" aria-pressed="${sel.type==='service'&&sel.id===x.id}"><span><span class="${si%2?'sw-s2':'sw-s1'}" aria-hidden="true"></span><b>${esc(x.id)}</b> ${x.critical?'<span class="tag">critico</span>':''}</span><small class="mut">${esc(x.name)}</small></button>
-      <div class="hint" style="margin-top:4px">Intento: latenza ≤ ${x.sla} ms${x.critical?' e percorso protetto':''}</div></td>
-      <td><div class="path">${x.path?x.path.map((p,i)=>`${i?'<span aria-hidden="true">›</span>':''}<b>${esc(p)}</b>`).join(''):'—'}</div>${onBk?`<div style="margin-top:4px">${pill('info','⟲',(BASEP[x.id]||'').split(',').some(id=>{const l=S.links.find(q=>q.id===id);return l&&!l.up})?'su percorso di backup':'re-route pianificato (metrica IS-IS)')}</div>`:''}${x.hasLsp?`<div class="hint" style="margin-top:4px">${x.transport==='lsp'?`<b>SDP → LSP</b>: ${esc((x.lspName||[]).join(' · '))}`:'SDP: segue l\'IGP (sr-isis)'}</div>`:''}</td>
-      <td class="num" style="min-width:120px">${x.latency==null?'—':nf(x.latency,2)+' ms'} <span class="hint">/ ${x.sla} ms</span><div class="meter" role="img" aria-label="Latenza ${x.latency==null?'non disponibile':nf(x.latency,2)+' ms su '+x.sla+' ms di SLA'}"><i style="width:${Math.round(ratio*100)}%;--c:${mc}"></i></div>${x.rateLimit!=null?`<div class="hint">limite ${nf(x.rateLimit,0)} Mbps</div>`:''}</td>
+      <div class="hint" style="margin-top:4px">Intento: latenza ≤ ${x.sla} ms${x.jitterSla?` e jitter ≤ ${x.jitterSla} ms`:''}${x.critical?' e percorso protetto':''}</div></td>
+      <td><div class="path">${x.path?x.path.map((p,i)=>`${i?'<span aria-hidden="true">›</span>':''}<b>${esc(p)}</b>`).join(''):'—'}</div>${onBk?`<div style="margin-top:4px">${pill('info','⟲',(BASEP[x.id]||'').split(',').some(id=>{const l=S.links.find(q=>q.id===id);return l&&!l.up})?'su percorso di backup':(x.tunnel&&x.tunnel.flexalgo?'LSP su percorso alternativo (Flex-Algo)':'re-route pianificato (metrica IS-IS)'))}</div>`:''}${x.hasLsp?`<div class="hint" style="margin-top:4px">${x.transport==='lsp'?`<b>SDP → LSP</b>: ${esc((x.lspName||[]).join(' · '))}`:'SDP: segue l\'IGP (sr-isis)'}</div>`:''}</td>
+      <td class="num" style="min-width:120px">${x.latency==null?'—':nf(x.latency,2)+' ms'} <span class="hint">/ ${x.sla} ms</span><div class="meter" role="img" aria-label="Latenza ${x.latency==null?'non disponibile':nf(x.latency,2)+' ms su '+x.sla+' ms di SLA'}"><i style="width:${Math.round(ratio*100)}%;--c:${mc}"></i></div>${x.jitterSla&&x.jitter!=null?`<div class="hint num" style="margin-top:4px">jitter ${nf(x.jitter,2)} ms <span>/ ${x.jitterSla} ms</span> ${x.jitter>x.jitterSla?pill('serious','◆','oltre'):''}</div>`:''}${x.rateLimit!=null?`<div class="hint">limite ${nf(x.rateLimit,0)} Mbps</div>`:''}</td>
       <td><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">${st}${prot}</div></td></tr>`}).join('');
-  setHTML($('svc'),`<caption class="sr">Servizi, percorso corrente, latenza rispetto allo SLA e stato dell'intento</caption><thead><tr><th scope="col">Servizio e intento</th><th scope="col">Percorso</th><th scope="col">Latenza / SLA</th><th scope="col">Stato</th></tr></thead><tbody>${rows}</tbody>`);
+  setHTML($('svc'),`<caption class="sr">Servizi, percorso corrente, latenza rispetto allo SLA e stato dell'intento</caption><thead><tr><th scope="col">Servizio e intento</th><th scope="col">Percorso</th><th scope="col">Latenza e jitter / SLA</th><th scope="col">Stato</th></tr></thead><tbody>${rows}</tbody>`);
 }
 
 /* ---------- scenari (costruiti una volta) ---------- */
@@ -575,7 +630,7 @@ function pickAuto(){
 }
 async function loadHist(id){try{const r=await fetch('/api/history/'+encodeURIComponent(id));HIST.set(id,await r.json());drawDetail()}catch(e){}}
 async function loadEnt(id){try{const r=await fetch('/api/entity/'+encodeURIComponent(id));ENT.set(id,await r.json());drawOnto()}catch(e){}}
-function pushHist(){for(const l of S.links){const a=HIST.get(l.id);if(!a)continue;if(!a.length||a[a.length-1].t<S.t){a.push({t:S.t,up:l.up,rx:l.rx,err:l.err,util:l.util,owd:l.owdMs});if(a.length>150)a.shift()}}}
+function pushHist(){for(const l of S.links){const a=HIST.get(l.id);if(!a)continue;if(!a.length||a[a.length-1].t<S.t){a.push({t:S.t,up:l.up,rx:l.rx,err:l.err,util:l.util,owd:l.owdMs,jit:l.jitterMs});if(a.length>150)a.shift()}}}
 
 const ATTR={a:'estremo A',b:'estremo B',metric:'metrica IS-IS',baseMetric:'metrica base',bwMbps:'banda (Mbps)',up:'attivo',delayMs:'ritardo (ms)',role:'ruolo',node:'router',name:'nome',port:'porta',kind:'tipo',critical:'critico',latencyMs:'latenza (ms)',protected:'protetto',text:'testo',slaMs:'SLA (ms)',requireProtection:'richiede protezione',type:'tipo',by:'autore',from:'da',to:'a',t:'istante (s)',rolledBack:'annullato',nics:'interfacce'};
 function fmtAttr(v){if(typeof v==='boolean')return v?'sì':'no';if(Array.isArray(v))return v.join(' · ');if(v&&typeof v==='object')return JSON.stringify(v);return v}
@@ -597,6 +652,7 @@ function buildDetSel(){
 function chartDefs(){const th=CFG.thresholds,ag=CFG.agentTrigger,L=S.links.find(x=>x.id===sel.id),bd=L?L.baseDelayMs:0;return[
   {k:'rx',title:'Potenza ottica RX',unit:'dBm',get:s=>s.rx,dom:[-20,-6],ticks:[-20,-13,-6],refs:[[th.rxBaseline-ag.rxDropDb,`agente ${th.rxBaseline-ag.rxDropDb} dBm`],[th.rxLow,`allarme ${th.rxLow} dBm`]],dec:1},
   {k:'err',title:'Errori di frame',unit:'/s',get:s=>s.err,dom:null,refs:[[ag.errPerSec,`agente ${ag.errPerSec}/s`],[th.errors,`allarme ${th.errors}/s`]],dec:0,min:ag.errPerSec*2.5},
+  {k:'jit',title:'Jitter',unit:'ms',get:s=>s.jit==null?(L?L.baseJitterMs:0):s.jit,dom:null,step:2,refs:[[th.jitterMs+(L?L.baseJitterMs:0),`agente +${th.jitterMs} ms`],[CFG.flexalgo?CFG.flexalgo.maxJitterMs:99,`Flex-Algo esclude oltre ${CFG.flexalgo?CFG.flexalgo.maxJitterMs:''} ms`]],dec:2,min:2},
   {k:'owd',title:'Ritardo one-way',unit:'ms',get:s=>s.owd==null?bd:s.owd,dom:null,step:10,refs:[[bd+th.latencyMs,`agente +${th.latencyMs} ms`]],dec:1,min:8},
   {k:'util',title:'Utilizzo del link',unit:'%',get:s=>s.util*100,dom:[0,100],ticks:[0,50,100],refs:[[70,'carico alto 70%'],[90,'saturo 90%']],dec:0}]}
 function lineChart(d,data,W,mark){
@@ -690,13 +746,14 @@ function drawAlarms(){
 function drawReal(){
   const r=S.real,el=$('realst'),hint=$('realhint');
   if(!r){setHTML(el,'<span class="led"></span>solo simulatore');hint.textContent='Nessun driver collegato: i guasti restano nel simulatore.';return}
-  const a=r.active,n=a.ports+a.metrics+a.netem+a.traffic,live=r.mode==='reale',bad=!r.ok||r.unreachable.length;
-  const txt=bad?`errori (${r.errors})`:live?(n?`ATTIVO · ${[a.ports&&a.ports+' porte spente',a.metrics&&a.metrics+' metriche',a.netem&&a.netem+' perdite',a.traffic&&'traffico'].filter(Boolean).join(', ')}`:'ATTIVO · nessun guasto sul lab'):'PROVA A SECCO';
+  const a=r.active,n=a.ports+a.metrics+a.netem+a.traffic,live=r.mode==='reale',bad=!r.ok||r.unreachable.length||(r.locked&&r.locked.length);
+  const txt=(r.locked&&r.locked.length)?`IN ATTESA · sessione MD-CLI esclusiva su ${r.locked.join(', ')}`:bad?`errori (${r.errors})`:live?(n?`ATTIVO · ${[a.ports&&a.ports+' porte spente',a.metrics&&a.metrics+' metriche',a.netem&&a.netem+' perdite',a.traffic&&'traffico'].filter(Boolean).join(', ')}`:'ATTIVO · nessun guasto sul lab'):'PROVA A SECCO';
   setHTML(el,`<span class="led ${bad?'crit':live?'good':'warn'}" aria-hidden="true"></span>${esc(txt)}`);
   hint.textContent=live?'I guasti sono iniettati sui router reali del lab (gNMI, tc netem, iperf3) e si annullano con Ripara, Reset o all\'uscita del server.':'Prova a secco: nessun comando viene eseguito sul lab (CLAB_EXEC=0).';
-  if(bad)hint.textContent+=' '+(r.unreachable.length?'Router non raggiungibili: '+r.unreachable.join(', ')+'. ':'')+(r.lastError?'Ultimo errore: '+r.lastError:'');
+  if(r.locked&&r.locked.length)hint.textContent='ATTENZIONE: su '+r.locked.join(', ')+' c\'è una sessione MD-CLI in modalità esclusiva: le modifiche via gNMI sono rifiutate e il guasto NON è sui router. Chiudi la sessione (discard / quit-config): il driver riprova da solo ogni pochi secondi.';
+  else if(bad)hint.textContent+=' '+(r.unreachable.length?'Router non raggiungibili: '+r.unreachable.join(', ')+'. ':'')+(r.lastError?'Ultimo errore: '+r.lastError:'');
 }
-function redraw(){if(!S||!CFG)return;drawKpi();drawTopo();drawLegend();drawSvc();drawTunnels();drawActive();drawDetail();drawOnto();drawLog();drawReal();drawAlarms();
+function redraw(){if(!S||!CFG)return;drawKpi();drawTopo();drawLegend();drawSvc();drawTunnels();drawLspBar();drawActive();drawDetail();drawOnto();drawLog();drawReal();drawAlarms();
   $('clk').textContent=`t = ${S.t} s`}
 
 /* ---------- eventi ---------- */

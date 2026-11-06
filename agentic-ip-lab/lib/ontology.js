@@ -22,7 +22,7 @@ function build(sim) {
     add(sv.id, 'Service', { name: sv.name, kind: sv.kind, critical: sv.critical, up: e.up, latencyMs: e.latency, protected: e.protected });
     rel(sv.id, 'from', sv.a); for (const b of [].concat(sv.b)) rel(sv.id, 'to', b);
     const iid = `INTENT:${sv.id}`;
-    add(iid, 'Intent', { text: `latenza ≤ ${sv.sla} ms${sv.critical ? ' e percorso protetto (TI-LFA)' : ''}`, slaMs: sv.sla, requireProtection: sv.critical });
+    add(iid, 'Intent', { text: `latenza ≤ ${sv.sla} ms${sv.jitterSla ? ` e jitter ≤ ${sv.jitterSla} ms` : ''}${sv.critical ? ' e percorso protetto (TI-LFA)' : ''}`, slaMs: sv.sla, jitterSlaMs: sv.jitterSla || null, requireProtection: sv.critical });
     for (const h of sv.hosts || []) rel(h, 'terminates', sv.id);
     rel(sv.id, 'has_intent', iid); rel(iid, 'applies_to', sv.id);
     if (e.path) for (const lid of e.path.links) { rel(sv.id, 'carried_by', lid); rel(lid, 'carries', sv.id); }

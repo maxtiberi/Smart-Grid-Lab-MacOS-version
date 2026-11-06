@@ -11,3 +11,5 @@
 SMART-GRID-DEMO/clab-Smart-Grid/
 .env
 SMART-GRID-DEMO/clab-Smart-Grid/
+.env.*
+!.env.example

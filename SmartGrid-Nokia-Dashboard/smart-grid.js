@@ -3424,106 +3424,133 @@ document.addEventListener('DOMContentLoaded', () => {
 
     })();
 
-    // ══════════════════════════════════════════════════════════════════════════
-    // SR-TE LSP Overlay
-    // LSP: to-ACCESS1-3, headend ACCESS1-1
-    // PRIMARY  path (to-ACCESS1-3):        A1-1 → A1-2 → A1-3  (ACCESS ring)
-    // SECONDARY path (to-ACCESS1-3-backup): A1-1 → ACC1 → ACC2 → A1-3 (aggregation)
-    //
-    // Active path is drawn solid (mpls-srte-active); standby is dim dashed
-    // (mpls-srte-standby). Polls /api/mpls/srte-lsp every 20 s via gNMI.
-    // ══════════════════════════════════════════════════════════════════════════
+    // ═════════════════════════════════════════════════════════════
+    // SR-TE LSP Overlay — percorso REALE degli LSP (stile e dati come nell'Agentic IP Lab)
+    // LSP ACCESS1-1 → ACCESS1-3 (to-ACCESS1-3) e ritorno (TO-ACCESS1-1).
+    // /api/mpls/srte-lsp restituisce gli hop effettivi letti dai router via gNMI
+    // (actual-route-hop-list): il disegno segue il percorso vero, qualunque esso sia
+    // (anello d'accesso, aggregazione o altro), non due percorsi fissi.
+    // Alone viola, dash animati con frecce, hop numerati, ritorno tratteggiato,
+    // percorso precedente in rosso puntinato per 30 s dopo un cambio.
+    // Se l'API è la versione precedente (senza hop) si ripiega sul disegno dedotto
+    // dal tipo di percorso attivo, dichiarandolo nella barra.
+    // ═════════════════════════════════════════════════════════════
     (function initSrteLspOverlay() {
         const SVG_NS   = 'http://www.w3.org/2000/svg';
         const overlayG = document.getElementById('mpls-srte-overlay');
         if (!overlayG) return;
+        const bar      = document.getElementById('mpls-lspbar');
+        // Le etichette delle porte restano leggibili sopra l'LSP: si riportano in primo piano (nell'SVG vince l'ordine di disegno)
+        const svgEl = overlayG.ownerSVGElement;
+        if (svgEl) svgEl.querySelectorAll('.mpls-link-label-bg, .mpls-link-label').forEach(el => svgEl.appendChild(el));
 
         const BASE_URL = window.smartGrid?.pingServiceUrl || PING_SERVICE_BASE;
-        const POLL_MS  = 20_000;
+        const POLL_MS  = 5_000;
+        const NODES    = ['dc1', 'dc2', 'acc1', 'acc2', 'a1-1', 'a1-2', 'a1-3'];
+        const NAMES    = { dc1: 'dc1', dc2: 'dc2', acc1: 'SR1-ACC1', acc2: 'SR1-ACC2', 'a1-1': 'ACCESS1-1', 'a1-2': 'ACCESS1-2', 'a1-3': 'ACCESS1-3' };
+        const esc      = (t) => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-        // PRIMARY path (to-ACCESS1-3):        A1-1 → A1-2 → A1-3  (ACCESS ring)
-        // Offset 5 px above physical link lines.
-        // Derived from SVG link coordinates:
-        //   link-a1-1-a1-2: x1=282 y1=367 x2=518 y2=367
-        //   link-a1-2-a1-3: x1=582 y1=367 x2=788 y2=367
-        const PRIMARY_SEGS = [
-            [282, 362, 518, 362],   // A1-1 → A1-2
-            [582, 362, 788, 362],   // A1-2 → A1-3
-        ];
+        // Geometria dei link, letta dal disegno (link-<a>-<b>)
+        const LINKS = {};
+        NODES.forEach(x => NODES.forEach(y => {
+            const el = document.getElementById(`link-${x}-${y}`);
+            if (el) LINKS[`${x}|${y}`] = { x1: +el.getAttribute('x1'), y1: +el.getAttribute('y1'), x2: +el.getAttribute('x2'), y2: +el.getAttribute('y2') };
+        }));
+        function nodePos(id) {
+            const el = document.getElementById('mpls-node-mpls-' + id);
+            const m  = el && (el.getAttribute('transform') || '').match(/translate\(\s*([-\d.]+)[ ,]+([-\d.]+)/);
+            return m ? { x: +m[1], y: +m[2] } : null;
+        }
+        // Segmenti orientati nel verso di percorrenza: [{s:{x,y}, e:{x,y}}]
+        function segsOf(nodes) {
+            const out = [];
+            for (let i = 0; i < (nodes || []).length - 1; i++) {
+                const u = nodes[i], v = nodes[i + 1];
+                const f = LINKS[`${u}|${v}`], r = LINKS[`${v}|${u}`];
+                if (f)      out.push({ s: { x: f.x1, y: f.y1 }, e: { x: f.x2, y: f.y2 } });
+                else if (r) out.push({ s: { x: r.x2, y: r.y2 }, e: { x: r.x1, y: r.y1 } });
+            }
+            return out;
+        }
 
-        // SECONDARY path (to-ACCESS1-3-backup): A1-1 → ACC1 → ACC2 → A1-3 (aggregation)
-        // Offset ~4 px to the left/above physical link lines for visual separation.
-        // Derived from SVG link coordinates:
-        //   link-acc1-a1-1: x1=350 y1=268 x2=280 y2=335  (reversed for A1-1→ACC1)
-        //   link-acc1-acc2: x1=392 y1=235 x2=708 y2=235
-        //   link-acc2-a1-3: x1=750 y1=268 x2=820 y2=335
-        const SECONDARY_SEGS = [
-            [276, 338, 346, 271],   // A1-1 → ACC1  (diagonal, -4 px offset)
-            [392, 230, 708, 230],   // ACC1 → ACC2  (horizontal, 5 px above y=235)
-            [754, 271, 824, 338],   // ACC2 → A1-3  (diagonal, -4 px offset)
-        ];
+        function add(tag, attrs) {
+            const el = document.createElementNS(SVG_NS, tag);
+            for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+            overlayG.appendChild(el); return el;
+        }
+        function line(sg, off, cls) {
+            const dx = sg.e.x - sg.s.x, dy = sg.e.y - sg.s.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len * off, ny = dx / len * off;
+            return add('line', { class: cls, x1: sg.s.x + nx, y1: sg.s.y + ny, x2: sg.e.x + nx, y2: sg.e.y + ny });
+        }
+        function arrow(sg, f, off, sz, cls) {
+            const dx = sg.e.x - sg.s.x, dy = sg.e.y - sg.s.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len * off, ny = dx / len * off;
+            const x = sg.s.x + dx * f + nx, y = sg.s.y + dy * f + ny, ang = Math.atan2(dy, dx) * 180 / Math.PI;
+            add('path', { class: cls, d: `M${-sz} ${-sz * .85}L${sz * .75} 0L${-sz} ${sz * .85}Z`, transform: `translate(${x} ${y}) rotate(${ang})` });
+        }
 
-        function drawSegs(segs, segCls, dotCls) {
-            segs.forEach(([x1, y1, x2, y2]) => {
-                const line = document.createElementNS(SVG_NS, 'line');
-                line.setAttribute('x1', x1); line.setAttribute('y1', y1);
-                line.setAttribute('x2', x2); line.setAttribute('y2', y2);
-                line.setAttribute('class', segCls);
-                overlayG.appendChild(line);
-                // directional mid-point dot
-                const dot = document.createElementNS(SVG_NS, 'circle');
-                dot.setAttribute('cx', (x1 + x2) / 2);
-                dot.setAttribute('cy', (y1 + y2) / 2);
-                dot.setAttribute('r', 3);
-                dot.setAttribute('class', dotCls);
-                overlayG.appendChild(dot);
+        // ── Ripiego per l'API precedente: percorso dedotto dal TIPO di percorso attivo ──
+        function legacyLsps(d) {
+            const hops = (d.pathType || '') === 'secondary' ? ['a1-1', 'acc1', 'acc2', 'a1-3'] : ['a1-1', 'a1-2', 'a1-3'];
+            return [{ headend: 'ACCESS1-1', tailend: 'ACCESS1-3', lspName: d.lspName || 'SR-TE LSP', operState: d.operState, activePath: d.activePath, pathType: d.pathType, hops, legacy: true }];
+        }
+
+        function draw(d) {
+            overlayG.innerHTML = '';
+            const lsps = (d.lsps && d.lsps.length) ? d.lsps : legacyLsps(d);
+            const fwd = lsps[0], rev = lsps[1];
+            const st = (fwd.operState || 'unknown').toLowerCase();
+            overlayG.setAttribute('class', st === 'down' ? 'down' : st === 'up' ? '' : 'unknown');
+            if (st === 'unknown' || !fwd.hops) return;
+
+            const F = segsOf(fwd.hops), R = rev && rev.hops && rev.operState === 'up' ? segsOf(rev.hops) : [];
+            const ch = (d.changes || []).find(c => c.lsp === fwd.lspName), recent = ch && (Date.now() - ch.ts) < 30_000 && ch.from && ch.from.join() !== fwd.hops.join();
+            if (recent) segsOf(ch.from).forEach(sg => line(sg, 0, 'lsp-ghost'));
+            [...F, ...R].forEach(sg => line(sg, 0, 'lsp-halo'));
+            F.forEach(sg => { line(sg, 0, 'lsp-flow'); arrow(sg, .3, 0, 8, 'lsp-arrow'); });
+            R.forEach(sg => { line(sg, -9, 'lsp-ret'); arrow(sg, .7, -9, 6, 'lsp-arrow'); });
+            fwd.hops.forEach((id, i) => {
+                const p = nodePos(id); if (!p) return;
+                const g = add('g', { 'aria-hidden': 'true' });
+                const c = document.createElementNS(SVG_NS, 'circle'); c.setAttribute('class', 'lsp-badge'); c.setAttribute('cx', p.x + 31); c.setAttribute('cy', p.y - 30); c.setAttribute('r', 10.5); g.appendChild(c);
+                const t = document.createElementNS(SVG_NS, 'text'); t.setAttribute('class', 'lsp-badge-n'); t.setAttribute('x', p.x + 31); t.setAttribute('y', p.y - 25.5); t.textContent = i + 1; g.appendChild(t);
             });
         }
 
-        function buildOverlay(lsp) {
-            overlayG.innerHTML = '';
-            const operState = (lsp.operState || 'unknown').toLowerCase();
-            const pathType  = (lsp.pathType  || 'unknown').toLowerCase();
-
-            if (operState === 'unknown') {
-                // Cannot determine active path — show ring only in grey
-                drawSegs(SECONDARY_SEGS,
-                         'mpls-srte-seg mpls-srte-unknown',
-                         'mpls-srte-dot mpls-srte-unknown');
-                return;
-            }
-
-            // Identify which segments are active vs standby
-            const isPrimaryActive = pathType !== 'secondary';  // primary is default
-            const activeSegs  = isPrimaryActive ? PRIMARY_SEGS   : SECONDARY_SEGS;
-            const standbySegs = isPrimaryActive ? SECONDARY_SEGS : PRIMARY_SEGS;
-
-            const stateCls = operState === 'up' ? 'mpls-srte-up' : 'mpls-srte-down';
-
-            // Standby path drawn first (below active)
-            drawSegs(standbySegs,
-                     'mpls-srte-seg mpls-srte-standby',
-                     'mpls-srte-dot mpls-srte-standby');
-
-            // Active path drawn on top — solid + state colour
-            drawSegs(activeSegs,
-                     `mpls-srte-seg mpls-srte-active ${stateCls}`,
-                     `mpls-srte-dot mpls-srte-active ${stateCls}`);
+        // ── Barra riassuntiva sotto la mappa ──
+        const pill = (k, ico, txt) => `<span class="lsp-pill ${k}"><i aria-hidden="true">${ico}</i>${esc(txt)}</span>`;
+        const chain = (hops) => (hops || []).map((n, i) => `${i ? '<span aria-hidden="true">›</span>' : ''}<span><i aria-hidden="true">${i + 1}</i>${esc(NAMES[n] || n)}</span>`).join('');
+        function drawBar(d) {
+            if (!bar) return;
+            const lsps = (d.lsps && d.lsps.length) ? d.lsps : legacyLsps(d);
+            const fwd = lsps[0], rev = lsps[1], st = (fwd.operState || 'unknown').toLowerCase();
+            const ch = (d.changes || []).find(c => c.lsp === fwd.lspName), fresh = ch && (Date.now() - ch.ts) < 30_000;
+            const role = fwd.pathType === 'secondary' ? 'standby' : fwd.pathType === 'primary' ? 'principale' : '—';
+            const stPill = st === 'up' ? pill('good', '●', 'LSP up') : st === 'down' ? pill('crit', '✕', 'LSP giù') : pill('warn', '?', 'stato sconosciuto');
+            const src = fwd.legacy ? pill('warn', '◌', 'percorso DEDOTTO dal tipo (API non aggiornata: riavvia ping-service)') : pill('good', '◉', 'percorso LETTO DAL ROUTER');
+            const revHops = rev && rev.hops, sameRet = revHops && fwd.hops && revHops.join() === [...fwd.hops].reverse().join();
+            const prev = fresh && ch.from ? ch.from.map(n => NAMES[n] || n).join(' › ') : null;
+            bar.innerHTML = `<div class="lspbar${fresh ? ' new' : ''}${st === 'down' ? ' down' : ''}">
+                <div class="hd"><b class="t">LSP · teleprotezione</b><b>${esc(fwd.lspName)}</b>${rev ? `<span class="hint">⇄ ${esc(rev.lspName)}</span>` : ''}${pill('info', '⇄', `${role}${fwd.activePath ? ' · ' + fwd.activePath : ''}`)}${stPill}${src}${fresh ? pill('warn', '↻', 'percorso cambiato ' + Math.round((Date.now() - ch.ts) / 1000) + ' s fa') : ''}</div>
+                ${fwd.hops ? `<div class="hops" role="img" aria-label="Percorso dell'LSP ${esc(fwd.lspName)}: ${esc(fwd.hops.map(n => NAMES[n] || n).join(', poi '))}">${chain(fwd.hops)}</div>` : ''}
+                <div class="row2">${revHops ? (sameRet ? '<span>ritorno sullo stesso percorso (verso opposto)</span>' : `<span>ritorno (${esc(rev.lspName)}): ${esc(revHops.map(n => NAMES[n] || n).join(' › '))}</span>`) : (rev ? `<span>ritorno ${esc(rev.lspName)}: ${esc(rev.operState || 'sconosciuto')}</span>` : '')}${prev ? `<span>precedente: <s>${esc(prev)}</s> — il router ha cambiato il percorso dell'LSP</span>` : ''}</div>
+            </div>`;
         }
+
+        let _last = null;
+        function render(d) { _last = d; draw(d); drawBar(d); }
 
         async function poll() {
             try {
-                const r    = await fetch(`${BASE_URL}/api/mpls/srte-lsp`,
-                                         { signal: AbortSignal.timeout(6000) });
-                const data = await r.json();
-                buildOverlay(data);
+                const r    = await fetch(`${BASE_URL}/api/mpls/srte-lsp`, { signal: AbortSignal.timeout(6000) });
+                render(await r.json());
             } catch {
-                buildOverlay({ operState: 'unknown', pathType: 'unknown' });
+                render({ operState: 'unknown', pathType: 'unknown' });
             }
         }
 
         poll();
         setInterval(poll, POLL_MS);
+        setInterval(() => { if (_last) drawBar(_last); }, 1000);   // contatore «cambiato N s fa»
     })();
 
     // ================================================================

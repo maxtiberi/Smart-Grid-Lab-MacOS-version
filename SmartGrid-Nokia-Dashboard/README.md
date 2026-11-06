@@ -585,3 +585,16 @@ This is a lab/demo environment:
 - No authentication on any API endpoint
 
 Do not expose port 3000 outside the lab network.
+
+---
+
+## LSP SR-TE sulla mappa «MPLS Network»
+
+La sezione mostra il **percorso reale** degli LSP SR-TE della teleprotezione (ACCESS1-1 → ACCESS1-3, `to-ACCESS1-3`, e il ritorno `TO-ACCESS1-1`), con lo stesso stile e gli stessi dati dell'Agentic IP Lab: alone viola, dash animati nel verso del traffico con frecce, **hop numerati**, ritorno tratteggiato, **percorso precedente** in rosso puntinato per 30 s dopo un cambio, barra riassuntiva (nome LSP, ruolo principale/standby, stato, hop, ritorno, causa dell'ultimo cambio) e legenda.
+
+- **Dati:** `GET /api/mpls/srte-lsp` legge via gNMI, per ciascun PE, lo stato dell'LSP e gli **hop effettivi del percorso attivo** (`mpls/actual-route-hop-list`, collegata all'LSP dall'indice `ar-hop-list-index`). Gli indirizzi di sistema dei router (`mplsNetwork.nodes.*.systemIp` in `config.json`) servono a convertire il router-id in nodo del disegno; con la riduzione dello stack di etichette i salti mancanti sono completati con il percorso a meno hop. La risposta include `hops`/`nodes` (primo LSP, campi storici invariati), `lsps` (entrambi i versi) e `changes` (cronologia dei cambi di percorso, in memoria, dal primo campione). Cache di 3 s.
+- **Disegno:** non ci sono più percorsi fissi: il percorso segue gli hop letti dal router (anello d'accesso, aggregazione o altro). Polling ogni 5 s.
+- **Compatibilità:** con un `ping-service` precedente (senza `hops`) la mappa ripiega sul disegno dedotto dal tipo di percorso attivo e lo dichiara nella barra («percorso DEDOTTO dal tipo»): riavviare `ping-service.js` per avere i dati reali.
+- **Dimensione della topologia:** `max-width` della regola `.mpls-diagram` in `smart-grid.css` (ora 1500 px, centrata; sotto ~1500 px di schermo occupa tutta la larghezza). La barra LSP e la legenda (`.mpls-lspbar`, `.mpls-lsp-legend`) hanno lo stesso limite.
+- La cronologia dei cambi si costruisce mentre la pagina (o altri client) interroga l'API: se nessuno la legge non registra i cambi.
+

@@ -5,7 +5,7 @@
 // Nessun LLM è necessario: un LLM opzionale può solo riformulare la spiegazione (lib/llm.js).
 const llm = require('./llm');
 const brain = require('./brain');
-const PRIO = { bad_change: 0, node_down: 1, link_down: 2, latency: 3, degradation: 4, congestion: 5 };
+const PRIO = { bad_change: 0, node_down: 1, link_down: 2, latency: 3, jitter: 3, degradation: 4, congestion: 5 };
 
 class Agent {
   constructor({ lab, cfg }) {
@@ -25,10 +25,11 @@ class Agent {
       const a = adm.find((c) => c.link === l.id);
       if (a) { out.push({ key: `bad_change:${l.id}`, kind: 'bad_change', link: l.id, change: a }); continue; }
       if (sim.s.linkDown[l.id] && !sim.s.nodeDown[l.a] && !sim.s.nodeDown[l.b]) {
-        if (deg && sim.s.changes.some((c) => c.by === 'agent' && c.link === l.id)) continue; // già drenato dall'agente
+        if (deg && sim.s.changes.some((c) => c.by === 'agent' && !c.rolledBack && (c.link === l.id || c.type === 'set_sdp_transport'))) continue; // già drenato dall'agente (metrica o LSP di standby)
         out.push({ key: `link_down:${l.id}`, kind: 'link_down', link: l.id }); continue;
       }
       if (t.up && t.owd - l.delay > (th.latencyMs || 2)) out.push({ key: `latency:${l.id}`, kind: 'latency', link: l.id });
+      else if (t.up && t.jit - (l.jitter || 0.05) > (th.jitterMs || 1)) out.push({ key: `jitter:${l.id}`, kind: 'jitter', link: l.id });
       else if (t.up && (t.rx < th.rxBaseline - ag.rxDropTriggerDb || t.err > ag.errTrigger)) out.push({ key: `degradation:${l.id}`, kind: 'degradation', link: l.id });
       else if (t.up && t.util > th.util) out.push({ key: `congestion:${l.id}`, kind: 'congestion', link: l.id });
     }
@@ -197,8 +198,8 @@ class Agent {
 
   p_detect(inc) {
     const sim = this.sim, raw = sim.s.alarms.filter((a) => a.state === 'active'), r = this.rec('get_alarms', {});
-    const sig = { bad_change: 'link spento da un change dell\'operatore', link_down: 'link down', node_down: 'nodo irraggiungibile', degradation: 'deriva anomala della telemetria ottica (nessun allarme di link down)', latency: 'ritardo one-way del link oltre la baseline (link su, nessun errore)', congestion: 'utilizzo oltre soglia' }[inc.kind];
-    inc.title = { bad_change: `Change errato su ${inc.issue.link}`, link_down: `Link ${inc.issue.link} down`, node_down: `Nodo ${inc.issue.node} down`, degradation: `Degrado silenzioso su ${inc.issue.link}`, latency: `Aumento di latenza su ${inc.issue.link}`, congestion: `Congestione su ${inc.issue.link}` }[inc.kind];
+    const sig = { bad_change: 'link spento da un change dell\'operatore', link_down: 'link down', node_down: 'nodo irraggiungibile', degradation: 'deriva anomala della telemetria ottica (nessun allarme di link down)', latency: 'ritardo one-way del link oltre la baseline (link su, nessun errore)', jitter: 'jitter del link oltre la soglia (link su, nessun errore)', congestion: 'utilizzo oltre soglia' }[inc.kind];
+    inc.title = { bad_change: `Change errato su ${inc.issue.link}`, link_down: `Link ${inc.issue.link} down`, node_down: `Nodo ${inc.issue.node} down`, degradation: `Degrado silenzioso su ${inc.issue.link}`, latency: `Aumento di latenza su ${inc.issue.link}`, jitter: `Aumento di jitter su ${inc.issue.link}`, congestion: `Congestione su ${inc.issue.link}` }[inc.kind];
     inc.severity = ['bad_change', 'node_down'].includes(inc.kind) ? 'major' : 'minor';
     const tk = this.call('open_ticket', { title: inc.title, severity: inc.severity, body: `Aperto dall'agente (${inc.id}). Segnale: ${sig}.` });
     inc.ticket = tk.id; inc.ctx.rawAlarms = raw.length;
@@ -210,7 +211,9 @@ class Agent {
     const adj = new Set(inc.issue.node ? Object.values(sim.links).filter((l) => l.a === el || l.b === el).map((l) => l.id) : []);
     const rel = raw.filter((a) => a.link === el || a.node === el || adj.has(a.link));
     const related = rel.length || (inc.kind === 'degradation' ? 0 : raw.length);
-    const msg = inc.kind === 'latency'
+    const msg = inc.kind === 'jitter'
+      ? `${raw.length} allarmi grezzi, nessuno di link down: ${el} è su e senza errori, ma il jitter è salito (${sim.tel[el].jit} ms contro ${sim.links[el].jitter || 0.05} ms di baseline). La teleprotezione è sensibile a delay e jitter.`
+      : inc.kind === 'latency'
       ? `${raw.length} allarmi grezzi, ma nessuno di link down: ${el} è su e senza errori, è il ritardo one-way a essere salito (${sim.tel[el].owd} ms contro ${sim.links[el].delay} ms di baseline). L'IGP non lo vede.`
       : inc.kind === 'degradation'
       ? `${raw.length ? raw.length + ' allarmi grezzi' : 'Nessun allarme'}: il guasto è ancora silenzioso, l'agente lo vede dalla telemetria (RX ${sim.tel[el].rx} dBm, errori ${sim.tel[el].err}/s).`
@@ -247,11 +250,15 @@ class Agent {
 
   p_rca(inc) {
     const sim = this.sim, el = inc.ctx.element; let txt, calls = [];
-    if (inc.kind === 'latency') {
+    if (inc.kind === 'jitter') {
+      const r = this.rec('get_telemetry', { link: el, last: 8 }), h = r.result; calls.push(r.call); const b = h[h.length - 1], fa = sim.fa();
+      const hit = (inc.ctx.impact || []).filter((x) => x.critical && x.role !== 'backup').map((x) => { const e = sim.cur.svc[x.id]; return `${x.id} jitter ${e.jitter == null ? '—' : e.jitter.toFixed(2)} ms su SLA ${sim.services[x.id].jitterSla || '—'} ms`; });
+      txt = `Causa probabile: jitter elevato su ${el} (${b ? b.jit : '?'} ms, baseline ${sim.links[el].jitter || 0.05} ms) con link su, RX ed errori normali: congestione a monte, buffer o tratta di trasporto instabile. La metrica IS-IS non lo vede. Il Flex-Algo ${fa.id} esclude i link oltre ${fa.maxJitterMs} ms (admin-group ${fa.excludeAdminGroup}).${hit.length ? ` Servizi critici colpiti: ${hit.join(', ')}.` : ''} Confidenza alta.`;
+    } else if (inc.kind === 'latency') {
       const r = this.rec('get_telemetry', { link: el, last: 8 }), h = r.result; calls.push(r.call);
       const base = sim.links[el].delay, a = h[0], b = h[h.length - 1];
       const hit = (inc.ctx.impact || []).filter((x) => x.critical && x.role !== 'backup').map((x) => { const e = sim.cur.svc[x.id]; return `${x.id} ${e.latency == null ? '—' : e.latency.toFixed(1)} ms su SLA ${sim.services[x.id].sla} ms`; });
-      txt = `Causa probabile: aumento di ritardo one-way su ${el} (${a && b && a.owd !== b.owd ? `${a.owd} → ${b.owd}` : (b ? b.owd : '?')} ms, baseline ${base} ms), con link su, RX e errori normali: non è un guasto ottico ma un problema di prestazioni (tratta in apparato di trasporto, protezione del circuito o buffer). La metrica IS-IS resta ${sim.metric(sim.links[el])} e l'SDP segue l'IGP (sr-isis): il traffico continua a passare da ${el}.${hit.length ? ` Servizi critici colpiti: ${hit.join(', ')}.` : ''} Confidenza alta.`;
+      txt = `Causa probabile: aumento di ritardo one-way su ${el} (${a && b && a.owd !== b.owd ? `${a.owd} → ${b.owd}` : (b ? b.owd : '?')} ms, baseline ${base} ms), con link su, RX e errori normali: non è un guasto ottico ma un problema di prestazioni (tratta in apparato di trasporto, protezione del circuito o buffer). La metrica IS-IS resta ${sim.metric(sim.links[el])} e l'IGP non vede il ritardo; l'SDP segue l'LSP, calcolato sul ritardo (Flex-Algo ${sim.fa().id}).${hit.length ? ` Servizi critici colpiti: ${hit.join(', ')}.` : ''} Confidenza alta.`;
     } else if (inc.kind === 'degradation') {
       const r = this.rec('get_telemetry', { link: el, last: 8 }), h = r.result; calls.push(r.call);
       const a = h[0], b = h[h.length - 1];
@@ -269,9 +276,20 @@ class Agent {
 
   p_plan(inc) {
     const sim = this.sim, el = inc.ctx.element; let action = null, why;
-    if (inc.kind === 'degradation') { action = { type: 'set_isis_metric', link: el, to: 500, note: `drenaggio preventivo traffico da ${el} (degrado ottico)` }; why = `Drenare il traffico da ${el} alzando la metrica IS-IS a 500 PRIMA che il link cada: i servizi si spostano senza interruzioni.`; }
-    else if (inc.kind === 'latency') {
-      const crit = (inc.ctx.impact || []).filter((x) => x.critical && x.role !== 'backup').map((x) => x.id);
+    const critOn = () => (inc.ctx.impact || []).filter((x) => x.critical && x.role !== 'backup').map((x) => x.id);
+    if (inc.kind === 'degradation') {
+      const crit = critOn(), lp = crit.length ? this.planLsp(inc, crit) : null;   // l'LSP segue il ritardo, non la metrica IS-IS: serve il percorso standby
+      if (lp) { action = lp.action; why = lp.why; inc.ctx.planCalls = lp.calls; }
+      else { action = { type: 'set_isis_metric', link: el, to: 500, note: `drenaggio preventivo traffico da ${el} (degrado ottico)` }; why = `Drenare il traffico da ${el} alzando la metrica IS-IS a 500 PRIMA che il link cada: i servizi si spostano senza interruzioni.`; }
+    }
+    else if (inc.kind === 'latency' || inc.kind === 'jitter') {
+      const crit = critOn(), dyn = crit.find((id) => sim.isDynLsp(sim.services[id])), fa = sim.fa();
+      if (dyn && !inc.ctx.healWaited) {   // l'LSP è calcolato sul ritardo (Flex-Algo): la rete si corregge da sola, l'agente attende e verifica
+        inc.ctx.healWaited = true; inc.ctx.healSvc = dyn; inc.waitTicks = (fa.reoptS || 4) + 1; inc.queue.push('selfheal');
+        const sv = sim.cur.svc[dyn], what = inc.kind === 'jitter' ? `il link ${el} supera ${fa.maxJitterMs} ms di jitter e viene escluso dal Flex-Algo (admin-group ${fa.excludeAdminGroup})` : `il CSPF a ritardo minimo vede il ritardo su ${el} e sposta l'LSP`;
+        this.addStep(inc, 'plan', 'Piano', `${dyn} è su LSP SR-TE a ritardo minimo (Flex-Algo ${fa.id}): ${what}. Nessun change da fare ora; attendo la riconvergenza (~${fa.reoptS || 4} s) e verifico. Prima del ricalcolo ${dyn}: ${sv.latency == null ? '—' : sv.latency.toFixed(1)} ms, jitter ${sv.jitter == null ? '—' : sv.jitter.toFixed(2)} ms.`, []);
+        return;
+      }
       const lp = crit.length ? this.planLsp(inc, crit) : null;
       if (lp) { action = lp.action; why = lp.why; inc.ctx.planCalls = lp.calls; }
       else if (crit.length) { action = { type: 'set_isis_metric', link: el, to: 500, note: `re-route dei servizi critici (${crit.join(', ')}) fuori da ${el}: ritardo oltre baseline` }; why = `Nessun LSP pre-configurato risolve: alzo la metrica IS-IS di ${el} a 500, il traffico critico (${crit.join(', ')}) passa sul percorso alternativo a latenza minore, senza attendere un guasto.`; }
@@ -307,11 +325,27 @@ class Agent {
     for (const which of ['primary', 'secondary']) {
       const a = { type: 'set_sdp_transport', service: svId, transport: 'lsp', lsp: l.id, path: which, note: `SDP ${l.sdp} di ${svId} dal percorso IGP all'LSP pre-configurato (${which === 'primary' ? 'principale' : 'backup'}): evita il ritardo su ${inc.ctx.element}` };
       const r = this.rec('simulate_change', { actions: [a] }), tw = r.result, cd = tw.critDelta.find((c) => c.id === svId); calls.push(r.call);
-      const ok = tw.applied[0].ok && !tw.newViolations.length && tw.resolved.some((v) => v.svc === svId && v.type === 'LATENCY');
+      const avoids = !(((tw.after.svc[svId] || {}).links) || []).includes(inc.ctx.element);
+      const ok = tw.applied[0].ok && !tw.newViolations.length && (tw.resolved.some((v) => v.svc === svId && ['LATENCY', 'JITTER'].includes(v.type)) || avoids);
       tried.push(`${which === 'primary' ? 'principale' : 'backup'} «${nm(which)}» (via ${via(which)}): ${cd && cd.after != null ? cd.after + ' ms' : 'non utilizzabile'}${ok ? ' → risolve' : ' → non risolve'}`);
-      if (ok) return { action: a, calls, why: `L'SDP ${l.sdp} di ${svId} segue l'IGP (sr-isis) e quindi il link lento. Provati sul twin gli LSP pre-configurati: ${tried.join('; ')}. Scelgo il ${which === 'primary' ? 'principale' : 'backup (principale escluso, subentra lo standby)'}: SDP legato all'LSP su ${l.ends.map((e) => e.node).join(' e ')}.` };
+      if (ok) return { action: a, calls, why: `Provati sul twin i percorsi degli LSP pre-configurati di ${svId} (SDP ${l.sdp}): ${tried.join('; ')}. Scelgo il ${which === 'primary' ? 'principale' : 'backup (principale escluso, subentra lo standby)'}: SDP legato all'LSP su ${l.ends.map((e) => e.node).join(' e ')}.` };
     }
     return null;
+  }
+
+  // Dopo l'attesa: se la rete ha già riportato il servizio nell'intento l'agente non cambia nulla e lo documenta; altrimenti ripianifica.
+  p_selfheal(inc) {
+    const sim = this.sim, id = inc.ctx.healSvc, bad = sim.cur.violations.filter((v) => v.svc === id), sv = sim.cur.svc[id];
+    const r = this.rec('get_topology', {}), ch = sim.s.pathLog.filter((c) => c.svc === id && c.t >= inc.t0).pop();
+    if (!bad.length) {
+      const move = ch ? ` L'LSP è passato da ${(ch.from.nodes || []).join(' › ')} a ${(ch.to.nodes || []).join(' › ')} alle t=${ch.t} s (${ch.cause.text}).` : '';
+      inc.ctx.noAction = true; inc.ctx.selfHealed = true; inc.ctx.action = { type: 'nessuna', note: 'percorso LSP ricalcolato dal Flex-Algo' };
+      inc.ctx.rca = `${inc.title}: la rete ha ripristinato l'intento da sola.${move} ${id}: ${sv.latency.toFixed(2)} ms, jitter ${sv.jitter.toFixed(2)} ms.`;
+      this.addStep(inc, 'verify', 'Verifica', `Intenti rispettati senza change: ${id} ${sv.latency.toFixed(2)} ms, jitter ${sv.jitter.toFixed(2)} ms, protetto.${move} L'agente non modifica nulla e documenta nel ticket.`, [r.call]);
+      inc.queue.push('close'); return;
+    }
+    this.addStep(inc, 'verify', 'Verifica', `Dopo l'attesa ${id} è ancora fuori intento (${bad.map((v) => v.type).join(', ')}): la riconvergenza automatica non basta. Passo al piano di rimedio.`, [r.call]);
+    inc.queue.unshift('plan');
   }
 
   p_twin(inc) {

@@ -69,7 +69,7 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
 
   // ---- scenari -------------------------------------------------------------------------------------
   await t('ogni scenario di config.json: l\'agente apre 1 incidente e lo chiude (esito atteso)', async () => {
-    const expected = { degrade: 'resolved', latency: 'resolved', cut: 'escalated', bad_change: 'resolved', burst: 'resolved', node: 'escalated' };
+    const expected = { degrade: 'resolved', latency: 'resolved', jitter: 'resolved', cut: 'escalated', bad_change: 'resolved', burst: 'resolved', node: 'escalated' };
     for (const s of cfg.scenarios) {
       const lab = new Lab(cfg); lab.agent.setAutonomy('auto'); lab.inject(s.type, s.target); await drain(lab, 80);
       assert.strictEqual(lab.agent.incidents.length, 1, `${s.id}: incidenti=${lab.agent.incidents.length}`);
@@ -90,7 +90,7 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
     const lab = new Lab(cfg); lab.agent.setAutonomy('auto'); lab.inject('link_degrade', 'L3');
     await drain(lab, 80); const inc = lab.agent.incidents[0];
     assert(inc && inc.kind === 'degradation', 'degradation'); assert.strictEqual(inc.status, 'resolved');
-    assert.strictEqual(lab.sim.s.metricOv.L3, 500);
+    assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'secondary', 'l\'LSP segue il ritardo, non la metrica: si attiva il percorso standby');
     assert.deepStrictEqual(svcOf(lab, 'S-TP').links, ['L5', 'L7', 'L6'], 'S-TP già spostata sul backup prima della rottura');
     for (let i = 0; i < 60; i++) lab.tick();
     assert(lab.sim.s.linkDown.L3, 'il link alla fine cade');
@@ -103,8 +103,8 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
   });
   await t('degrado in modalità propose: attende approvazione, poi applica', async () => {
     const lab = new Lab(cfg); lab.inject('link_degrade', 'L3'); await drain(lab, 60);
-    assert.strictEqual(lab.agent.active.status, 'awaiting_approval'); assert(!lab.sim.s.metricOv.L3);
-    assert(lab.agent.approve('test')); await drain(lab, 40); assert.strictEqual(lab.agent.incidents[0].status, 'resolved'); assert.strictEqual(lab.sim.s.metricOv.L3, 500);
+    assert.strictEqual(lab.agent.active.status, 'awaiting_approval'); assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'primary');
+    assert(lab.agent.approve('test')); await drain(lab, 40); assert.strictEqual(lab.agent.incidents[0].status, 'resolved'); assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'secondary');
   });
   await t('rifiuto operatore: nessun change, escalation', async () => {
     const lab = new Lab(cfg); lab.inject('link_degrade', 'L3'); await drain(lab, 60); lab.agent.reject('test');
@@ -137,8 +137,8 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
   });
   await t('verifica fallita: un change che introduce una nuova violazione viene annullato', async () => {
     const lab = new Lab(cfg); lab.agent.setAutonomy('auto'); lab.inject('link_degrade', 'L3');
-    for (let i = 0; i < 60 && !lab.sim.s.metricOv.L3; i++) { lab.tick(); let g = 0; while (await lab.agent.advance() && g++ < 30); }
-    assert.strictEqual(lab.sim.s.metricOv.L3, 500, 'drenaggio applicato');
+    for (let i = 0; i < 60 && lab.sim.s.sdp['S-TP'].path !== 'secondary'; i++) { lab.tick(); let g = 0; while (await lab.agent.advance() && g++ < 30); }
+    assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'secondary', 'drenaggio applicato');
     lab.inject('link_down', 'L6');   // durante la verifica un altro guasto toglie la protezione a S-TP: violazione nuova
     await run(lab, 12); const inc = lab.agent.incidents[0];
     const f = inc.steps.find((x) => x.title === 'Verifica FALLITA'); assert(f && f.detail.includes('S-TP:UNPROTECTED'), inc.steps.map((x) => x.title + ': ' + x.detail).join('\n'));
@@ -174,13 +174,14 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
   const os = require('os');
   const mkDrv = (o = {}) => {
     const calls = [], sf = path.join(os.tmpdir(), `lab-state-${process.pid}-${Math.random().toString(36).slice(2)}.json`);
-    const run = async (cmd, args) => { calls.push([cmd, ...args]); const j = args.join(' ');
+    const run = async (cmd, args, input) => { calls.push([cmd, ...args]); if (input !== undefined) (o.inputs || []).push({ cmd, args, input }); const j = args.join(' ');
+      if (cmd === 'sshpass' && o.sshOut) return { ok: true, out: o.sshOut, err: '' };
       if (cmd.endsWith('gnmic') && j.includes('oper-name') && o.unreachable && o.unreachable.some((h) => j.includes(h))) return { ok: false, out: '', err: 'timeout' };
       if (cmd.endsWith('gnmic') && j.includes('admin-state') && args.includes('get')) return { ok: true, out: `configure/port[port-id=x]/admin-state: ${o.prev || 'enable'}\n`, err: '' };
       if (cmd === 'docker' && args[0] === 'inspect') return { ok: true, out: '4242\n', err: '' };
-      if (o.failWhen && o.failWhen(cmd, args)) return { ok: false, out: '', err: 'SVCMGR #7720 (prova)' };
+      if (o.failWhen && o.failWhen(cmd, args)) return { ok: false, out: '', err: o.failErr || 'SVCMGR #7720 (prova)' };
       return { ok: true, out: '', err: '' }; };
-    const drv = require('../lib/drivers/clab').create(cfg, { execute: o.execute !== false, run, stateFile: sf });
+    const drv = require('../lib/drivers/clab').create(cfg, { execute: o.execute !== false, run, stateFile: sf, retryMs: o.retryMs, resignalWaitMs: o.resignalWaitMs !== undefined ? o.resignalWaitMs : 0, resignal: o.resignal, pollMs: 0 });
     return { drv, calls, sf, lab: new Lab(cfg, { driver: drv }), txt: () => calls.map((c) => c.join(' ')).join('\n'), sets: () => calls.filter((c) => c.includes('set')).map((c) => c.join(' ')) };
   };
   const mgmt = (id) => cfg.nodes.find((n) => n.id === id).mgmt;
@@ -245,7 +246,8 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
     const { drv, sets } = mkDrv(); await drv.init(); await drv.forceClean();
     const en = sets().filter((c) => c.includes('enable') && c.includes('port-id=')).length; assert.strictEqual(en, cfg.links.length * 2 + cfg.hosts.reduce((n, h) => n + h.attach.length, 0), `porte riabilitate: ${en}`);
     assert.strictEqual(sets().filter((c) => /--delete \S*\/metric$/.test(c)).length, cfg.links.length * 2);
-    assert.strictEqual(sets().filter((c) => /sdp\[sdp-id=100\]\/sr-isis --update-value true/.test(c)).length, 2, 'forceClean riporta anche gli SDP su sr-isis');
+    assert.strictEqual(sets().filter((c) => /primary\[path-name=delay-dynamic\]\/admin-state --update-value enable/.test(c)).length, 2, 'forceClean riaccende i percorsi principali degli LSP');
+    assert(!sets().some((c) => /sr-isis/.test(c)), 'il binding SDP→LSP di base non si tocca');
   });
   await t('configurazione: il lab reale è attivo di default (execute) con limiti prudenti sul traffico', async () => {
     assert.strictEqual(cfg.driver, 'clab'); assert.strictEqual(cfg.lab.execute, true); assert(cfg.lab.maxRealMbps <= 50 && cfg.lab.degradeMaxLossPct <= 30);
@@ -397,37 +399,82 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
       assert(html.includes('/api/config') && html.includes('/api/history') && !/\bL13\b|S-VIDEO|CORE-A|AGG-N\b|SUB-1\b/.test(html), 'la pagina contiene ID della vecchia topologia');
     } finally { srv.kill(); }
   });
-  // ---- aumento di latenza tra due router ---------------------------------------------------------
-  await t('latenza L3 +12 ms: link su e senza errori, solo la teleprotezione sfora lo SLA; allarmi DELAY_HIGH e SLA_BREACH, nessun link down', async () => {
+  // ---- LSP a ritardo minimo (Flex-Algo), latenza e jitter -----------------------------------------
+  const sdpAct = (path, transport = 'lsp') => ({ type: 'set_sdp_transport', service: 'S-TP', transport, lsp: 'LSP-TP', path });
+  const staticCfg = () => { const c = JSON.parse(JSON.stringify(cfg)); for (const e of c.lsps[0].ends) e.primary = { name: e.lsp, via: ['ACCESS1-2'] }; return c; };   // LSP con principale fisso via ACCESS1-2 (nessun Flex-Algo)
+  const tick = async (lab, n) => { for (let i = 0; i < n; i++) lab.tick(); };
+  const fa = cfg.flexalgo;
+  await t('configurazione: Flex-Algo 128 a ritardo minimo, SDP 100 legato agli LSP, teleprotezione sensibile a latenza e jitter', async () => {
+    const lab0 = new Lab(cfg), ring = lab0.sim.cspf('ACCESS1-1', 'ACCESS1-3').cost, det = lab0.sim.spf('ACCESS1-1', 'ACCESS1-3', { cost: (l) => lab0.sim.owdOf(l), exL: new Set(['L3']) }).cost;
+    assert(fa.hysteresisMs > 0 && fa.hysteresisMs < (det - ring) / 2, `l'isteresi (${fa.hysteresisMs} ms) deve restare ben sotto la differenza tra i due percorsi (${(det - ring).toFixed(2)} ms), altrimenti l'LSP non torna al percorso corto`);
+    assert.strictEqual(fa.id, 128); assert.strictEqual(fa.metric, 'delay'); assert(fa.excludeAdminGroup && fa.maxJitterMs > 0 && fa.reoptS > 0);
+    const tp = cfg.services.find((x) => x.id === 'S-TP'); assert(tp.sla && tp.jitterSla && tp.jitterSensitive); assert(cfg.nodes.every((n) => n.fasid >= 21000), 'ogni router ha un SID Flex-Algo');
+    const l = cfg.lsps[0]; assert(l.bind && l.ends.every((e) => e.primary.metric === 'delay' && e.secondary)); assert.deepStrictEqual(l.ends.map((e) => e.node), ['ACCESS1-1', 'ACCESS1-3']);
+    const lab = new Lab(cfg), tv = svcOf(lab, 'S-TP'); assert.strictEqual(tv.transport, 'lsp'); assert.strictEqual(tv.jitterSla, 1); assert(tv.jitter < 0.5 && tv.latency < 3);
+    assert.deepStrictEqual(lab.sim.view().pathChanges, [], 'a riposo nessun cambio');
+  });
+  await t('latenza L3 (+3 s da scenario): link su e senza errori, S-TP sfora lo SLA finché l\'LSP non si ricalcola; allarmi DELAY_HIGH e SLA_BREACH, nessun link down', async () => {
     const s = sc('latency'), lab = new Lab(cfg); lab.inject(s.type, s.target, s.params);
-    const tp = svcOf(lab, 'S-TP'), scada = svcOf(lab, 'S-SCADA'), l3 = lab.sim.view().links.find((x) => x.id === 'L3');
-    assert(l3.up && l3.err < 20 && l3.rx > -10, 'il link è sano'); assert(l3.owdMs - l3.baseDelayMs > 11.9, `owd ${l3.owdMs}`);
-    assert(tp.latency > tp.sla && tp.violations.some((v) => v.type === 'LATENCY') && tp.protected, `S-TP ${tp.latency} ms`); assert(!scada.violations.length, 'SCADA ha SLA 50 ms');
+    const tp = svcOf(lab, 'S-TP'), l3 = lab.sim.view().links.find((x) => x.id === 'L3');
+    assert(l3.up && l3.err < 20 && l3.rx > -10, 'il link è sano'); assert(l3.owdMs - l3.baseDelayMs > s.params.ms - 0.1, `owd ${l3.owdMs}`);
+    assert(tp.latency > tp.sla && tp.violations.some((v) => v.type === 'LATENCY') && tp.protected, `S-TP ${tp.latency} ms`); assert(!svcOf(lab, 'S-SCADA').violations.length, 'SCADA ha SLA 50 ms');
     const act = lab.sim.view().alarms.filter((a) => a.state === 'active').map((a) => a.type).sort(); assert.deepStrictEqual(act, ['DELAY_HIGH', 'SLA_BREACH']);
     assert(lab.sim.view().alarms.find((a) => a.type === 'DELAY_HIGH').root, 'DELAY_HIGH è un segnale di partenza');
-    assert.deepStrictEqual(lab.sim.view().faults, [{ type: 'latency_up', target: 'L3', ms: 12 }]);
+    assert.deepStrictEqual(lab.sim.view().faults, [{ type: 'latency_up', target: 'L3', ms: s.params.ms }]); assert.strictEqual(s.params.ms, 3000);
     lab.clear('latency_up', 'L3'); assert.strictEqual(svcOf(lab, 'S-TP').violations.length, 0); assert.strictEqual(lab.sim.view().faults.length, 0);
   });
-  await t('latenza: l\'agente porta l\'SDP della teleprotezione sull\'LSP pre-configurato (backup, principale escluso), SLA rispettato e ancora protetta', async () => {
-    const s = sc('latency'), lab = new Lab(cfg); lab.agent.setAutonomy('auto'); lab.inject(s.type, s.target, s.params); await drain(lab, 80);
-    assert.strictEqual(lab.agent.incidents.length, 1); const inc = lab.agent.incidents[0]; assert.strictEqual(inc.kind, 'latency'); assert.strictEqual(inc.status, 'resolved');
-    assert.deepStrictEqual(lab.sim.s.metricOv, {}, 'la metrica IS-IS non si tocca: basta l\'LSP'); assert.deepStrictEqual(lab.sim.s.sdp['S-TP'], { transport: 'lsp', path: 'secondary', lsp: 'LSP-TP' });
-    const ch = lab.sim.s.changes[0]; assert.strictEqual(ch.type, 'set_sdp_transport'); assert.strictEqual(ch.from, 'sr-isis'); const tp = svcOf(lab, 'S-TP');
-    assert.strictEqual(tp.transport, 'lsp'); assert.deepStrictEqual(tp.lspName, ['to-ACCESS1-3 (backup)', 'TO-ACCESS1-1 (backup)']);
-    assert.deepStrictEqual(tp.links, ['L5', 'L7', 'L6']); assert(tp.latency <= tp.sla && tp.protected && !tp.violations.length, `S-TP ${tp.latency} ms`); assert.strictEqual(tp.disruptionMs, 0, 'spostamento pianificato, senza interruzione');
-    const tw = inc.steps.find((x) => x.phase === 'twin'); assert(tw.twin.resolved.some((v) => v.svc === 'S-TP' && v.type === 'LATENCY') && tw.twin.newViolations.length === 0 && tw.twin.critDelta[0].delta < -10, JSON.stringify(tw.twin));
-    assert(inc.steps.some((x) => x.title === 'Causa radice' && /ritardo one-way/.test(x.detail) && /S-TP/.test(x.detail) && /sr-isis/.test(x.detail)));
-    assert(inc.steps.some((x) => x.title === 'Contesto dall\'ontologia' && /LSP pre-configurati/.test(x.detail) && x.calls.some((c) => c.name === 'list_lsps')), 'inventario LSP');
-    const pl = inc.steps.find((x) => x.phase === 'plan'); assert(/principale[^;]*non risolve/.test(pl.detail) && /backup[^;]*risolve/.test(pl.detail) && pl.calls.length === 2, pl.detail);
-    assert.strictEqual(lab.agent.incidents.length, 1, 'nessun secondo incidente a guasto ancora presente');
+  await t('Flex-Algo: dopo reoptS secondi l\'LSP si ricalcola sul percorso a ritardo minimo (SLA ripristinato, nessun change); in quel tempo la rete subisce la violazione', async () => {
+    const lab = new Lab(cfg); lab.inject('latency_up', 'L3', { ms: 12 }); const before = svcOf(lab, 'S-TP').links.join();
+    await tick(lab, fa.reoptS - 1); assert.strictEqual(svcOf(lab, 'S-TP').links.join(), before, 'ancora sul percorso lento'); assert(svcOf(lab, 'S-TP').violations.length);
+    const pend = lab.sim.view().services.find((x) => x.id === 'S-TP').tunnel.ends[0].reopt; assert(pend && pend.in >= 1, 'ricalcolo in corso');
+    await tick(lab, 1); const tp = svcOf(lab, 'S-TP'); assert.deepStrictEqual(tp.links, ['L5', 'L7', 'L6']); assert(tp.latency <= tp.sla && tp.protected && !tp.violations.length, `S-TP ${tp.latency} ms`);
+    assert.strictEqual(lab.sim.s.changes.length, 0, 'nessun change: lo fa la rete'); assert.strictEqual(tp.disruptionMs, 0, 'make-before-break');
+    const c = lab.sim.view().pathChanges[0]; assert(c.cause.kind === 'flexalgo' && /Flex-Algo 128/.test(c.cause.text) && /ritardo \+12 ms su L3/.test(c.cause.text), JSON.stringify(c.cause));
+    assert.deepStrictEqual(c.from.nodes, ['ACCESS1-1', 'ACCESS1-2', 'ACCESS1-3']); assert(c.latencyBefore > 13 && c.latency < 2);
+    lab.clear('latency_up', 'L3'); await tick(lab, fa.reoptS + 1); assert.deepStrictEqual(svcOf(lab, 'S-TP').links, ['L3', 'L4'], 'a guasto riparato torna al percorso a ritardo minimo');
+    assert(/ritorno al percorso a ritardo minimo/.test(lab.sim.view().pathChanges[0].cause.text));
   });
-  await t('latenza: con autonomia «proponi» attende l\'approvazione; «osserva» non agisce; senza servizi critici sul link nessun re-route', async () => {
-    const s = sc('latency'); let lab = new Lab(cfg); lab.inject(s.type, s.target, s.params); await drain(lab, 60);
-    assert.strictEqual(lab.agent.active.status, 'awaiting_approval'); assert.strictEqual(lab.sim.s.changes.length, 0); assert.strictEqual(svcOf(lab, 'S-TP').links.join(), 'L3,L4'); assert.strictEqual(svcOf(lab, 'S-TP').transport, 'sr-isis');
-    lab = new Lab(cfg); lab.agent.setAutonomy('observe'); lab.inject(s.type, s.target, s.params); await drain(lab, 60);
-    assert.strictEqual(lab.agent.incidents[0].status, 'escalated'); assert.strictEqual(lab.sim.s.changes.length, 0);
-    lab = new Lab(cfg); lab.agent.setAutonomy('auto'); lab.inject('latency_up', 'L1', { ms: 12 }); await drain(lab, 60);   // L1 non porta la teleprotezione
-    assert.strictEqual(lab.sim.s.changes.length, 0, 'nessun change inutile'); assert(!lab.sim.cur.violations.length);
+  await t('Flex-Algo: un ritardo piccolo (sotto l\'isteresi) non muove l\'LSP; se cade un link del percorso il cambio è immediato (TI-LFA)', async () => {
+    const lab = new Lab(cfg); lab.inject('latency_up', 'L3', { ms: 0.05 }); await tick(lab, 10); assert.deepStrictEqual(svcOf(lab, 'S-TP').links, ['L3', 'L4']); assert.deepStrictEqual(lab.sim.view().pathChanges, []);
+    const l2 = new Lab(cfg); l2.inject('link_down', 'L4'); assert.deepStrictEqual(svcOf(l2, 'S-TP').links, ['L5', 'L7', 'L6'], 'immediato, senza attendere reoptS'); assert.strictEqual(l2.sim.view().pathChanges[0].cause.kind, 'guasto');
+  });
+  await t('jitter L3 +3 ms: S-TP sfora lo SLA di jitter; il link supera la soglia, esce dal Flex-Algo (admin-group high-jitter) e l\'LSP cambia percorso dopo reoptS', async () => {
+    const s = sc('jitter'), lab = new Lab(cfg); lab.inject(s.type, s.target, s.params); const v = lab.sim.view(), l3 = v.links.find((x) => x.id === 'L3'), tp = v.services.find((x) => x.id === 'S-TP');
+    assert(l3.up && l3.err < 20 && l3.owdMs - l3.baseDelayMs < 0.5 && l3.jitterMs > 3, 'solo il jitter sale'); assert(tp.violations.some((x) => x.type === 'JITTER') && !tp.violations.some((x) => x.type === 'LATENCY'), JSON.stringify(tp.violations));
+    assert.deepStrictEqual(v.alarms.filter((a) => a.state === 'active').map((a) => a.type).sort(), ['JITTER_HIGH', 'SLA_BREACH']); assert.deepStrictEqual(v.faults, [{ type: 'jitter_up', target: 'L3', ms: 3 }]);
+    await tick(lab, fa.reoptS); const t2 = svcOf(lab, 'S-TP'); assert.deepStrictEqual(t2.links, ['L5', 'L7', 'L6']); assert(t2.jitter <= t2.jitterSla && !t2.violations.length, `jitter ${t2.jitter}`);
+    const c = lab.sim.view().pathChanges[0]; assert(c.cause.kind === 'flexalgo' && /jitter .* su L3: link escluso \(admin-group high-jitter\)/.test(c.cause.text), c.cause.text);
+    lab.clear('jitter_up', 'L3'); await tick(lab, fa.reoptS + 1); assert.deepStrictEqual(svcOf(lab, 'S-TP').links, ['L3', 'L4']);
+  });
+  await t('latenza: l\'agente non cambia nulla se la rete si corregge da sola: attende la riconvergenza, verifica, documenta e chiude (anche in «proponi» e «osserva»)', async () => {
+    for (const aut of ['auto', 'propose', 'observe']) {
+      const lab = new Lab(cfg); lab.agent.setAutonomy(aut); lab.inject('latency_up', 'L3', { ms: 12 }); await drain(lab, 80);
+      assert.strictEqual(lab.agent.incidents.length, 1, aut); const inc = lab.agent.incidents[0]; assert.strictEqual(inc.kind, 'latency'); assert.strictEqual(inc.status, 'resolved', `${aut}: ${inc.status}`);
+      assert.strictEqual(lab.sim.s.changes.length, 0, `${aut}: nessun change`); const tp = svcOf(lab, 'S-TP'); assert(tp.latency <= tp.sla && tp.protected, `S-TP ${tp.latency}`);
+      const pl = inc.steps.find((x) => x.phase === 'plan'); assert(/LSP SR-TE a ritardo minimo \(Flex-Algo 128\)/.test(pl.detail) && /Nessun change/.test(pl.detail), pl.detail);
+      const v = inc.steps.find((x) => x.title === 'Verifica'); assert(/senza change/.test(v.detail) && /ACCESS1-1 › ACCESS1-2 › ACCESS1-3 a ACCESS1-1 › SR1-ACC1/.test(v.detail), v.detail);
+      assert(inc.steps.some((x) => x.title === 'Causa radice' && /l'IGP non vede il ritardo/.test(x.detail))); assert.strictEqual(lab.tickets.view()[0].status, 'resolved');
+    }
+  });
+  await t('jitter: stesso comportamento, l\'agente documenta l\'esclusione del link dal Flex-Algo senza modificare la rete', async () => {
+    const lab = new Lab(cfg); lab.agent.setAutonomy('auto'); lab.inject('jitter_up', 'L3', { ms: 3 }); await drain(lab, 80); const inc = lab.agent.incidents[0];
+    assert(inc && inc.kind === 'jitter' && inc.status === 'resolved' && lab.sim.s.changes.length === 0); assert(/Aumento di jitter su L3/.test(inc.title));
+    assert(inc.steps.some((x) => x.phase === 'plan' && /admin-group high-jitter/.test(x.detail))); assert(inc.steps.some((x) => x.title === 'Causa radice' && /jitter elevato su L3/.test(x.detail)));
+  });
+  await t('latenza senza Flex-Algo (LSP con principale fisso via ACCESS1-2): l\'agente prova i percorsi sul twin e attiva lo standby (SDP→LSP secondary)', async () => {
+    const c = staticCfg(), lab = new Lab(c); lab.agent.setAutonomy('auto'); lab.inject('latency_up', 'L3', { ms: 12 }); await drain(lab, 80);
+    const inc = lab.agent.incidents[0]; assert.strictEqual(inc.status, 'resolved', inc.steps.map((x) => x.title).join()); assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'secondary');
+    const ch = lab.sim.s.changes[0]; assert(ch.type === 'set_sdp_transport' && ch.from === 'lsp LSP-TP (primary)' && ch.to === 'lsp LSP-TP (secondary)', JSON.stringify(ch)); const tp = svcOf(lab, 'S-TP');
+    assert(tp.latency <= tp.sla && tp.protected && tp.disruptionMs === 0); const pl = inc.steps.find((x) => x.phase === 'plan'); assert(/principale[^;]*non risolve/.test(pl.detail) && /backup[^;]*risolve/.test(pl.detail) && pl.calls.length === 2, pl.detail);
+    const tw = inc.steps.find((x) => x.phase === 'twin'); assert(tw.twin.resolved.some((v) => v.type === 'LATENCY') && !tw.twin.newViolations.length && tw.twin.critDelta[0].delta < -10);
+  });
+  await t('latenza: se nemmeno la riconvergenza risolve (tutti i percorsi lenti) l\'agente non resta fermo: dopo l\'attesa ripianifica e non cambia ciò che non serve', async () => {
+    const lab = new Lab(cfg); lab.agent.setAutonomy('auto'); for (const id of ['L3', 'L5']) lab.inject('latency_up', id, { ms: 12 }); await drain(lab, 80);   // le due uscite di ACCESS1-1 verso l'anello sono lente
+    const inc = lab.agent.incidents[0]; assert(inc && inc.status !== 'running', inc && inc.status); assert(inc.steps.some((x) => x.phase === 'plan' && /Flex-Algo/.test(x.detail)), 'prima attende'); assert(inc.steps.some((x) => x.title === 'Verifica' && /ancora fuori intento/.test(x.detail)), 'poi constata che non basta');
+    assert(inc.steps.filter((x) => x.phase === 'plan').length >= 2, 'e ripianifica');
+  });
+  await t('latenza: senza servizi critici sul link nessun intervento (L1 non porta la teleprotezione)', async () => {
+    const lab = new Lab(cfg); lab.agent.setAutonomy('auto'); lab.inject('latency_up', 'L1', { ms: 12 }); await drain(lab, 60); assert.strictEqual(lab.sim.s.changes.length, 0); assert(!lab.sim.cur.violations.length);
   });
   await t('driver reale: il ritardo diventa netem delay su entrambe le porte (+12 ms per verso), clear lo toglie; insieme alla perdita si combinano', async () => {
     const { drv, lab, calls } = mkDrv(); await drv.init(); lab.inject('latency_up', 'L3', { ms: 12 }); await drv.idle();
@@ -437,109 +484,174 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
     lab.inject('link_degrade', 'L3'); await drv.idle(); assert(calls.some((c) => c.includes('delay') && c.includes('loss')), 'ritardo e perdita insieme');
     lab.clear('link_degrade', 'L3'); lab.clear('latency_up', 'L3'); await drv.idle(); assert.strictEqual(drv.status().active.netem, 0); assert(calls.some((c) => c.includes('del') && c.includes('qdisc')));
   });
-  await t('Claude: sul ritardo propone la metrica sul link lento, il twin mostra la latenza della teleprotezione prima/dopo, l\'azione passa dall\'approvazione', async () => {
-    const log = [], lab = brainLab([
-      turn('Controllo i link.', use('a', 'get_topology', {})),
-      turn('Verifico il re-route sul twin.', use('b', 'simulate_change', { actions: [metric500] })),
-      turn('Propongo il re-route.', use('c', 'apply_change', { action: metric500 })),
-      turn('Verifico.', use('d', 'get_topology', {})),
-      fin('resolved')], 'propose', log);
-    const s = sc('latency'); lab.inject(s.type, s.target, s.params);
-    await pump(lab, () => lab.agent.active && lab.agent.active.status === 'awaiting_approval');
-    const topo = JSON.parse(log[1].last.content.find((c) => c.tool_use_id === 'a').content); const l3 = topo.links.find((x) => x.id === 'L3');
-    assert(l3.owd_ms > l3.base_owd_ms + 10, 'Claude vede il ritardo del link'); assert(topo.services.find((x) => x.id === 'S-TP').latency_ms > 8);
-    const sim = JSON.parse(log[2].last.content.find((c) => c.tool_use_id === 'b').content); assert(sim.critDelta[0].after < sim.critDelta[0].before && sim.newViolations.length === 0);
-    assert.strictEqual(agentChanges(lab).length, 0); assert(lab.agent.approve('prova')); await pump(lab, () => closed(lab));
-    assert.strictEqual(lab.agent.incidents[0].status, 'resolved'); assert.strictEqual(lab.sim.metric(lab.sim.links.L3), 500); assert(svcOf(lab, 'S-TP').latency <= 8);
-    assert(/owd_ms/.test(require('../lib/brain').systemPrompt(lab.sim.cfg)), 'il prompt di sistema spiega il caso');
+  await t('driver reale: +3 s di ritardo → netem delay 3000ms con coda grande (niente perdite) e ritardo statico 3000600 µs (entro il limite di 16777214); il ripristino torna a 600 µs', async () => {
+    const { drv, lab, calls, sets } = mkDrv(); await drv.init(); const s = sc('latency'); lab.inject(s.type, s.target, s.params); await drv.idle();
+    const nd = calls.filter((c) => c.includes('netem') && c.includes('delay')); assert.strictEqual(nd.length, 2);
+    assert(nd.every((c) => c[c.indexOf('delay') + 1] === '3000ms' && c[c.indexOf('limit') + 1] === '100000'), nd.join('\n'));
+    assert.strictEqual(sets().filter((c) => /if-attribute\/delay\/static --update-value 3000600/.test(c)).length, 2); assert(3000600 < 16777214);
+    lab.clear('latency_up', 'L3'); await drv.idle(); assert.strictEqual(sets().filter((c) => /if-attribute\/delay\/static --update-value 600$/.test(c)).length, 2);
   });
-  // ---- SDP su LSP pre-configurato ------------------------------------------------------------------
-  const sdpAct = (path) => ({ type: 'set_sdp_transport', service: 'S-TP', transport: 'lsp', lsp: 'LSP-TP', path });
-  await t('LSP: legando l\'SDP al percorso principale il ritardo resta (passa da ACCESS1-2); il backup lo evita; senza guasto l\'SDP su LSP non peggiora nulla', async () => {
-    const lab = new Lab(cfg), s = sc('latency'); lab.inject(s.type, s.target, s.params);
+  await t('driver reale: ritardo e jitter arrivano ai router (netem delay/jitter, ritardo statico dell\'interfaccia, admin-group high-jitter oltre soglia) e la riparazione riporta i valori di base', async () => {
+    const { drv, lab, calls, sets } = mkDrv(); await drv.init(); lab.inject('latency_up', 'L3', { ms: 12 }); await drv.idle();
+    const st = sets().filter((c) => /if-attribute\/delay\/static --update-value 12600/.test(c)); assert.strictEqual(st.length, 2, sets().join('\n'));
+    assert(st.some((c) => c.includes(`${mgmt('ACCESS1-1')}:57400`) && /interface-name=To-ACCESS1-2|interface-name=TO-ACCESS1-2/.test(c)) && st.some((c) => c.includes(`${mgmt('ACCESS1-2')}:57400`)));
+    lab.clear('latency_up', 'L3'); await drv.idle(); assert(sets().filter((c) => /if-attribute\/delay\/static --update-value 600$/.test(c)).length === 2, 'ritardo di base ripristinato'); assert.strictEqual(drv.status().active.delay, 0);
+    lab.inject('jitter_up', 'L3', { ms: 3 }); await drv.idle();
+    assert(calls.some((c) => c.includes('netem') && c.includes('delay') && c[c.indexOf('delay') + 1] === '0ms' && c[c.indexOf('delay') + 2] === '3ms'), 'netem delay 0ms 3ms');
+    assert.strictEqual(sets().filter((c) => /if-attribute\/admin-group --update-value \["high-jitter"\]/.test(c)).length, 2); assert.strictEqual(drv.status().active.agroup, 2);
+    lab.clear('jitter_up', 'L3'); await drv.idle(); assert(sets().some((c) => /--delete \S*if-attribute\/admin-group/.test(c))); assert.strictEqual(drv.status().active.agroup, 0); assert.strictEqual(drv.status().active.netem, 0);
+  });
+  await t('LSP: a riposo l\'SDP è già legato all\'LSP; il principale (dinamico) coincide col ritardo minimo, lo standby passa da SR1-ACC1/SR1-ACC2; guasto: il twin li confronta', async () => {
+    const lab = new Lab(cfg), lt = lab.callTool('list_lsps', {})[0]; assert.strictEqual(lt.binding.transport, 'lsp'); assert.strictEqual(lt.metric, 'delay');
+    assert.deepStrictEqual(lt.ends[0].paths.map((x) => [x.role, x.metric, x.up]), [['primary', 'delay', true], ['secondary', 'igp', true]]); assert.deepStrictEqual(lt.ends[0].paths[1].nodes, ['ACCESS1-1', 'SR1-ACC1', 'SR1-ACC2', 'ACCESS1-3']);
+    lab.inject('latency_up', 'L3', { ms: 12 });   // prima della riconvergenza il principale passa ancora dal link lento
     const p = lab.callTool('simulate_change', { actions: [sdpAct('primary')] }), b = lab.callTool('simulate_change', { actions: [sdpAct('secondary')] });
     assert(p.resolved.length === 0 && p.critDelta[0].after > 8, JSON.stringify(p.critDelta)); assert(b.resolved.length === 1 && b.critDelta[0].after < 2 && !b.newViolations.length, JSON.stringify(b.critDelta));
-    const lab2 = new Lab(cfg); lab2.sim.applyChange(sdpAct('primary'), 'op'); assert.deepStrictEqual(svcOf(lab2, 'S-TP').links, ['L3', 'L4'], 'a riposo il principale coincide con l\'IGP');
-    const lt = lab.callTool('list_lsps', {}); assert.strictEqual(lt[0].binding.transport, 'sr-isis'); assert(lt[0].ends[1].paths.find((x) => x.role === 'secondary' && !x.configured), 'il backup di ritorno è segnato «da creare»');
-    assert(lt[0].ends[0].paths.find((x) => x.role === 'primary').latency_ms > 12, 'il principale passa dal link lento');
+    assert(lab.callTool('list_lsps', {})[0].ends[0].paths[0].latency_ms > 12, 'il principale passa dal link lento');
   });
-  await t('LSP: se il percorso dell\'LSP cade, con «principale» subentra lo standby; con «backup» e link giù l\'SDP è giù (nessun ripiego sull\'IGP)', async () => {
-    let lab = new Lab(cfg); lab.sim.applyChange(sdpAct('primary'), 'op'); lab.inject('node_down', 'ACCESS1-2');   // l'hop del principale non esiste più
+  await t('LSP: se il principale non ha percorso subentra lo standby; con «secondary» e un hop caduto l\'SDP è giù (nessun ripiego sull\'IGP)', async () => {
+    let lab = new Lab(staticCfg()); lab.inject('node_down', 'ACCESS1-2');   // l'hop del principale fisso non esiste più
     assert(svcOf(lab, 'S-TP').up && svcOf(lab, 'S-TP').links.join() === 'L5,L7,L6', 'standby subentrato');
     lab = new Lab(cfg); lab.sim.applyChange(sdpAct('secondary'), 'op'); lab.inject('node_down', 'SR1-ACC1');
-    assert(!svcOf(lab, 'S-TP').up, 'LSP backup senza percorso: SDP giù'); assert(lab.sim.view().alarms.some((a) => a.type === 'SERVICE_DOWN'));
+    assert(!svcOf(lab, 'S-TP').up, 'LSP standby senza percorso: SDP giù'); assert(lab.sim.view().alarms.some((a) => a.type === 'SERVICE_DOWN'));
   });
-  await t('LSP: rollback ripristina sr-isis; guardrail bloccano LSP o percorso inesistente; nessun LSP → il servizio SCADA non è legabile', async () => {
-    const lab = new Lab(cfg), rec = lab.sim.applyChange(sdpAct('secondary'), 'agent'); assert.strictEqual(rec.to, 'lsp LSP-TP (secondary)');
-    lab.sim.applyChange({ type: 'rollback_change', change_id: rec.id }, 'agent'); assert.strictEqual(svcOf(lab, 'S-TP').transport, 'sr-isis'); assert.deepStrictEqual(lab.sim.s.sdp, {});
-    assert(!lab.callTool('check_guardrails', { action: { ...sdpAct('terziario') } }).ok, 'percorso inesistente');
+  await t('LSP: rollback ripristina il binding precedente; sr-isis è una scelta esplicita; i guardrail bloccano LSP o percorso inesistente; SCADA non è legabile', async () => {
+    const lab = new Lab(cfg), rec = lab.sim.applyChange(sdpAct('secondary'), 'agent'); assert.strictEqual(rec.from, 'lsp LSP-TP (primary)'); assert.strictEqual(rec.to, 'lsp LSP-TP (secondary)');
+    lab.sim.applyChange({ type: 'rollback_change', change_id: rec.id }, 'agent'); assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'primary');
+    lab.sim.applyChange(sdpAct(undefined, 'sr-isis'), 'op'); assert.strictEqual(svcOf(lab, 'S-TP').transport, 'sr-isis'); assert.deepStrictEqual(lab.sim.s.sdp, {});
+    assert(!lab.callTool('check_guardrails', { action: sdpAct('terziario') }).ok, 'percorso inesistente');
     assert(!lab.callTool('check_guardrails', { action: { type: 'set_sdp_transport', service: 'S-SCADA', transport: 'lsp', path: 'primary' } }).ok, 'SCADA non ha LSP');
     assert.strictEqual(lab.callTool('apply_change', { action: { type: 'set_sdp_transport', service: 'S-SCADA', transport: 'lsp' }, approved: true }).status, 'blocked_by_guardrails');
     assert(lab.callTool('check_guardrails', { action: sdpAct('secondary') }).ok);
   });
-  await t('latenza senza LSP configurati: l\'agente ripiega sulla metrica IS-IS (come prima)', async () => {
-    const c = JSON.parse(JSON.stringify(cfg)); delete c.lsps; const lab = new Lab(c); lab.agent.setAutonomy('auto'); lab.inject('latency_up', 'L3', { ms: 12 }); await drain(lab, 80);
-    assert.strictEqual(lab.agent.incidents[0].status, 'resolved'); assert.strictEqual(lab.sim.s.metricOv.L3, 500); assert.deepStrictEqual(lab.sim.s.sdp, {});
-  });
-  await t('latenza su L4 (l\'altro link dell\'anello): stesso rimedio, il backup via SR1-ACC1/SR1-ACC2 evita entrambi', async () => {
+  await t('latenza su L4 (l\'altro link dell\'anello): stessa riconvergenza, nessun change', async () => {
     const lab = new Lab(cfg); lab.agent.setAutonomy('auto'); lab.inject('latency_up', 'L4', { ms: 12 }); await drain(lab, 80);
-    assert.strictEqual(lab.agent.incidents[0].status, 'resolved'); assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'secondary'); assert(svcOf(lab, 'S-TP').latency <= 8);
+    assert.strictEqual(lab.agent.incidents[0].status, 'resolved'); assert.strictEqual(lab.sim.s.changes.length, 0); assert(svcOf(lab, 'S-TP').latency <= 8);
   });
-  await t('driver reale: SDP→LSP legato sui due router via gNMI (lsp + primario spento dove c\'è il backup + sr-isis false), rollback ripristina tutto', async () => {
-    const { drv, lab, sets } = mkDrv(); await drv.init(); lab.inject('latency_up', 'L3', { ms: 12 }); const rec = lab.sim.applyChange(sdpAct('secondary'), 'agent'); lab.sync(); await drv.idle();
-    const a1 = sets().filter((c) => c.includes(`${mgmt('ACCESS1-1')}:57400`)), a3 = sets().filter((c) => c.includes(`${mgmt('ACCESS1-3')}:57400`));
-    assert(a1.some((c) => /lsp\[lsp-name=to-ACCESS1-3\]\/lsp-name/.test(c)) && a1.some((c) => /lsp\[lsp-name=to-ACCESS1-3\]\/primary\[path-name=to-ACCESS1-3\]\/admin-state --update-value disable/.test(c)) && a1.some((c) => /sdp\[sdp-id=100\]\/sr-isis --update-value false/.test(c)), a1.join('\n'));
-    assert(a3.some((c) => /lsp\[lsp-name=TO-ACCESS1-1\]\/lsp-name/.test(c)) && a3.some((c) => /sr-isis --update-value false/.test(c)), 'ritorno legato'); assert(!a3.some((c) => /primary\[path-name/.test(c)), 'il backup di ritorno non esiste sul lab: il principale non si spegne');
-    assert(drv.status().log.some((x) => !x.ok && /backup non configurato/.test(x.detail)), 'segnalato'); assert.strictEqual(drv.status().active.sdp, 2);
+  await t('driver reale: con una sessione MD-CLI esclusiva aperta le scritture falliscono ma il driver lo segnala (router bloccato) e RIPROVA da solo appena si libera; il ripristino fallito non resta a metà', async () => {
+    let lockOn = true; const lockErr = 'MGMT_CORE #2052: Exclusive datastore access unavailable - the MD-CLI has exclusive lock on configuration';
+    const m = mkDrv({ retryMs: 0, failErr: lockErr, failWhen: (cmd, args) => lockOn && args.join(' ').includes(`${mgmt('ACCESS1-1')}:57400`) && args.includes('set') });
+    const orig = m.drv; await orig.init(); m.lab.inject('latency_up', 'L3', { ms: 12 }); await orig.idle();
+    assert(orig.status().locked.includes('ACCESS1-1') && !orig.status().ok, 'router bloccato segnalato'); assert(orig.status().log.some((x) => /lock esclusivo MD-CLI su ACCESS1-1/.test(x.detail)));
+    assert.strictEqual(orig.status().active.delay, 1, 'solo ACCESS1-2 ha il ritardo: ACCESS1-1 è rimasto indietro');
+    lockOn = false; m.lab.tick(); await orig.idle(); m.lab.tick(); await orig.idle();   // la sessione è stata chiusa: al tick successivo il driver ripete la differenza
+    assert.strictEqual(orig.status().active.delay, 2, 'ora il ritardo è su entrambi i router'); assert.deepStrictEqual(orig.status().locked, []);
+    lockOn = true; m.lab.clear('latency_up', 'L3'); await orig.idle(); assert.strictEqual(orig.status().active.delay, 1, 'ripristino bloccato: resta da fare'); lockOn = false; m.lab.tick(); await orig.idle(); m.lab.tick(); await orig.idle();
+    assert.strictEqual(orig.status().active.delay, 0, 'il ripristino viene ripetuto e completato');
+  });
+  await t('driver reale: dopo aver cambiato il ritardo fa eseguire il ricalcolo esplicito degli LSP (tools perform … resignal sr-te-lsp) su entrambi i PE, e di nuovo alla riparazione; non per altri guasti', async () => {
+    const inputs = [], { drv, lab } = mkDrv({ inputs }); await drv.init();
+    const rs = () => inputs.filter((x) => /resignal sr-te-lsp/.test(x.input));
+    lab.inject('latency_up', 'L3', { ms: 3000 }); await drv.idle(); assert.strictEqual(rs().length, 2, JSON.stringify(inputs));
+    const a = rs().find((x) => x.args.some((y) => y.includes(mgmt('ACCESS1-1')))), b = rs().find((x) => x.args.some((y) => y.includes(mgmt('ACCESS1-3'))));
+    assert(a.input.includes('tools perform router "Base" mpls resignal sr-te-lsp "to-ACCESS1-3" path "delay-dynamic"') && a.cmd === 'sshpass' && a.args.includes('-tt'), a.input); assert(b.input.includes('sr-te-lsp "TO-ACCESS1-1" path "delay-dynamic"'));
+    assert(a.input.indexOf('environment more false') < a.input.indexOf('tools perform') && a.input.trimEnd().endsWith('logout'));
+    lab.clear('latency_up', 'L3'); await drv.idle(); assert.strictEqual(rs().length, 4, 'anche alla riparazione: l\'LSP torna al percorso migliore');
+    lab.inject('link_down', 'L4'); await drv.idle(); assert.strictEqual(rs().length, 4, 'un link down è un evento IGP: non serve il ricalcolo esplicito');
+    const off = []; const m = mkDrv({ inputs: off, resignal: false }); await m.drv.init(); m.lab.inject('latency_up', 'L3', { ms: 3000 }); await m.drv.idle();
+    assert.strictEqual(off.filter((x) => /resignal/.test(x.input)).length, 0, 'con resignal:false (lab.resignalOnDelayChange=false) non parte nessun ricalcolo');
+  });
+  await t('driver reale: se il router rifiuta il comando di ricalcolo lo segnala nel log (non passa per riuscito)', async () => {
+    const { drv, lab } = mkDrv({ sshOut: 'MINOR: MGMT_CORE #2203: Invalid element - missing required parameters' }); await drv.init(); lab.inject('latency_up', 'L3', { ms: 3000 }); await drv.idle();
+    assert(drv.status().log.some((x) => !x.ok && /ricalcolo LSP .*il router ha rifiutato/.test(x.what + ' ' + x.detail)), JSON.stringify(drv.status().log.slice(0, 4)));
+  });
+  await t('driver reale: all\'avvio e con l\'LSP già legato (configurazione di base) non scrive nulla sull\'SDP; il backup spegne il principale (path delay-dynamic) su entrambi i router e il rollback lo riaccende', async () => {
+    const { drv, lab, sets } = mkDrv(); await drv.init(); lab.sync(); await drv.idle(); assert(!sets().some((c) => /sdp\[sdp-id=100\]/.test(c)), 'nessuna scrittura sull\'SDP');
+    const rec = lab.sim.applyChange(sdpAct('secondary'), 'agent'); lab.sync(); await drv.idle();
+    const off = sets().filter((c) => /primary\[path-name=delay-dynamic\]\/admin-state --update-value disable/.test(c)); assert.strictEqual(off.length, 2, off.join('\n'));
+    assert(off.some((c) => c.includes(`${mgmt('ACCESS1-1')}:57400`) && /lsp\[lsp-name=to-ACCESS1-3\]/.test(c)) && off.some((c) => c.includes(`${mgmt('ACCESS1-3')}:57400`) && /lsp\[lsp-name=TO-ACCESS1-1\]/.test(c)));
+    assert(!sets().some((c) => /sr-isis/.test(c)), 'l\'SDP non cambia'); assert.strictEqual(drv.status().active.sdp, 2);
     lab.sim.applyChange({ type: 'rollback_change', change_id: rec.id }, 'agent'); lab.sync(); await drv.idle();
-    assert(sets().filter((c) => /sr-isis --update-value true/.test(c)).length === 2 && sets().some((c) => /primary\[path-name=to-ACCESS1-3\]\/admin-state --update-value enable/.test(c)) && sets().filter((c) => /--delete \S*lsp\[lsp-name=/.test(c)).length === 2);
-    assert.strictEqual(drv.status().active.sdp, 0);
+    assert.strictEqual(sets().filter((c) => /primary\[path-name=delay-dynamic\]\/admin-state --update-value enable/.test(c)).length, 2); assert.strictEqual(drv.status().active.sdp, 0);
   });
-  await t('driver reale: legame SDP→LSP in UNA sola richiesta atomica (sr-isis false + lsp); se il router lo rifiuta sr-isis torna true e il principale non si spegne', async () => {
-    let { drv, lab, calls, sets } = mkDrv(); await drv.init(); lab.sim.applyChange(sdpAct('secondary'), 'agent'); lab.sync(); await drv.idle();
-    const one = sets().filter((c) => /sr-isis --update-value false/.test(c) && /lsp\[lsp-name=to-ACCESS1-3\]\/lsp-name/.test(c)); assert.strictEqual(one.length, 1, 'sr-isis false e lsp nella stessa richiesta');
-    assert(!sets().some((c) => /sr-isis --update-value false/.test(c) && !/lsp-name/.test(c)), 'mai sr-isis false da solo');
-    const failing = (cmd, args) => /lsp\[lsp-name=[^\]]+\]\/lsp-name/.test(args.join(' '));      // il router rifiuta il legame
-    const m = mkDrv({ failWhen: failing }); await m.drv.init(); m.lab.sim.applyChange(sdpAct('secondary'), 'agent'); m.lab.sync(); await m.drv.idle();
-    assert(m.sets().some((c) => /sr-isis --update-value true/.test(c)), 'sr-isis ripristinato'); assert(!m.sets().some((c) => /primary\[path-name=[^\]]+\]\/admin-state --update-value disable/.test(c)), 'principale non toccato');
+  await t('driver reale: tornare a sr-isis è UNA richiesta atomica (sr-isis true + lsp tolto); se il router la rifiuta non resta nulla a metà', async () => {
+    let { drv, lab, sets } = mkDrv(); await drv.init(); lab.sim.applyChange(sdpAct(undefined, 'sr-isis'), 'op'); lab.sync(); await drv.idle();
+    const one = sets().filter((c) => /sr-isis --update-value true/.test(c) && /--delete \S*lsp\[lsp-name=[^\]]+\]/.test(c)); assert.strictEqual(one.length, 2, sets().join('\n'));
+    lab.sim.applyChange(sdpAct('primary'), 'op'); lab.sync(); await drv.idle(); assert(sets().filter((c) => /sr-isis --update-value false/.test(c) && /lsp-name/.test(c)).length === 2, 'riportato all\'LSP in una sola richiesta'); assert.strictEqual(drv.status().active.sdp, 0);
+    const m = mkDrv({ failWhen: (cmd, args) => /sr-isis --update-value true/.test(args.join(' ')) }); await m.drv.init(); m.lab.sim.applyChange(sdpAct(undefined, 'sr-isis'), 'op'); m.lab.sync(); await m.drv.idle();
     assert.strictEqual(m.drv.status().active.sdp, 0); assert(m.drv.status().log.some((x) => !x.ok && /SDP invariato/.test(x.detail)), 'errore segnalato');
   });
-  await t('Claude: sul ritardo legge list_lsps, prova entrambi i percorsi sul twin e propone l\'SDP sul backup; l\'azione passa dall\'approvazione', async () => {
+  await t('Claude: sul ritardo legge list_lsps, prova entrambi i percorsi sul twin e propone lo standby dell\'LSP; l\'azione passa dall\'approvazione', async () => {
     const log = [], lab = brainLab([
       turn('Elenco gli LSP.', use('a', 'list_lsps', {})),
       turn('Provo il principale.', use('b', 'simulate_change', { actions: [sdpAct('primary')] })),
-      turn('Provo il backup.', use('c', 'simulate_change', { actions: [sdpAct('secondary')] })),
-      turn('Propongo il backup.', use('d', 'apply_change', { action: sdpAct('secondary') })),
+      turn('Provo lo standby.', use('c', 'simulate_change', { actions: [sdpAct('secondary')] })),
+      turn('Propongo lo standby.', use('d', 'apply_change', { action: sdpAct('secondary') })),
       turn('Verifico.', use('e', 'get_topology', {})),
       fin('resolved')], 'propose', log);
-    const s = sc('latency'); lab.inject(s.type, s.target, s.params); await pump(lab, () => lab.agent.active && lab.agent.active.status === 'awaiting_approval');
-    const ls = JSON.parse(log[1].last.content.find((c) => c.tool_use_id === 'a').content); assert.strictEqual(ls[0].binding.transport, 'sr-isis');
+    const s = sc('latency'); lab.inject(s.type, s.target, s.params); await pump(lab, () => lab.agent.active && lab.agent.active.status === 'awaiting_approval', 3);
+    const ls = JSON.parse(log[1].last.content.find((c) => c.tool_use_id === 'a').content); assert.strictEqual(ls[0].binding.transport, 'lsp'); assert.strictEqual(ls[0].metric, 'delay');
     assert.strictEqual(lab.sim.s.changes.length, 0, 'nulla prima dell\'approvazione'); assert(lab.agent.approve('prova')); await pump(lab, () => closed(lab));
     assert.strictEqual(lab.agent.incidents[0].status, 'resolved'); assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'secondary'); assert(svcOf(lab, 'S-TP').latency <= 8);
-    assert(/list_lsps/.test(require('../lib/brain').systemPrompt(lab.sim.cfg)));
+    const sp = require('../lib/brain').systemPrompt(lab.sim.cfg); assert(/list_lsps/.test(sp) && /Flex-Algo/.test(sp) && /autocorregg|si corregge da sola/.test(sp), 'il prompt spiega il Flex-Algo e l\'autoguarigione');
+  });
+
+  await t('configurazione del lab: bin/lab-config.js genera il piano da config.json (7 router di base, 2 PE con LSP e SDP) e senza --yes non esegue nulla', async () => {
+    const cp = require('child_process'), env = { ...process.env, GNMIC_BIN: '/bin/false' };
+    const plan = cp.execFileSync('node', ['bin/lab-config.js', 'plan'], { cwd: path.join(__dirname, '..'), env }).toString();
+    for (const n of cfg.nodes) assert(plan.includes(`# fase foundation — ${n.id} `), `foundation ${n.id}`); assert(!/fase lsp — (dc1|dc2|SR1)/.test(plan), 'LSP solo sui PE');
+    assert(/flex-algo\[flex-algo-name=Flex-Algo-128\]\/metric-type = delay/.test(plan) && /exclude\/admin-group\[group-name=high-jitter\]/.test(plan) && /ipv4-node-sid\/label = 21010/.test(plan));
+    for (const ctx of ['mpls', 'rsvp']) assert(cfg.links.every((l) => new RegExp(`fase foundation — ${l.a} [^#]*${ctx}/interface\\[interface-name=${l.ifA}\\]/admin-state = enable`).test(plan) && new RegExp(`fase foundation — ${l.b} [^#]*${ctx}/interface\\[interface-name=${l.ifB}\\]/admin-state = enable`).test(plan)), `${ctx}: interfaccia di link abilitata su ogni router`);
+    assert(cfg.links.every((l) => new RegExp(`fase foundation — ${l.a} [^#]*mpls/interface\\[interface-name=${l.ifA}\\]/admin-state = enable`).test(plan) && new RegExp(`fase foundation — ${l.b} [^#]*mpls/interface\\[interface-name=${l.ifB}\\]/admin-state = enable`).test(plan)), 'MPLS abilitato su ogni interfaccia di link di ogni router (serve al CSPF)');
+    assert(cfg.nodes.every((n) => new RegExp(`fase foundation — ${n.id} [^#]*traffic-engineering-options/advertise-delay = true`).test(plan)), 'ogni router annuncia il ritardo in IS-IS TE');
+    assert(/interface-name=TO-ACCESS1-2\]\/if-attribute\/delay\/static = 600/.test(plan), 'ritardo statico in µs'); assert(/lsp\[lsp-name=to-ACCESS1-3\]\/metric-type = delay/.test(plan) && /hop\[hop-index=1\]\/ip-address = 100.0.0.2/.test(plan) && /delete .*primary\[path-name=to-ACCESS1-3\]/.test(plan));
+    assert(/delete .*isis\[isis-instance=1\]\/interface\[interface-name=TO-ACCESS1-2\]\/level\[level-number=2\]\/metric/.test(plan), 'le metriche IS-IS residue si tolgono');
+    assert(cfg.links.every((l) => new RegExp(`fase p2p — ${l.a} [^#]*interface-name=${l.ifA}\\]/interface-type = point-to-point`).test(plan)), 'p2p su ogni interfaccia di link');
+    assert(/fase trigger — ACCESS1-1 [^#]*delay-metric-limit = 5000/.test(plan) && !/fase lsp — ACCESS1-1 [^#]*delay-metric-limit/.test(plan), 'il limite di ritardo è nella fase trigger, non in lsp');
+    assert(/primary\[path-name=delay-dynamic\]\/delay-metric-limit = 5000/.test(plan) && /sr-te-resignal\/resignal-on-igp-event = true/.test(plan), 'innesco del ricalcolo dell\'LSP su variazione di ritardo');
+    assert(/sdp\[sdp-id=100\]\/sr-isis = false/.test(plan) && /lsp\[lsp-name=TO-ACCESS1-1\]\/lsp-name = TO-ACCESS1-1/.test(plan));
+    const dc1 = cp.execFileSync('node', ['bin/lab-config.js', 'apply', '--phase', 'foundation', '--only', 'dc1'], { cwd: path.join(__dirname, '..'), env }).toString();
+    assert(dc1.includes('ipv4-node-sid/label --update-value "21001"'), 'l\'etichetta SID (int64) va inviata come stringa JSON'); assert(/delay\/static --update-value 300(\s|$)/.test(dc1) && /participate --update-value true/.test(dc1), 'gli altri numeri e booleani restano tali');
+    const md = cp.execFileSync('node', ['bin/lab-config.js', 'mdcli', '--only', 'ACCESS1-1', '--phase', 'sdp'], { cwd: path.join(__dirname, '..'), env }).toString(); assert(/\/configure service sdp 100 sr-isis false/.test(md) && /lsp "to-ACCESS1-3" lsp-name "to-ACCESS1-3"/.test(md) && /commit/.test(md), md);
+    const dry = cp.execFileSync('node', ['bin/lab-config.js', 'apply', '--phase', 'sdp'], { cwd: path.join(__dirname, '..'), env }).toString(); assert(/prova: aggiungi --yes/.test(dry) && !/Fatto/.test(dry), 'senza --yes è una prova');
+    assert.throws(() => cp.execFileSync('node', ['bin/lab-config.js', 'apply', '--phase', 'sdp', '--only', 'ACCESS1-1', '--yes'], { cwd: path.join(__dirname, '..'), env, stdio: 'pipe' }), 'con --yes e l\'LSP non operativo (gnmic finto) si ferma prima di toccare l\'SDP');
+    assert.throws(() => cp.execFileSync('node', ['bin/lab-config.js', 'apply', '--phase', 'lsp', '--yes'], { cwd: path.join(__dirname, '..'), env, stdio: 'pipe' }), /point-to-point|foundation|broadcast/, 'lsp senza p2p/foundation non parte');
+    const rb = cp.execFileSync('node', ['bin/lab-config.js', 'rollback', '--phase', 'sdp'], { cwd: path.join(__dirname, '..'), env }).toString(); assert(/sr-isis --update-value true/.test(rb) && /--delete \/configure\/service\/sdp\[sdp-id=100\]\/lsp\[lsp-name=to-ACCESS1-3\]/.test(rb));
+  });
+  await t('percorso REALE dell\'LSP: il driver legge gli hop dai router (gNMI) e la dashboard li adotta invece di inventare il ricalcolo; se il router non ricalcola lo dice', async () => {
+    const hops = { 'LSP-TP:0': ['100.10.0.2', '100.10.0.3'], 'LSP-TP:1': ['100.10.0.2', '100.10.0.1'] };
+    let state = { 'LSP-TP:0': ['100.10.0.2', '100.10.0.3'], 'LSP-TP:1': ['100.10.0.2', '100.10.0.1'] }, oper = 'up';
+    const flat = (lspKey, idx) => (state[lspKey] || []).map((rid, i) => `state/router[router-name=Base]/mpls/actual-route-hop-list[hop-index=${i + 1}][hop-list-index=${idx}]/nokia-state:hop-index: ${i + 1}\nstate/router[router-name=Base]/mpls/actual-route-hop-list[hop-index=${i + 1}][hop-list-index=${idx}]/nokia-state:hop-list-index: ${idx}\nstate/router[router-name=Base]/mpls/actual-route-hop-list[hop-index=${i + 1}][hop-list-index=${idx}]/nokia-state:router-id: ${rid}`).join('\n');
+    const run = async (cmd, args) => { const j = args.join(' '); if (!cmd.endsWith('gnmic') || !args.includes('get')) return { ok: true, out: '', err: '' };
+      const end = j.includes(mgmt('ACCESS1-1')) ? 0 : 1, key = `LSP-TP:${end}`, name = end ? 'TO-ACCESS1-1' : 'to-ACCESS1-3';
+      if (j.includes('mpls/lsp[lsp-name=')) return { ok: true, err: '', out: `state/router[router-name=Base]/mpls/lsp[lsp-name=${name}]/nokia-state:active-path: delay-dynamic\nstate/router[router-name=Base]/mpls/lsp[lsp-name=${name}]/nokia-state:oper-state: ${oper}\nstate/router[router-name=Base]/mpls/lsp[lsp-name=${name}]/nokia-state:primary.0/ar-hop-list-index: ${end + 1}\nstate/router[router-name=Base]/mpls/lsp[lsp-name=${name}]/nokia-state:primary.0/path-name: delay-dynamic\n` };
+      if (j.includes('actual-route-hop-list')) return { ok: true, err: '', out: flat(key, end + 1) + '\n' };
+      return { ok: true, out: '', err: '' }; };
+    const drv = require('../lib/drivers/clab').create(cfg, { execute: true, run, stateFile: path.join(os.tmpdir(), `lab-state-obs-${process.pid}.json`), pollMs: 0, retryMs: 0 });
+    const lab = new Lab(cfg, { driver: drv }); await drv.init(); await drv.poll();
+    assert.deepStrictEqual(drv.observations()['LSP-TP:0'].nodes, ['ACCESS1-1', 'ACCESS1-2', 'ACCESS1-3']); assert.deepStrictEqual(drv.observations()['LSP-TP:1'].nodes, ['ACCESS1-3', 'ACCESS1-2', 'ACCESS1-1']);
+    lab.inject('latency_up', 'L3', { ms: 12 }); for (let i = 0; i < cfg.flexalgo.reoptS + 6; i++) lab.tick();   // il simulatore ricalcolerebbe: il router no
+    let v = lab.sim.view(), tp = v.services.find((x) => x.id === 'S-TP');
+    assert.deepStrictEqual(tp.links, ['L3', 'L4'], 'il percorso resta quello REALE del router, non quello ipotizzato'); assert(tp.latency > tp.sla, 'e quindi lo SLA è violato, come sul lab');
+    assert.strictEqual(tp.tunnel.ends[0].source, 'router'); assert(tp.tunnel.ends[0].mismatch && tp.tunnel.ends[0].predicted.join() === 'ACCESS1-1,SR1-ACC1,SR1-ACC2,ACCESS1-3', 'avviso: il CSPF sceglierebbe un altro percorso'); assert.deepStrictEqual(v.pathChanges, [], 'nessun cambio inventato');
+    state = { 'LSP-TP:0': ['100.0.0.1', '100.0.0.2', '100.10.0.3'], 'LSP-TP:1': ['100.0.0.2', '100.0.0.1', '100.10.0.1'] }; await drv.poll(); lab.tick();   // ora il router ricalcola davvero
+    v = lab.sim.view(); tp = v.services.find((x) => x.id === 'S-TP'); assert.deepStrictEqual(tp.links, ['L5', 'L7', 'L6']); assert(tp.latency <= tp.sla && !tp.tunnel.ends[0].mismatch);
+    assert(v.pathChanges[0].cause.kind === 'router' && /router/.test(v.pathChanges[0].cause.text), JSON.stringify(v.pathChanges[0]));
+    oper = 'down'; await drv.poll(); lab.tick(); assert(!svcOf(lab, 'S-TP').up, 'LSP down sul router → SDP down nella dashboard'); void hops;
+  });
+  await t('percorso REALE: una risposta senza stato valido non fa dichiarare l\'LSP giù; in prova a secco non si legge nulla e vale il simulatore', async () => {
+    const drv = require('../lib/drivers/clab').create(cfg, { execute: true, run: async () => ({ ok: true, out: '', err: '' }), stateFile: path.join(os.tmpdir(), `lab-state-obs2-${process.pid}.json`), pollMs: 0 });
+    await drv.init(); await drv.poll(); assert.deepStrictEqual(drv.observations(), {});
+    const dry = require('../lib/drivers/clab').create(cfg, { execute: false, stateFile: path.join(os.tmpdir(), `lab-state-obs3-${process.pid}.json`), pollMs: 0 }); await dry.init(); await dry.poll(); assert.deepStrictEqual(dry.observations(), {});
+    const lab = new Lab(cfg, { driver: dry }); lab.inject('latency_up', 'L3', { ms: 12 }); for (let i = 0; i < cfg.flexalgo.reoptS + 1; i++) lab.tick(); assert.deepStrictEqual(svcOf(lab, 'S-TP').links, ['L5', 'L7', 'L6']); assert.strictEqual(lab.sim.view().services[0].tunnel.ends[0].source, 'simulato');
   });
   // ---- tunnel/LSP attivi e cambi di percorso -----------------------------------------------------
-  await t('tunnel: a riposo S-TP segue sr-isis (LSP disponibili ma non in uso), nessun cambio registrato; S-SCADA ha l\'auto-bind', async () => {
+  await t('tunnel: a riposo S-TP è su LSP a ritardo minimo con Flex-Algo 128 (principale, entrambi i versi); S-SCADA ha l\'auto-bind sr-isis; nessun cambio registrato', async () => {
     const lab = new Lab(cfg), v = lab.sim.view(), tp = v.services.find((x) => x.id === 'S-TP'), sc2 = v.services.find((x) => x.id === 'S-SCADA');
-    assert.deepStrictEqual(v.pathChanges, []); assert.strictEqual(tp.tunnel.type, 'sr-isis'); assert.deepStrictEqual(tp.tunnel.spare, ['to-ACCESS1-3', 'TO-ACCESS1-1']);
-    assert.deepStrictEqual(tp.tunnel.ends[0].nodes, ['ACCESS1-1', 'ACCESS1-2', 'ACCESS1-3']); assert(/auto-bind/.test(sc2.tunnel.binding) && !sc2.tunnel.spare.length);
+    assert.deepStrictEqual(v.pathChanges, []); assert.strictEqual(tp.tunnel.type, 'lsp'); assert.strictEqual(tp.tunnel.metric, 'delay'); assert.strictEqual(tp.tunnel.flexalgo.id, 128);
+    assert.deepStrictEqual(tp.tunnel.ends.map((e) => [e.node, e.lsp, e.role, e.path]), [['ACCESS1-1', 'to-ACCESS1-3', 'primary', 'delay-dynamic'], ['ACCESS1-3', 'TO-ACCESS1-1', 'primary', 'delay-dynamic']]);
+    assert.deepStrictEqual(tp.tunnel.ends[0].nodes, ['ACCESS1-1', 'ACCESS1-2', 'ACCESS1-3']); assert(/auto-bind/.test(sc2.tunnel.binding) && sc2.tunnel.type === 'sr-isis');
   });
-  await t('cambi di percorso: taglio fibra → «guasto/TI-LFA» con percorso prima e dopo; ripristino → «riconvergenza»', async () => {
+  await t('cambi di percorso: taglio fibra → «guasto/TI-LFA» con percorso prima e dopo; ripristino → ritorno al percorso a ritardo minimo', async () => {
     const lab = new Lab(cfg); lab.inject('link_down', 'L4'); let c = lab.sim.view().pathChanges.find((x) => x.svc === 'S-TP');
     assert(c && c.cause.kind === 'guasto' && /TI-LFA/.test(c.cause.text)); assert.deepStrictEqual(c.from.nodes, ['ACCESS1-1', 'ACCESS1-2', 'ACCESS1-3']); assert.deepStrictEqual(c.to.nodes, ['ACCESS1-1', 'SR1-ACC1', 'SR1-ACC2', 'ACCESS1-3']);
-    lab.clear('link_down', 'L4'); c = lab.sim.view().pathChanges[0]; assert.strictEqual(c.svc, 'S-TP'); assert.deepStrictEqual(c.to.nodes, ['ACCESS1-1', 'ACCESS1-2', 'ACCESS1-3']);
+    lab.clear('link_down', 'L4'); await tick(lab, fa.reoptS + 1); c = lab.sim.view().pathChanges[0]; assert.strictEqual(c.svc, 'S-TP'); assert.deepStrictEqual(c.to.nodes, ['ACCESS1-1', 'ACCESS1-2', 'ACCESS1-3']); assert.strictEqual(c.cause.kind, 'flexalgo');
   });
-  await t('cambi di percorso: l\'agente porta S-TP su LSP → un cambio con causa il change, SDP sr-isis→LSP e latenza 13,3→1,45 ms; il rollback lo registra di nuovo', async () => {
-    const lab = new Lab(cfg); lab.agent.setAutonomy('auto'); lab.inject('latency_up', 'L3', { ms: 12 }); await drain(lab, 80);
-    const v = lab.sim.view(), c = v.pathChanges.find((x) => x.svc === 'S-TP'), tp = v.services.find((x) => x.id === 'S-TP');
-    assert(c && c.cause.kind === 'change' && /CHG-001 \(agent\): SDP → lsp LSP-TP \(secondary\)/.test(c.cause.text), JSON.stringify(c && c.cause));
-    assert.strictEqual(c.from.transport, 'sr-isis'); assert.strictEqual(c.to.transport, 'lsp'); assert.deepStrictEqual(c.to.lsp.map((x) => x.role), ['secondary', 'secondary']); assert.strictEqual(c.latencyBefore, 13.3); assert.strictEqual(c.latency, 1.45);
-    assert.strictEqual(tp.tunnel.type, 'lsp'); assert.deepStrictEqual(tp.tunnel.ends.map((e) => e.lsp), ['to-ACCESS1-3', 'TO-ACCESS1-1']); assert.deepStrictEqual(tp.tunnel.ends[0].nodes, ['ACCESS1-1', 'SR1-ACC1', 'SR1-ACC2', 'ACCESS1-3']);
-    lab.sim.applyChange({ type: 'rollback_change', change_id: 'CHG-001' }, 'op'); const r = lab.sim.view().pathChanges[0]; assert(r.cause.kind === 'change' && /rollback di CHG-001/.test(r.cause.text) && r.to.transport === 'sr-isis');
-  });
-  await t('cambi di percorso: legare l\'SDP al principale (stessi link dell\'IGP) viene registrato lo stesso, perché cambia il tunnel', async () => {
-    const lab = new Lab(cfg); lab.sim.applyChange(sdpAct('primary'), 'operator'); const c = lab.sim.view().pathChanges[0];
-    assert(c && c.svc === 'S-TP' && c.from.transport === 'sr-isis' && c.to.transport === 'lsp' && c.to.lsp[0].role === 'primary'); assert.deepStrictEqual(c.from.nodes, c.to.nodes);
+  await t('cambi di percorso: un change dell\'operatore/agente (standby dell\'LSP) è registrato con il suo ID, a percorso invariato anche solo se cambia il tunnel; il rollback lo registra di nuovo', async () => {
+    const lab = new Lab(cfg); lab.sim.applyChange(sdpAct('secondary'), 'agent'); let c = lab.sim.view().pathChanges[0];
+    assert(c.cause.kind === 'change' && /CHG-001 \(agent\): SDP → lsp LSP-TP \(secondary\)/.test(c.cause.text), c.cause.text); assert.deepStrictEqual(c.to.lsp.map((x) => x.role), ['secondary', 'secondary']); assert.deepStrictEqual(c.to.nodes, ['ACCESS1-1', 'SR1-ACC1', 'SR1-ACC2', 'ACCESS1-3']);
+    lab.sim.applyChange({ type: 'rollback_change', change_id: 'CHG-001' }, 'op'); c = lab.sim.view().pathChanges[0]; assert(c.cause.kind === 'change' && /rollback di CHG-001/.test(c.cause.text) && c.to.lsp[0].role === 'primary');
+    const lab2 = new Lab(cfg); lab2.sim.applyChange(sdpAct(undefined, 'sr-isis'), 'op'); const d = lab2.sim.view().pathChanges[0]; assert(d && d.from.transport === 'lsp' && d.to.transport === 'sr-isis'); assert.deepStrictEqual(d.from.nodes, d.to.nodes);
   });
   for (const [n, r] of results) console.log((r === 'OK' ? '✔' : '✘'), n, r === 'OK' ? '' : r);
   console.log(`\n${results.filter((r) => r[1] === 'OK').length}/${results.length} test superati`);

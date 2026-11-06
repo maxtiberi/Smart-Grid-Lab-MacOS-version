@@ -1,3 +1,5 @@
 node_modules/
 .lab-state.json
 .env
+.env.*
+!.env.example

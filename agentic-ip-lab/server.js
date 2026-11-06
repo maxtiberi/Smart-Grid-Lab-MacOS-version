@@ -41,7 +41,7 @@ http.createServer(async (req, res) => {
     }
     if (req.method === 'GET' && p === '/api/state') return json(res, 200, lab.state());
     if (req.method === 'GET' && p === '/api/agent') return json(res, 200, lab.agent.view());
-    if (req.method === 'GET' && p === '/api/config') return json(res, 200, { name: cfg.name, links: lab.cfg.links.map((l) => l.id), nodes: cfg.nodes.map((n) => n.id), services: cfg.services.map((s) => s.id), scenarios: cfg.scenarios, thresholds: cfg.thresholds, agentTrigger: { rxDropDb: cfg.agent.rxDropTriggerDb, errPerSec: cfg.agent.errTrigger }, frrMs: cfg.frrMs, agentStepMs: stepMs, guardrails: cfg.guardrails });
+    if (req.method === 'GET' && p === '/api/config') return json(res, 200, { name: cfg.name, links: lab.cfg.links.map((l) => l.id), nodes: cfg.nodes.map((n) => n.id), services: cfg.services.map((s) => s.id), scenarios: cfg.scenarios, thresholds: cfg.thresholds, flexalgo: cfg.flexalgo, agentTrigger: { rxDropDb: cfg.agent.rxDropTriggerDb, errPerSec: cfg.agent.errTrigger }, frrMs: cfg.frrMs, agentStepMs: stepMs, guardrails: cfg.guardrails });
     if (req.method === 'GET' && p.startsWith('/api/history/')) return json(res, 200, lab.sim.hist[decodeURIComponent(p.slice(13))] || []);   // telemetria recente di un link (1 campione/s)
     if (req.method === 'GET' && p === '/api/tools') return json(res, 200, Object.values(lab.tools).map(({ name, description, inputSchema, write }) => ({ name, description, inputSchema, write })));
     if (req.method === 'GET' && p.startsWith('/api/entity/')) return json(res, 200, lab.callTool('query_ontology', { id: decodeURIComponent(p.slice(12)) }, 'ui'));

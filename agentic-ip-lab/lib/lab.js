@@ -33,7 +33,9 @@ class Lab {
     this.sync(); this.emit('state', this.state()); return r;
   }
   clear(type, target) { this.sim.clear(type, target); this.sync(); this.emit('state', this.state()); }
-  tick() { this.sim.step(); this.agent.onTick(); this.sync(); this.emit('state', this.state()); }
+  // Percorsi reali degli LSP (letti dal driver sui router veri): il simulatore li adotta, così la dashboard mostra ciò che fa il lab.
+  feedObservations() { if (!(this.driver && this.driver.observations)) return; const o = this.driver.observations(); for (const [k, v] of Object.entries(o)) this.sim.setObserved(k, v); }
+  tick() { this.feedObservations(); this.sim.step(); this.agent.onTick(); this.sync(); this.emit('state', this.state()); }
   reset() { const aut = this.agent.autonomy, br = this.agent.brain; this.build(); this.agent.autonomy = aut; this.agent.brain = br; this.sync(); this.emit('state', this.state()); this.emit('agent', this.agent.view()); }
   state() { return { ...this.sim.view(), tickets: this.tickets.view(), toolLog: this.toolLog.slice(-30).reverse(), driver: this.driver ? this.driver.name : 'sim', real: this.driver && this.driver.status ? this.driver.status() : null }; }
 }

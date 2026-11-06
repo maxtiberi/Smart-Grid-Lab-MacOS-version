@@ -1580,7 +1580,7 @@
             <!-- Aggregation band: y 170-300 -->
             <rect class="mpls-zone-band mpls-zone-agg-bg" x="20" y="170" width="1060" height="130" rx="6"/>
             <text class="mpls-zone-label" x="38" y="196">AGGREGATION</text>
-            <text class="mpls-zone-sublabel" x="38" y="211">PE/P routers · MPLS-TE</text>
+            <text class="mpls-zone-sublabel" x="38" y="211">PE/P routers · SR-TE</text>
 
             <!-- Access band: y 300-430 -->
             <rect class="mpls-zone-band mpls-zone-access-bg" x="20" y="300" width="1060" height="130" rx="6"/>
@@ -2066,6 +2066,14 @@
             <!-- ========================================================== -->
         </svg>
 
+        <!-- LSP SR-TE: percorso reale (letto dai router), come nell'Agentic IP Lab -->
+        <div id="mpls-lspbar" class="mpls-lspbar" aria-live="off"></div>
+        <ul class="mpls-lsp-legend" aria-label="Legenda LSP">
+            <li class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="#7b5fd9" stroke-width="11" opacity=".24" stroke-linecap="round"/><line x1="3" y1="7" x2="31" y2="7" stroke="#7b5fd9" stroke-width="3" stroke-dasharray="9 8"/></svg>LSP attivo (frecce = verso, numeri = hop)</li>
+            <li class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="#7b5fd9" stroke-width="2.2" stroke-dasharray="5 6"/></svg>ritorno</li>
+            <li class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="#c0303a" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/></svg>percorso precedente (30 s dopo un cambio)</li>
+        </ul>
+
         <!-- Protocol / node type info bar -->
         <!-- ═══════════════════════════════════════════════════════════
              FAULT SIMULATION PANEL
@@ -2096,11 +2104,11 @@
         <div class="mpls-info-bar">
             <div class="mpls-info-card mpls-info-core">
                 <span class="mpls-info-label">CORE — SR-1</span>
-                <span class="mpls-info-desc">100 GbE backbone · LDP/RSVP-TE · BGP route reflector</span>
+                <span class="mpls-info-desc">100 GbE backbone · IS-IS SR-MPLS · BGP route reflector</span>
             </div>
             <div class="mpls-info-card mpls-info-agg">
                 <span class="mpls-info-label">AGGREGATION — SR-1</span>
-                <span class="mpls-info-desc">MPLS-TE LSPs · VPN PE/P · IS-IS level 1/2</span>
+                <span class="mpls-info-desc">SR-TE LSPs · VPN PE/P · IS-IS level 1/2</span>
             </div>
             <div class="mpls-info-card mpls-info-access">
                 <span class="mpls-info-label">ACCESS — SAR-Hmc</span>

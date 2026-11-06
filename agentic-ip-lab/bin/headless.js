@@ -7,7 +7,7 @@ const name = process.argv[2] || 'degrade', lvl = process.argv[3] || 'auto';
 const sc = cfg.scenarios.find((x) => x.id === name);
 if (!sc) { console.error(`Scenario sconosciuto «${name}». Disponibili: ${cfg.scenarios.map((x) => x.id).join(', ')}`); process.exit(1); }
 (async () => {
-  const lab = new Lab(cfg); lab.agent.setAutonomy(lvl); lab.inject(sc.type, sc.target); let shown = 0;
+  const lab = new Lab(cfg); lab.agent.setAutonomy(lvl); lab.inject(sc.type, sc.target, sc.params); let shown = 0;
   console.log(`# ${sc.name} (${sc.type} ${sc.target}) — autonomia «${lvl}»`);
   for (let i = 0; i < 120; i++) {
     lab.tick(); let g = 0; while (await lab.agent.advance() && g++ < 30);

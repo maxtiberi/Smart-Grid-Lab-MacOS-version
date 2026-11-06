@@ -29,7 +29,7 @@ _Aggiornato al 2 novembre 2026 ·
 | Apparati | `RTU1`, `RTU2` (teleprotezione) e `SCADA` | container Linux (`network-multitool`) |
 | Telemetria | `gnmic` → `prometheus` → `grafana`, più `gnmi-relay` | container |
 | Applicazione | **Dashboard Smart Grid** (simulazione rete elettrica + stato live del lab) | `SmartGrid-Nokia-Dashboard/` |
-| Applicazione | **Agentic IP Lab** (agente AI, digital twin, guasti iniettati sul lab) | `/home/massimiliano/agentic-ip-lab/` |
+| Applicazione | **Agentic IP Lab** (agente AI, digital twin, guasti iniettati sul lab) | `agentic-ip-lab/` |
 
 Definizione del lab: [`SMART-GRID-DEMO/network.yaml`](SMART-GRID-DEMO/network.yaml) (nome `Smart-Grid`, `prefix: ""`, quindi i container hanno il nome nudo del nodo).
 
@@ -132,11 +132,12 @@ Dall'host le porte 8850 degli RTU non sono raggiungibili: si usa `docker exec <R
 
 | Servizio | Tipo | Dove | Cosa trasporta |
 |---|---|---|---|
-| 100 `TELEPROTECTION` | VPLS (spoke-sdp 100:100, SDP `sr-isis`) | ACCESS1-1 ↔ ACCESS1-3, SAP `1/1/c3/1` | GOOSE RTU1 ↔ RTU2, rete 192.168.100.0/24 |
+| 100 `TELEPROTECTION` | VPLS (spoke-sdp 100:100, **SDP 100 legato all'LSP SR-TE**, `sr-isis false`) | ACCESS1-1 ↔ ACCESS1-3, SAP `1/1/c3/1` | GOOSE RTU1 ↔ RTU2, rete 192.168.100.0/24 |
 | 200 `SCADA` / `RTU-SCADA` | VPRN (RD/RT 65000:200) | dc1, dc2 (gateway 192.168.200.2) e ACCESS1-1 (gateway 192.168.200.21) | IEC 104 SCADA ↔ RTU1, rete 192.168.200.0/29 |
 
-- **LSP SR-TE** `to-ACCESS1-3` su ACCESS1-1 (primario con hop `loose` su ACCESS1-2, secondario in standby `strict` su SR1-ACC1), operativo; e `TO-ACCESS1-1` su ACCESS1-3. Si vede con `show router mpls sr-te-lsp` (non con `show router mpls lsp`).
-- **Percorso normale della teleprotezione:** ACCESS1-1 → ACCESS1-2 → ACCESS1-3 (L3, L4, metrica 20); backup: L5 → L7 → L6 via SR1-ACC1 e SR1-ACC2.
+- **Flex-Algo 128 e LSP SR-TE** (configurazione generata da `agentic-ip-lab/bin/lab-config.js`, vedi §9): la teleprotezione è sensibile a **delay e jitter**. Flex-Algo 128 con metrica `delay` è attivo su tutti i router (SID Flex-Algo 21001–21013, ritardo statico per interfaccia, admin-group `high-jitter` escluso dalla definizione). L'SDP 100 usa gli LSP SR-TE `to-ACCESS1-3` (ACCESS1-1) e `TO-ACCESS1-1` (ACCESS1-3): percorso primario **dinamico** `delay-dynamic` (CSPF con `metric-type delay`, senza hop) e standby `to-ACCESS1-3-backup` / `to-ACCESS1-1-backup` (hop `loose` via SR1-ACC1 / SR1-ACC2). Stato verificato il 6 novembre 2026: LSP, standby e SDP `up`, `check` allineato. Si vedono con `show router mpls sr-te-lsp path` (non con `show router mpls lsp`).
+- **Cosa serve perché l'LSP segua il ritardo** (scoperto sul lab): interfacce IS-IS dei link `point-to-point` (con `broadcast` i pseudonodi lasciano il ritardo incompleto e il CSPF restituisce metrica 16777215); `advertise-delay` e `traffic-engineering` in IS-IS su tutti i router; **ogni interfaccia di link abilitata sia in `mpls` sia in `rsvp`** (il CSPF scarta gli altri link: senza, l'alternativa via SR1-ACC1/SR1-ACC2 non è calcolabile). Un LSP SR-TE **non si riottimizza da solo** quando cambia il ritardo, nemmeno con `delay-metric-limit` o `resignal-on-igp-event`: serve il comando operativo `tools perform router "Base" mpls resignal sr-te-lsp "<lsp>" path "<path>"` (solo MD-CLI/SSH), che l'Agentic IP Lab esegue dopo ogni variazione di ritardo.
+- **Percorso normale della teleprotezione:** ACCESS1-1 → ACCESS1-2 → ACCESS1-3 (L3, L4, ritardo 1,2 ms); alternativa a ritardo minimo: L5 → L7 → L6 via SR1-ACC1 e SR1-ACC2 (1,3 ms), scelta dall'LSP quando L3 o L4 peggiorano.
 
 Comandi utili sul router:
 ```
@@ -172,6 +173,7 @@ router (gNMI :57400) ──► gnmic (:9804, esportatore) ──► Prometheus (
 - simulazione animata della rete elettrica (4 centrali, sottostazioni, alimentatori, città) legata allo stato della rete di telecomunicazione;
 - topologia MPLS live, con link guasti in rosso lampeggiante, popup di telemetria dei nodi (porte, interfacce, adiacenze IS-IS, Segment Routing);
 - pannello teleprotezione GOOSE con comandi Trip/Clear verso entrambi gli RTU;
+- **LSP SR-TE sulla mappa «MPLS Network»**: mostra il **percorso reale** degli LSP della teleprotezione (andata e ritorno), letto dai router via gNMI (`GET /api/mpls/srte-lsp`, `actual-route-hop-list`): alone viola, dash animati con frecce, hop numerati, percorso precedente in rosso per 30 s dopo un cambio, barra riassuntiva e legenda, nello stile dell'Agentic IP Lab. La dimensione della topologia si regola con `max-width` in `smart-grid.css` (`.mpls-diagram`). Serve riavviare `ping-service.js` dopo l'aggiornamento dell'API;
 - **Fault simulation** (interruttore «ACCESS1-1 Node Isolation»): spegne le porte del nodo via gNMI (`POST /api/sim/port-state`);
 - pagine accessorie: `telemetry.html`, `network-topology.html`, `tpt-simulator.html`, `turbine.html`, `diagrams.html`, `index.html`.
 
@@ -212,10 +214,10 @@ Il riavvio interrompe il GOOSE per qualche secondo e ferma il carico di fondo.
 
 ## 9. Agentic IP Lab
 
-`/home/massimiliano/agentic-ip-lab/` — demo interattiva (Node.js ≥ 18, nessuna dipendenza) del ciclo di controllo agentico del white paper Appledore/Nokia: **intento → osserva → decidi (digital twin + guardrail) → agisci → verifica**, con approvazione umana, rollback ed escalation. Documentazione completa nel suo `README.md`.
+`agentic-ip-lab/` — demo interattiva (Node.js ≥ 18, nessuna dipendenza) del ciclo di controllo agentico del white paper Appledore/Nokia: **intento → osserva → decidi (digital twin + guardrail) → agisci → verifica**, con approvazione umana, rollback ed escalation. Documentazione completa nel suo `README.md`.
 
 - **Modello:** `config.json` descrive i 7 router, gli 8 link, gli host e i due servizi (`S-TP`, `S-SCADA`); i test confrontano questa descrizione con `network.yaml` (`node bin/check-lab.js`).
-- **Scenari:** degrado ottico silenzioso (L3), taglio fibra (L4), change errato (L6), picco di traffico SCADA, nodo spento (SR1-ACC1).
+- **Scenari:** degrado ottico silenzioso (L3), **aumento di latenza** (L3, +3 s) e **aumento di jitter** (L3), taglio fibra (L4), change errato (L6), picco di traffico SCADA, nodo spento (SR1-ACC1). Con latenza e jitter la rete si autocorregge (Flex-Algo + ricalcolo dell'LSP): l'agente attende, verifica e documenta senza cambiare nulla; interviene (standby dell'LSP o metrica IS-IS) solo se non basta. Cervello opzionale **Claude** (`ANTHROPIC_API_KEY` in `agentic-ip-lab/.env`).
 - **Iniezione reale sul lab** (attiva di default): quando l'interfaccia simula un guasto, viene eseguito sui router veri.
 
 | Guasto | Effetto reale |
@@ -224,9 +226,14 @@ Il riavvio interrompe il GOOSE per qualche secondo e ferma il carico di fondo.
 | nodo spento | spegne tutte le porte del nodo, comprese le SAP verso RTU/SCADA (il management resta su) |
 | degrado ottico | perdita di pacchetti crescente (`tc netem`) sulle interfacce, poi perdita di segnale |
 | picco di traffico SCADA | `iperf3` SCADA → RTU1 in scala 1:100 (tetto 30 Mbit/s) |
+| aumento di latenza / jitter | `tc netem delay` (con coda ampia sopra i 500 ms) + ritardo statico dell'interfaccia (`if-attribute delay static`) + admin-group `high-jitter` oltre soglia; poi `resignal` esplicito degli LSP |
 | metrica IS-IS dell'agente | scritta sui due router, cancellata al rollback |
+| SDP/LSP dell'agente | solo le deviazioni dalla base (percorso primario spento, SDP su `sr-isis`), in una richiesta atomica |
 
 - **Sicurezza:** tutto è reversibile e tracciato in `agentic-ip-lab/.lab-state.json`; si toccano solo porte e metriche cambiate dal driver (una porta già spenta dall'operatore non viene toccata né riaccesa). Reset, «Ripara» e l'uscita del server (`SIGINT`/`SIGTERM`) ripristinano il lab; all'avvio vengono annullati i residui di un'esecuzione interrotta. Non esegue mai `docker stop` né `admin save`. Dopo un crash: `node bin/restore-lab.js` (o `--force`). `CLAB_EXEC=0 node server.js` = prova a secco, senza comandi.
+- **Percorso reale degli LSP:** in modalità reale il driver legge ogni 5 s gli hop effettivi dei due LSP dai router e la dashboard li mostra come «letti dal router» (altrimenti «simulati»). Se il router non ricalcola lo dice.
+- **Configurazione dei router:** `node bin/lab-config.js plan|mdcli|check|apply|rollback` genera da `config.json` le fasi `p2p` → `foundation` → `lsp` → `sdp` → `trigger` (Flex-Algo, LSP, SDP 100). `apply` richiede `--yes` e non salva mai su disco; `check` è in sola lettura. Dettagli e limiti nel README di `agentic-ip-lab/`.
+- **Lock MD-CLI:** con una sessione `configure exclusive` aperta le scritture gNMI falliscono: il driver lo segnala (scheda «Lab reale») e riprova da solo.
 - **Stato attuale:** il server sulla porta 3100 è in modalità **reale**.
 - **Interazioni da conoscere:** l'interruttore *Fault simulation* della dashboard e Agentic IP Lab agiscono entrambi sull'`admin-state` delle porte: non usarli insieme sugli stessi link. Se un guasto isola gli RTU per più di 10 s, il generatore di carico (§8) si mette in pausa e riparte da solo a GOOSE ripristinato.
 - **Interfaccia:** nello stile della dashboard Smart Grid (carta grigio-beige, Archivo + IBM Plex Mono), con stepper del ciclo di controllo, telemetria del link selezionato con le soglie dell'agente e scheda «Lab reale» con ogni comando eseguito.
@@ -235,14 +242,14 @@ Il riavvio interrompe il GOOSE per qualche secondo e ferma il carico di fondo.
 
 ### Avvio completo
 ```bash
-cd /home/massimiliano/SMART-GRID-LAB/SMART-GRID-DEMO
+cd SMART-GRID-LAB/SMART-GRID-DEMO
 bash start-lab.sh                 # clab deploy + avvio di ping-service.js (porta 3000, log /tmp/ping-service.log)
 bash start-lab.sh --redeploy      # prima distrugge il lab (clab destroy --cleanup), poi lo ricrea
 ```
 Poi, a mano:
 ```bash
 cd ../SmartGrid-Nokia-Dashboard && ./scripts/traffic-load.sh profile high    # traffico di fondo (§8)
-cd /home/massimiliano/agentic-ip-lab && node server.js                         # Agentic IP Lab sulla 3100
+cd agentic-ip-lab && node server.js                         # Agentic IP Lab sulla 3100
 ```
 Gli IP sono fissi e i daemon degli RTU partono da soli (`exec` in `network.yaml`); i router impiegano alcuni minuti ad avviarsi.
 
@@ -251,7 +258,7 @@ Gli IP sono fissi e i daemon degli RTU partono da soli (`exec` in `network.yaml`
 docker ps --format '{{.Names}}\t{{.Status}}'                  # 14 container del lab
 ssh admin@192.168.30.11 'show router isis 1 adjacency'        # adiacenze attese: dc 2, aggregazione 3, accesso 2
 ./scripts/traffic-load.sh status                              # RTU: GOOSE e carico
-node /home/massimiliano/agentic-ip-lab/bin/check-lab.js       # modello dell'agente allineato a network.yaml
+node agentic-ip-lab/bin/check-lab.js       # modello dell'agente allineato a network.yaml
 ```
 
 ### Configurazione e persistenza
@@ -279,7 +286,7 @@ Prima di fermare Agentic IP Lab con un guasto attivo usa `SIGTERM` (non `kill -9
 | Script obsoleti | `SmartGrid-Nokia-Dashboard/scripts/update-ips.sh` ha una mappatura di un lab precedente (`DC-1`, `leaf-…`) e non serve più: gli IP sono fissi | ignorarlo |
 | Copie del daemon | `SMART-GRID-DEMO/script/tpt-daemon.py` (singolare) è una copia vecchia non usata | usare solo `scripts/` (§5, §8) |
 | README della dashboard | contiene indicazioni datate (`update-ips.sh`, apertura del file locale) | la pagina è servita da http://<IP-SERVER>:3000/smart-grid.html |
-| Rete dei container | i container non hanno accesso diretto a Internet; `network.yaml` usa il proxy `http://135.245.192.7:8000` per `apk` | per installare pacchetti serve il proxy |
+| Rete dei container | i container non hanno accesso diretto a Internet; `network.yaml` usa il proxy `http://<IP-PROXY>:8000` (impostabile con `LAB_HTTP_PROXY`, vedi `SMART-GRID-DEMO/.env.example`) per `apk` | per installare pacchetti serve il proxy |
 | Privilegi | `tc` e `nsenter` richiedono `sudo` senza password (presente) | necessario per la perdita di pacchetti (`netem`) di Agentic IP Lab |
 
 ## 12. Problemi frequenti
@@ -289,8 +296,10 @@ Prima di fermare Agentic IP Lab con un guasto attivo usa `SIGTERM` (non `kill -9
 | La dashboard mostra tutto offline o «Backend checking…» | `ping-service.js` fermo | da `SmartGrid-Nokia-Dashboard/`: `NO_PROXY=localhost,127.0.0.1,192.168.30.*,192.168.100.*,192.168.200.* nohup node ping-service.js > /tmp/ping-service.log 2>&1 &` (`start-lab.sh` rifà anche il deploy del lab) |
 | `peer_alive: false` sugli RTU | GOOSE interrotto (porta spenta, nodo isolato, daemon fermo) | controllare le porte `1/1/c3/1`; `docker exec RTU1 ps` |
 | Il carico di fondo è a zero | si è fermato (restart dei daemon, pausa per GOOSE perso, stop esplicito) | `./scripts/traffic-load.sh status` poi `profile high` |
-| Un link resta «giù» dopo una prova | guasto iniettato non ripristinato (crash) | `node /home/massimiliano/agentic-ip-lab/bin/restore-lab.js --force` |
+| Un link resta «giù» dopo una prova | guasto iniettato non ripristinato (crash) | `node agentic-ip-lab/bin/restore-lab.js --force` |
 | `gnmic` risponde «tls: first record does not look like a TLS handshake» | manca `--insecure` | usare `--insecure` (e `skip-verify` non basta) |
+| Guasto iniettato ma nessun cambiamento sui router | sessione MD-CLI **esclusiva** aperta (`MGMT_CORE #2052`) | `show system management-interface configuration-sessions`; chiudere con `discard` e `quit-config`: il driver riprova da solo |
+| LSP SR-TE giù con `no-cspf-route-to-destination` / `delayMetricLimitExceeded` | interfacce IS-IS broadcast (ritardo incompleto) o link senza `mpls`/`rsvp` abilitati | `node agentic-ip-lab/bin/lab-config.js check`, poi fasi `p2p` e `foundation` (vedi §4) |
 | Metrica o configurazione sparite dopo un riavvio | non era stato fatto `admin save` | rifare la modifica e salvare |
 | Nuovo `tpt-daemon.py` che «non fa effetto» | il container esegue la copia di `SMART-GRID-DEMO/scripts/` o il processo non è stato riavviato | vedi «Rilasciare un nuovo `tpt-daemon.py`» |
 
@@ -321,5 +330,5 @@ SMART-GRID-LAB/
     ├── README.md                      documentazione della dashboard
     └── SmartGrid-Documento-Tecnico.md documento tecnico
 
-/home/massimiliano/agentic-ip-lab/     Agentic IP Lab (agente AI, twin, iniezione reale)
+agentic-ip-lab/     Agentic IP Lab (agente AI, twin, iniezione reale)
 ```

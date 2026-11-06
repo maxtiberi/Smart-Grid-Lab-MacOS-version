@@ -164,6 +164,98 @@ async function gnmicGetSafe(host, gnmiPort, gnmiPath, retries = 1, delayMs = 100
     return [];
 }
 
+// ── SR-TE LSP: percorso reale ──────────────────────────────────────────────────────────────
+// Per ogni estremità legge lo stato dell'LSP e gli hop effettivi del percorso ATTIVO
+// (mpls/actual-route-hop-list, collegata al percorso dall'indice ar-hop-list-index) e li converte in nodi
+// del disegno tramite l'indirizzo di sistema (mplsNetwork.nodes.*.systemIp).
+const SRTE_ENDS = [
+    { nodeId: 'mpls-a1-1', hint: 'access1-3', head: 'ACCESS1-1', tail: 'ACCESS1-3' },
+    { nodeId: 'mpls-a1-3', hint: 'access1-1', head: 'ACCESS1-3', tail: 'ACCESS1-1' }
+];
+const srteVal = (o, k) => (o && (o[k] !== undefined ? o[k] : o['nokia-state:' + k]));
+const SRTE_HIST = { last: {}, changes: [] };      // cronologia dei cambi di percorso (in memoria, dal primo campione)
+let _srteCache = { t: 0, data: null, busy: null };
+
+async function readSrteLsp(end) {
+    const nodeCfg = (MPLS_CFG.nodes || {})[end.nodeId];
+    if (!nodeCfg) throw new Error(end.nodeId + ' not found in config');
+    const host = nodeCfg.host, port = nodeCfg.gnmiPort || 57400;
+    const sysToNode = {};
+    for (const [id, n] of Object.entries(MPLS_CFG.nodes || {})) if (n.systemIp) sysToNode[n.systemIp] = id.replace(/^mpls-/, '');
+    const lspUpdates = await gnmicGet(host, port, '/state/router[router-name=Base]/mpls/lsp[lsp-name=*]').catch(() => []);
+    const r = { headend: end.head, tailend: end.tail, lspName: 'SR-TE LSP', operState: 'unknown', activePath: null, pathType: 'unknown',
+                configuredPaths: null, operationalPaths: null, paths: [], hops: null, nodes: null, pathChanges: null, oper_metric: null };
+    if (!lspUpdates.length) return r;
+    const match = lspUpdates.find(u => (u.Path || '').toLowerCase().includes(end.hint)) || lspUpdates[0];
+    const nameM = (match.Path || '').match(/lsp\[lsp-name=([^\]]+)\]/i);
+    r.lspName = nameM ? nameM[1] : 'SR-TE LSP';
+    const obj = Object.values(match.values)[0] || {};
+    const st = String(srteVal(obj, 'oper-state') || 'unknown').toLowerCase();
+    r.operState = ['up', 'down'].includes(st) ? st : 'unknown';
+    r.activePath = srteVal(obj, 'active-path') || null;
+    r.configuredPaths = srteVal(obj, 'configured-paths') ?? null;
+    r.operationalPaths = srteVal(obj, 'operational-paths') ?? null;
+    r.pathChanges = srteVal(obj, 'path-changes') ?? null;
+    const arr = (k) => { const a = srteVal(obj, k); return Array.isArray(a) ? a : []; };
+    arr('primary').forEach(p => r.paths.push({ name: srteVal(p, 'path-name') || 'primary', type: 'primary', operState: String(srteVal(p, 'oper-state') || 'unknown').toLowerCase(), pathState: srteVal(p, 'path-state') || '—', arHopListIndex: srteVal(p, 'ar-hop-list-index') ?? null }));
+    arr('secondary').forEach(p => r.paths.push({ name: srteVal(p, 'path-name') || 'secondary', type: 'secondary', operState: String(srteVal(p, 'oper-state') || 'unknown').toLowerCase(), pathState: srteVal(p, 'path-state') || '—', arHopListIndex: srteVal(p, 'ar-hop-list-index') ?? null }));
+    if (r.activePath) { const hit = r.paths.find(p => p.name === r.activePath); r.pathType = hit ? hit.type : 'unknown'; }
+    const hit = r.paths.find(p => p.name === r.activePath);
+    if (r.operState === 'up' && hit && hit.arHopListIndex) {
+        const rows = (await gnmicGet(host, port, '/state/router[router-name=Base]/mpls/actual-route-hop-list').catch(() => []))
+            .map(u => Object.values(u.values || {})[0] || {})
+            .filter(o => String(srteVal(o, 'hop-list-index')) === String(hit.arHopListIndex))
+            .sort((a, b) => Number(srteVal(a, 'hop-index')) - Number(srteVal(b, 'hop-index')));
+        const ids = rows.map(o => sysToNode[srteVal(o, 'router-id')]).filter(Boolean);
+        if (ids.length) {
+            // Con label-stack-reduction il router elenca solo alcuni hop (es. il solo SID del nodo di coda): i salti mancanti si completano
+            // con il percorso a meno hop tra due nodi non adiacenti (topologia da mplsNetwork.nodes.*.links).
+            const nameToId = {}, adj = {};
+            for (const [id, n] of Object.entries(MPLS_CFG.nodes || {})) nameToId[n.name] = id.replace(/^mpls-/, '');
+            for (const [id, n] of Object.entries(MPLS_CFG.nodes || {})) { const a = id.replace(/^mpls-/, ''); adj[a] = adj[a] || new Set(); for (const nb of Object.values(n.links || {})) if (nameToId[nb]) { adj[a].add(nameToId[nb]); (adj[nameToId[nb]] = adj[nameToId[nb]] || new Set()).add(a); } }
+            const bridge = (a, b) => { if ((adj[a] || new Set()).has(b)) return [a, b]; const q = [[a]], seen = new Set([a]); while (q.length) { const p = q.shift(), last = p[p.length - 1]; for (const nx of adj[last] || []) { if (seen.has(nx)) continue; const np = [...p, nx]; if (nx === b) return np; seen.add(nx); q.push(np); } } return [a, b]; };
+            const full = [end.nodeId.replace(/^mpls-/, '')];
+            for (const h of ids) { if (h === full[full.length - 1]) continue; full.push(...bridge(full[full.length - 1], h).slice(1)); }
+            r.hops = full;
+            const names = { dc1: 'dc1', dc2: 'dc2', acc1: 'SR1-ACC1', acc2: 'SR1-ACC2', 'a1-1': 'ACCESS1-1', 'a1-2': 'ACCESS1-2', 'a1-3': 'ACCESS1-3' };
+            r.nodes = r.hops.map(h => names[h] || h);
+        }
+    }
+    return r;
+}
+
+function trackSrteChange(l) {
+    if (!l.hops) return;
+    const key = l.hops.join('>'), prev = SRTE_HIST.last[l.lspName];
+    if (prev && prev.key !== key) {
+        SRTE_HIST.changes.unshift({ ts: Date.now(), lsp: l.lspName, from: prev.hops, to: l.hops, activePath: l.activePath, pathType: l.pathType });
+        if (SRTE_HIST.changes.length > 20) SRTE_HIST.changes.length = 20;
+    }
+    SRTE_HIST.last[l.lspName] = { key, hops: l.hops };
+}
+
+async function getSrteLspSnapshot() {
+    if (_srteCache.data && Date.now() - _srteCache.t < 3000) return _srteCache.data;
+    if (_srteCache.busy) return _srteCache.busy;
+    _srteCache.busy = (async () => {
+        const lsps = await Promise.all(SRTE_ENDS.map(e => readSrteLsp(e).catch(err => ({ headend: e.head, tailend: e.tail, lspName: 'SR-TE LSP', operState: 'unknown', paths: [], error: err.message }))));
+        lsps.forEach(trackSrteChange);
+        const f = lsps[0];
+        const data = {
+            ts: new Date().toISOString(),
+            // campi storici (primo LSP, ACCESS1-1 → ACCESS1-3): compatibilità con il vecchio overlay
+            headend: f.headend, tailend: f.tailend, lspName: f.lspName, operState: f.operState, activePath: f.activePath, pathType: f.pathType,
+            configuredPaths: f.configuredPaths, operationalPaths: f.operationalPaths, paths: f.paths,
+            hops: f.hops, nodes: f.nodes,
+            // nuovo: entrambi i versi e cronologia dei cambi
+            lsps, changes: SRTE_HIST.changes.slice(0, 8)
+        };
+        _srteCache = { t: Date.now(), data, busy: null };
+        return data;
+    })().catch(e => { _srteCache.busy = null; throw e; });
+    return _srteCache.busy;
+}
+
 // Simple concurrency limiter — prevents > `limit` parallel node fetches
 // from firing simultaneously (avoids overwhelming docker exec with 50+ calls).
 function createSemaphore(limit) {
@@ -1383,83 +1475,12 @@ const server = http.createServer(async (req, res) => {
     // name contains "a1-3" or "access1-3" (case-insensitive), or any active LSP
     // if none matches. Falls back gracefully when gNMI is unreachable.
     else if (parsedUrl.pathname === '/api/mpls/srte-lsp' && req.method === 'GET') {
+        // Percorso REALE degli LSP SR-TE della teleprotezione (entrambi i versi), letto dai router:
+        // stato LSP + hop effettivi (actual-route-hop-list). Cache di 3 s; cronologia dei cambi di percorso.
         try {
-            const headendCfg = (MPLS_CFG.nodes || {})['mpls-a1-1'];
-            if (!headendCfg) throw new Error('mpls-a1-1 not found in config');
-            const host     = headendCfg.host;
-            const gnmiPort = headendCfg.gnmiPort || 57400;
-
-            // SR-TE and RSVP-TE LSPs share the same YANG list: mpls/lsp[lsp-name=*]
-            // (show router mpls lsp / show router mpls sr-te-lsp both read this list)
-            const lspUpdates = await gnmicGet(
-                host, gnmiPort,
-                '/state/router[router-name=Base]/mpls/lsp[lsp-name=*]'
-            ).catch(() => []);
-
-            let lspName    = null;
-            let operState  = 'unknown';
-            let activePath = null;
-
-            let pathType         = 'unknown';
-            let configuredPaths  = null;
-            let operationalPaths = null;
-            let paths            = [];   // [{name, type, operState, pathState}]
-
-            if (lspUpdates.length > 0) {
-                // Find the LSP whose name references the tailend (to-ACCESS1-3 / a1-3)
-                const match = lspUpdates.find(upd => {
-                    const nm = (upd.Path || '').toLowerCase();
-                    return nm.includes('access1-3') || nm.includes('a1-3') || nm.includes('access13');
-                }) || lspUpdates[0];  // fall back to first LSP found
-
-                const nameM = match.Path.match(/lsp\[lsp-name=([^\]]+)\]/i);
-                lspName = nameM ? nameM[1] : 'SR-TE LSP';
-
-                const obj = Object.values(match.values)[0] || {};
-                operState = (obj['oper-state'] || 'unknown').toLowerCase();
-                if (!['up', 'down'].includes(operState)) operState = 'unknown';
-                activePath       = obj['active-path']       || null;
-                configuredPaths  = obj['configured-paths']  ?? null;
-                operationalPaths = obj['operational-paths'] ?? null;
-
-                // primary and secondary are inline arrays in the LSP state object —
-                // no second gNMI query needed.
-                const primaryArr   = Array.isArray(obj.primary)   ? obj.primary   : [];
-                const secondaryArr = Array.isArray(obj.secondary) ? obj.secondary : [];
-
-                primaryArr.forEach(p => paths.push({
-                    name:       p['path-name']  || 'primary',
-                    type:       'primary',
-                    operState:  (p['oper-state']  || 'unknown').toLowerCase(),
-                    pathState:  p['path-state']  || '—',
-                }));
-                secondaryArr.forEach(s => paths.push({
-                    name:       s['path-name']  || 'secondary',
-                    type:       'secondary',
-                    operState:  (s['oper-state']  || 'unknown').toLowerCase(),
-                    pathState:  s['path-state']  || '—',
-                }));
-
-                // Determine active path type from the parsed path list
-                if (activePath) {
-                    const hit = paths.find(p => p.name === activePath);
-                    pathType = hit ? hit.type : 'unknown';
-                }
-            }
-
+            const out = await getSrteLspSnapshot();
             res.writeHead(200, { 'Content-Type': 'application/json' });
-            res.end(JSON.stringify({
-                ts:               new Date().toISOString(),
-                headend:          'ACCESS1-1',
-                tailend:          'ACCESS1-3',
-                lspName:          lspName || 'SR-TE LSP',
-                operState,
-                activePath,
-                pathType,
-                configuredPaths,
-                operationalPaths,
-                paths             // [{name, type, operState, pathState}]
-            }));
+            res.end(JSON.stringify(out));
         } catch (err) {
             res.writeHead(200, { 'Content-Type': 'application/json' });
             // Return a well-formed response even on error (overlay still renders statically)
