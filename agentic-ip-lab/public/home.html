@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Grid su IP/MPLS · Ingresso</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --sans:'Archivo',system-ui,-apple-system,"Segoe UI",sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  --page:#e8e6e1; --surface:#f2f0eb; --ink:#1a1a1a; --ink-2:#4a4a4a; --ink-3:#5a5a5a; --hair:#c9c5bb;
+  --accent:#4a4a68; --on-accent:#f2f0eb; --tp:#7b5fd9; --scada:#a8741a; --good:#3f7a5a; --crit:#c0303a; --focus:#4a4a68;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 var(--sans)}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 32px}
+header{border-bottom:1px solid var(--ink);padding:40px 0 28px}
+.eyebrow{font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+h1{font:300 clamp(32px,5vw,52px)/1.08 var(--sans);letter-spacing:-.02em;margin-top:10px;border-left:4px solid var(--ink);padding-left:18px}
+.lead{max-width:68ch;margin-top:18px;color:var(--ink-2);font-size:16px}
+main.wrap{padding-top:36px;padding-bottom:36px}
+.sec{font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);border-bottom:1px solid var(--hair);padding-bottom:8px;margin-bottom:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.card{background:var(--surface);border:1px solid var(--ink);display:flex;flex-direction:column}
+.card .top{height:8px}
+.card .body{padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card .num{font:500 12px var(--mono);letter-spacing:.08em;color:var(--ink-3)}
+.card h2{font:600 22px/1.2 var(--sans)}
+.card p{color:var(--ink-2)}
+.card ul{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--ink-2)}
+.card li{padding-left:16px;position:relative}.card li:before{content:"";position:absolute;left:0;top:.6em;width:7px;height:7px;background:var(--ink)}
+.use{font-size:13px;border-top:1px solid var(--hair);padding-top:10px;color:var(--ink-3)}
+.use b{color:var(--ink)}
+.go{margin-top:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:6px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;background:var(--ink);color:var(--on-accent);border:1px solid var(--ink);font:600 14px var(--sans);text-decoration:none}
+.btn:hover{background:var(--accent);border-color:var(--accent)}
+.btn.alt{background:transparent;color:var(--ink)}.btn.alt:hover{background:var(--ink);color:var(--on-accent)}
+.st{font:500 12px var(--mono);display:inline-flex;align-items:center;gap:6px;color:var(--ink-2)}
+.st i{width:9px;height:9px;border-radius:50%;background:var(--hair);border:1px solid var(--ink-3)}
+.st.on i{background:var(--good);border-color:var(--good)}.st.off i{background:var(--crit);border-color:var(--crit)}
+.path{margin-top:36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0;border:1px solid var(--ink);background:var(--surface)}
+.path div{padding:18px 20px;border-right:1px solid var(--hair)}.path div:last-child{border-right:0}
+.path b{display:block;font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.path span{color:var(--ink-2);font-size:14px}
+footer{border-top:1px solid var(--hair);padding:20px 0 40px;color:var(--ink-3);font-size:13px}
+@media (max-width:600px){.wrap{padding:0 16px}.path div{border-right:0;border-bottom:1px solid var(--hair)}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="eyebrow">Laboratorio didattico · Nokia SR OS · containerlab</div>
+  <h1>Smart Grid e teleprotezioni su IP/MPLS</h1>
+  <p class="lead">Un unico progetto in tre parti: si capisce <b>perché</b> una rete elettrica ha bisogno di una rete IP/MPLS ad altissima affidabilità, si osserva una rete <b>reale</b> mentre lavora e si vede un <b>agente AI</b> che la governa quando qualcosa si rompe. Scegli da dove iniziare.</p>
+</div></header>
+
+<main class="wrap">
+  <h2 class="sec">Le tre porte d'ingresso</h2>
+  <div class="cards">
+
+    <section class="card" aria-labelledby="c1">
+      <div class="top" style="background:var(--tp)"></div>
+      <div class="body">
+        <span class="num">01 · CAPIRE</span>
+        <h2 id="c1">Smart Grid e teleprotezioni su IP/MPLS</h2>
+        <p>Il design didattico che spiega le logiche di funzionamento: perché le protezioni di rete devono scambiarsi un comando in pochi millisecondi e cosa cambia passando dai vecchi collegamenti dedicati a IP/MPLS.</p>
+        <ul>
+          <li><b>Teleprotezioni:</b> le 4 fasi di evoluzione della rete, gli schemi POTT, PUTT, DCB e GOOSE, l'effetto di ritardo e jitter, un simulatore passo-passo e il glossario.</li>
+          <li><b>Architettura:</b> dalla centrale al consumatore, la rete di controllo IP/MPLS e i suoi servizi (teleprotezione, SCADA, WAMS, AMI, DER, PTP); clicca un componente per il dettaglio.</li>
+        </ul>
+        <p class="use"><b>Da qui se</b> non conosci l'argomento o vuoi il quadro teorico prima di guardare la rete.</p>
+        <div class="go">
+          <a class="btn" href="/design/teleprotezioni.dc.html">Teleprotezioni</a>
+          <a class="btn alt" href="/design/architettura.dc.html">Architettura</a>
+          <span class="st on" title="Servita da questo server"><i></i>sempre disponibile</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="c2">
+      <div class="top" style="background:var(--scada)"></div>
+      <div class="body">
+        <span class="num">02 · OSSERVARE</span>
+        <h2 id="c2">Smart Grid Dashboard</h2>
+        <p>Il cruscotto della rete reale in containerlab: sette router Nokia SR-SIM con dorsale, aggregazione e accesso, interrogati dal vivo via gNMI e SNMP.</p>
+        <ul>
+          <li>Mappa MPLS con il percorso reale degli LSP SR-TE e le loro modifiche.</li>
+          <li>Telemetria dei link e simulatori delle RTU, della turbina e delle teleprotezioni.</li>
+          <li>Stato di servizi, sessioni e interfacce, letti dai router e non simulati.</li>
+        </ul>
+        <p class="use"><b>Da qui se</b> vuoi vedere cosa fa la rete adesso: traffico, latenza, percorsi, stato dei nodi.</p>
+        <div class="go">
+          <a class="btn" id="dash-link" href="#">Apri la dashboard</a>
+          <span class="st" id="dash-st"><i></i>verifica…</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="c3">
+      <div class="top" style="background:var(--accent)"></div>
+      <div class="body">
+        <span class="num">03 · AGIRE</span>
+        <h2 id="c3">Agentic IP Lab</h2>
+        <p>La demo dell'agente AI: si provoca un guasto o un degrado e si guarda l'agente ragionare con il ciclo <i>intento → osserva → decide → agisce → verifica</i>, sulla rete simulata o su quella reale.</p>
+        <ul>
+          <li>Scenari pronti: taglio di fibra, spegnimento di un nodo, degrado silenzioso, aumento di latenza e jitter.</li>
+          <li>Il cervello Claude propone e, secondo il livello di autonomia, applica la correzione; poi la annulla da solo a riparazione avvenuta.</li>
+          <li>Centro allarmi con la cascata di segnali che un solo guasto produce.</li>
+        </ul>
+        <p class="use"><b>Da qui se</b> vuoi provare cosa succede quando la rete si rompe e come un agente può intervenire.</p>
+        <div class="go">
+          <a class="btn" href="/">Apri l'Agentic IP Lab</a>
+          <span class="st on" title="Servito da questo server"><i></i>in linea</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <h2 class="sec" style="margin-top:44px">Percorso consigliato</h2>
+  <div class="path">
+    <div><b>1 · Teoria</b><span>Leggi «Teleprotezioni» e prova il simulatore: capisci perché contano i millisecondi.</span></div>
+    <div><b>2 · Rete</b><span>Apri la dashboard e guarda il percorso reale dell'LSP della teleprotezione.</span></div>
+    <div><b>3 · Guasto</b><span>Nell'Agentic IP Lab provoca un guasto e osserva la decisione dell'agente.</span></div>
+  </div>
+</main>
+
+<footer><div class="wrap">Dashboard e Agentic IP Lab sono due servizi distinti sullo stesso host (porte 3000 e 3100); se la dashboard risulta non raggiungibile avviala con <code>node ping-service.js</code>.</div></footer>
+
+<script>
+(function(){
+  var port = 3000, url = location.protocol + '//' + location.hostname + ':' + port + '/';
+  var a = document.getElementById('dash-link'), st = document.getElementById('dash-st');
+  a.href = url;
+  var c = new AbortController(), t = setTimeout(function(){ c.abort(); }, 2500);
+  fetch(url, { mode: 'no-cors', signal: c.signal }).then(function(){
+    st.className = 'st on'; st.lastChild.textContent = 'in linea';
+  }).catch(function(){
+    st.className = 'st off'; st.lastChild.textContent = 'non raggiungibile';
+  }).finally(function(){ clearTimeout(t); });
+})();
+</script>
+</body>
+</html>

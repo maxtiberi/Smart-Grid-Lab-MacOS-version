@@ -84,7 +84,9 @@ Una sola pagina (`public/index.html`, nessuna dipendenza), **nello stile della d
 - **Ontologia** con relazioni cliccabili; **registro a schede** (chiamate MCP, eventi, ticket, **lab reale** con i comandi eseguiti).
 - **Accessibilità:** testi ≥ 12 px effettivi, controlli ≥ 40 px, tastiera completa (il focus resta al suo posto a ogni aggiornamento), annunci per lettori di schermo, `prefers-reduced-motion`, mobile senza scroll orizzontale della pagina. Colori dei servizi e degli stati validati su carta e fasce con `validate_palette.py` di dataviz (ΔE ≥ 28, segni ≥ 3:1); `axe-core` WCAG 2.1 AA: 0 violazioni.
 
-## Design della rete Smart Grid (progetto unico)
+## Home del progetto e design della rete Smart Grid (progetto unico)
+**`/home`** (`public/home.html`) è la pagina d'ingresso: tre schede con spiegazione e pulsante per il design didattico (Teleprotezioni e Architettura), la **Smart Grid Dashboard** (porta 3000, stesso host; mostra se è raggiungibile) e l'**Agentic IP Lab**, più un percorso consigliato. Vi si torna dal link «Home del progetto» nell'intestazione e da «⌂ Home» nelle pagine del design.
+
 Nell'intestazione, accanto allo stato del lab, il blocco **Design Smart Grid** apre le due pagine del design sviluppato a parte, che spiega come funziona una rete Smart Grid:
 - **Teleprotezioni** (`/design/teleprotezioni.dc.html`): evoluzione della rete in 4 fasi, schemi POTT/PUTT/DCB/GOOSE, effetto di ritardo e jitter dell'IP/MPLS, simulatore passo-passo e glossario.
 - **Architettura** (`/design/architettura.dc.html`): catena di potenza e rete di controllo IP/MPLS, servizi (teleprotezione, SCADA, WAMS, AMI, DER, PTP) e pannello dei componenti.

@@ -686,7 +686,7 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
     lab.sim.applyChange({ type: 'rollback_change', change_id: 'CHG-001' }, 'op'); c = lab.sim.view().pathChanges[0]; assert(c.cause.kind === 'change' && /rollback di CHG-001/.test(c.cause.text) && c.to.lsp[0].role === 'primary');
     const lab2 = new Lab(cfg); lab2.sim.applyChange(sdpAct(undefined, 'sr-isis'), 'op'); const d = lab2.sim.view().pathChanges[0]; assert(d && d.from.transport === 'lsp' && d.to.transport === 'sr-isis'); assert.deepStrictEqual(d.from.nodes, d.to.nodes);
   });
-  await t('design Smart Grid: pagine, librerie locali e rimandi dall\'intestazione; niente window.__resources (romperebbe le tabelle)', async () => {
+  await t('design Smart Grid e Home: pagine, librerie locali e rimandi dall\'intestazione; niente window.__resources (romperebbe le tabelle)', async () => {
     const { spawn } = require('child_process'), port = 3300 + (process.pid % 50), base = `http://127.0.0.1:${port}`;
     const root = path.join(__dirname, '..', 'public'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     for (const h of ['/design/teleprotezioni.dc.html', '/design/architettura.dc.html', 'https://claude.ai/code/artifact/1e7bd459-6c67-4de3-a428-bf382d54ca2e']) assert(html.includes(`href="${h}"`), h);
@@ -703,6 +703,9 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
         const r = await get(p); assert.strictEqual(r.status, 200, p); assert(r.headers.get('content-type').startsWith(ct), p + ' ' + r.headers.get('content-type'));
       }
       assert.strictEqual((await get('/design/non-esiste.html')).status, 404);
+      const home = await get('/home'); assert.strictEqual(home.status, 200); const ht = await home.text();
+      for (const h of ['/design/teleprotezioni.dc.html', '/design/architettura.dc.html', 'href="/"', 'id="dash-link"']) assert(ht.includes(h), 'home: ' + h);
+      assert(/:3000|port = 3000/.test(ht), 'home: link alla dashboard');
       const tr = await new Promise((ok) => require('http').get({ host: '127.0.0.1', port, path: '/design/../server.js' }, (res) => { res.resume(); ok(res.statusCode); }));
       assert(tr === 403 || tr === 404 || tr === 400, 'traversal: ' + tr);
     } finally { srv.kill(); }
