@@ -498,7 +498,7 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
     lab.clear('latency_up', 'L3'); await drv.idle(); assert(sets().filter((c) => /if-attribute\/delay\/static --update-value 600$/.test(c)).length === 2, 'ritardo di base ripristinato'); assert.strictEqual(drv.status().active.delay, 0);
     lab.inject('jitter_up', 'L3', { ms: 3 }); await drv.idle();
     assert(calls.some((c) => c.includes('netem') && c.includes('delay') && c[c.indexOf('delay') + 1] === '0ms' && c[c.indexOf('delay') + 2] === '3ms'), 'netem delay 0ms 3ms');
-    assert.strictEqual(sets().filter((c) => /if-attribute\/admin-group --update-value \["high-jitter"\]/.test(c)).length, 2); assert.strictEqual(drv.status().active.agroup, 2);
+    assert.strictEqual(sets().filter((c) => /if-attribute --update-value \{"admin-group":\["high-jitter"\]\}/.test(c)).length, 2); assert.strictEqual(drv.status().active.agroup, 2);
     lab.clear('jitter_up', 'L3'); await drv.idle(); assert(sets().some((c) => /--delete \S*if-attribute\/admin-group/.test(c))); assert.strictEqual(drv.status().active.agroup, 0); assert.strictEqual(drv.status().active.netem, 0);
   });
   await t('LSP: a riposo l\'SDP è già legato all\'LSP; il principale (dinamico) coincide col ritardo minimo, lo standby passa da SR1-ACC1/SR1-ACC2; guasto: il twin li confronta', async () => {
@@ -635,6 +635,39 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
     const dry = require('../lib/drivers/clab').create(cfg, { execute: false, stateFile: path.join(os.tmpdir(), `lab-state-obs3-${process.pid}.json`), pollMs: 0 }); await dry.init(); await dry.poll(); assert.deepStrictEqual(dry.observations(), {});
     const lab = new Lab(cfg, { driver: dry }); lab.inject('latency_up', 'L3', { ms: 12 }); for (let i = 0; i < cfg.flexalgo.reoptS + 1; i++) lab.tick(); assert.deepStrictEqual(svcOf(lab, 'S-TP').links, ['L5', 'L7', 'L6']); assert.strictEqual(lab.sim.view().services[0].tunnel.ends[0].source, 'simulato');
   });
+  // ---- ripristino dopo la riparazione ---------------------------------------------------------
+  const revs = (lab) => lab.agent.incidents.filter((x) => x.kind === 'revert');
+  await t('ripristino: riparato il guasto, l\'agente annulla il suo change (percorso primario dell\'LSP di nuovo acceso) con un incidente «Ripristino»; non prima della riparazione', async () => {
+    const lab = new Lab(cfg); lab.agent.setAutonomy('auto'); lab.inject('link_degrade', 'L3'); await drain(lab, 60);
+    assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'secondary', 'il change dell\'agente c\'è'); await run(lab, 25); assert.strictEqual(revs(lab).length, 0, 'a guasto presente non si ripristina');
+    lab.clear('link_degrade', 'L3'); await run(lab, 2); assert.strictEqual(revs(lab).length, 0, 'serve un breve periodo di calma (agent.revertAfterTicks)'); await run(lab, 12);
+    const r = revs(lab)[0]; assert(r && r.status === 'resolved', r && r.status); assert(/Ripristino: annullo CHG-001/.test(r.title), r.title);
+    assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'primary'); assert(lab.sim.s.changes.find((c) => c.id === 'CHG-001').rolledBack); assert.strictEqual(lab.sim.s.changes.at(-1).type, 'rollback_change');
+    assert(r.steps.some((x) => x.phase === 'twin') && r.steps.some((x) => x.phase === 'guardrails'), 'anche il ripristino passa da twin e guardrail');
+    assert.strictEqual(lab.agent.incidents.filter((x) => x.kind !== 'revert').length, 1); await run(lab, 10); assert.strictEqual(revs(lab).length, 1, 'un solo ripristino');
+    assert.strictEqual(lab.tickets.view().at(-1).status, 'resolved');
+  });
+  await t('ripristino: in «proponi» attende l\'approvazione dell\'operatore e non annulla nulla prima; «rifiuta» lascia il change; in «osserva» non c\'è nulla da annullare', async () => {
+    const lab = new Lab(cfg); lab.inject('link_degrade', 'L3'); await drain(lab, 60); assert(lab.agent.approve('t')); await drain(lab, 40); assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'secondary');
+    lab.clear('link_degrade', 'L3'); await run(lab, 12); const r = revs(lab)[0]; assert(r && r.status === 'awaiting_approval', r && r.status); assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'secondary', 'prima dell\'approvazione il change resta');
+    assert(lab.agent.approve('t')); await run(lab, 8); assert.strictEqual(r.status, 'resolved'); assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'primary');
+    const o = new Lab(cfg); o.agent.setAutonomy('observe'); o.inject('link_degrade', 'L3'); await drain(o, 40); o.clear('link_degrade', 'L3'); await run(o, 15); assert.strictEqual(revs(o).length, 0);
+  });
+  await t('ripristino: vale per latenza (standby statico), jitter e limite di banda del picco SCADA; il picco finito riporta la banda di base', async () => {
+    const lab = new Lab(staticCfg()); lab.agent.setAutonomy('auto'); lab.inject('latency_up', 'L3', { ms: 12 }); await drain(lab, 80); assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'secondary');
+    lab.clear('latency_up', 'L3'); await run(lab, 14); assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'primary'); assert.strictEqual(revs(lab).length, 1);
+    const b = new Lab(cfg); b.agent.setAutonomy('auto'); const s = sc('burst'); b.inject(s.type, s.target); await drain(b, 80); assert(Object.keys(b.sim.s.rateLimit).length === 1, 'limite applicato');
+    await run(b, 20); assert.strictEqual(revs(b).length, 0, 'il picco dura ancora (anche se il limite lo ha già abbassato sotto soglia): niente ripristino');
+    b.clear(s.type, s.target); await run(b, 14); assert.deepStrictEqual(b.sim.s.rateLimit, {}); assert.strictEqual(revs(b).length, 1);
+    const j = new Lab(cfg); j.agent.setAutonomy('auto'); j.inject('jitter_up', 'L3', { ms: 3 }); await drain(j, 60); j.clear('jitter_up', 'L3'); await run(j, 14); assert.strictEqual(revs(j).length, 0, 'senza change dell\'agente (lo ha fatto la rete) non c\'è nulla da annullare');
+  });
+  await t('ripristino con il driver reale: alla riparazione il primario dell\'LSP si riaccende su entrambi i PE (admin-state enable)', async () => {
+    const { drv, lab, sets } = mkDrv(); await drv.init(); lab.agent.setAutonomy('auto'); lab.inject('link_degrade', 'L3'); for (let i = 0; i < 40; i++) { lab.tick(); let g = 0; while (await lab.agent.advance() && g++ < 30); await drv.idle(); }
+    assert.strictEqual(lab.sim.s.sdp['S-TP'].path, 'secondary'); const off = () => sets().filter((c) => /primary\[path-name=delay-dynamic\]\/admin-state --update-value disable/.test(c)).length, on = () => sets().filter((c) => /primary\[path-name=delay-dynamic\]\/admin-state --update-value enable/.test(c)).length;
+    assert.strictEqual(off(), 2); assert.strictEqual(on(), 0, 'finché il guasto c\'è il primario resta spento');
+    lab.clear('link_degrade', 'L3'); for (let i = 0; i < 16; i++) { lab.tick(); let g = 0; while (await lab.agent.advance() && g++ < 30); await drv.idle(); }
+    assert.strictEqual(on(), 2, sets().join('\n')); assert.strictEqual(drv.status().active.sdp, 0);
+  });
   // ---- tunnel/LSP attivi e cambi di percorso -----------------------------------------------------
   await t('tunnel: a riposo S-TP è su LSP a ritardo minimo con Flex-Algo 128 (principale, entrambi i versi); S-SCADA ha l\'auto-bind sr-isis; nessun cambio registrato', async () => {
     const lab = new Lab(cfg), v = lab.sim.view(), tp = v.services.find((x) => x.id === 'S-TP'), sc2 = v.services.find((x) => x.id === 'S-SCADA');
@@ -652,6 +685,27 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
     assert(c.cause.kind === 'change' && /CHG-001 \(agent\): SDP → lsp LSP-TP \(secondary\)/.test(c.cause.text), c.cause.text); assert.deepStrictEqual(c.to.lsp.map((x) => x.role), ['secondary', 'secondary']); assert.deepStrictEqual(c.to.nodes, ['ACCESS1-1', 'SR1-ACC1', 'SR1-ACC2', 'ACCESS1-3']);
     lab.sim.applyChange({ type: 'rollback_change', change_id: 'CHG-001' }, 'op'); c = lab.sim.view().pathChanges[0]; assert(c.cause.kind === 'change' && /rollback di CHG-001/.test(c.cause.text) && c.to.lsp[0].role === 'primary');
     const lab2 = new Lab(cfg); lab2.sim.applyChange(sdpAct(undefined, 'sr-isis'), 'op'); const d = lab2.sim.view().pathChanges[0]; assert(d && d.from.transport === 'lsp' && d.to.transport === 'sr-isis'); assert.deepStrictEqual(d.from.nodes, d.to.nodes);
+  });
+  await t('design Smart Grid: pagine, librerie locali e rimandi dall\'intestazione; niente window.__resources (romperebbe le tabelle)', async () => {
+    const { spawn } = require('child_process'), port = 3300 + (process.pid % 50), base = `http://127.0.0.1:${port}`;
+    const root = path.join(__dirname, '..', 'public'), html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    for (const h of ['/design/teleprotezioni.dc.html', '/design/architettura.dc.html', 'https://claude.ai/code/artifact/1e7bd459-6c67-4de3-a428-bf382d54ca2e']) assert(html.includes(`href="${h}"`), h);
+    for (const f of ['teleprotezioni', 'architettura']) {
+      const d = fs.readFileSync(path.join(root, 'design', f + '.dc.html'), 'utf8');
+      assert(!/window\.__resources\s*=/.test(d.replace(/<!--[\s\S]*?-->/g, '')), f + ': __resources disattiva la correzione delle tabelle');
+      for (const v of ['react.production.min.js', 'react-dom.production.min.js', 'babel.min.js']) assert(d.includes(`./vendor/${v}`), f + ' ' + v);
+    }
+    const srv = spawn(process.execPath, ['server.js'], { cwd: path.join(__dirname, '..'), env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', CLAB_EXEC: '0' }, stdio: ['ignore', 'pipe', 'ignore'] });
+    try {
+      await new Promise((ok, ko) => { const to = setTimeout(() => ko(new Error('server non partito')), 8000); srv.stdout.on('data', (d) => { if (String(d).includes('Agentic IP Lab')) { clearTimeout(to); ok(); } }); });
+      const get = (p) => fetch(base + p);
+      for (const [p, ct] of [['/design/teleprotezioni.dc.html', 'text/html'], ['/design/architettura.dc.html', 'text/html'], ['/design/support.js', 'text/javascript'], ['/design/vendor/babel.min.js', 'text/javascript'], ['/design/_ds/modernist-80dd28de-1e9c-4084-b55b-adb84ca57f77/styles.css', 'text/css']]) {
+        const r = await get(p); assert.strictEqual(r.status, 200, p); assert(r.headers.get('content-type').startsWith(ct), p + ' ' + r.headers.get('content-type'));
+      }
+      assert.strictEqual((await get('/design/non-esiste.html')).status, 404);
+      const tr = await new Promise((ok) => require('http').get({ host: '127.0.0.1', port, path: '/design/../server.js' }, (res) => { res.resume(); ok(res.statusCode); }));
+      assert(tr === 403 || tr === 404 || tr === 400, 'traversal: ' + tr);
+    } finally { srv.kill(); }
   });
   for (const [n, r] of results) console.log((r === 'OK' ? '✔' : '✘'), n, r === 'OK' ? '' : r);
   console.log(`\n${results.filter((r) => r[1] === 'OK').length}/${results.length} test superati`);

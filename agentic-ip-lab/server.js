@@ -27,7 +27,7 @@ const agentTimer = setInterval(async () => {
   stepping = false;
 }, 200);
 
-const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.md': 'text/markdown; charset=utf-8' };
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 const body = (req) => new Promise((ok) => { let b = ''; req.on('data', (d) => { b += d; if (b.length > 1e6) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } }); });
 
@@ -60,7 +60,7 @@ http.createServer(async (req, res) => {
     if (req.method === 'GET') {
       const f = path.join(__dirname, 'public', p === '/' ? 'index.html' : p);
       if (!f.startsWith(path.join(__dirname, 'public'))) { res.writeHead(403); return res.end(); }
-      fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); return res.end('non trovato'); } res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); res.end(d); });
+      fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); return res.end('non trovato'); } res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', ...(p.startsWith('/design/') ? { 'cache-control': 'public, max-age=3600' } : {}) }); res.end(d); });
       return;
     }
     json(res, 404, { error: 'non trovato' });

@@ -11,7 +11,7 @@ cp .env.example .env     # una volta: indirizzo, porta, proxy, chiavi (il file .
 node server.js            # http://127.0.0.1:3100 di default; HOST=<ip> (o 0.0.0.0) per esporlo in rete, PORT per la porta (3100 è usata anche dal backend NRSII: PORT=3110)
 node bin/lab.js status    # CLI (altro terminale)
 node bin/headless.js degrade auto   # senza server né browser (scenari: degrade, latency, jitter, cut, bad_change, burst, node)
-npm test                  # 80 test: scenari, coerenza con il lab, driver reale (esecutore finto), endpoint
+npm test                  # 84 test: scenari, coerenza con il lab, driver reale (esecutore finto), endpoint
 node bin/check-lab.js     # confronta config.json con network.yaml del lab in funzione
 ```
 Di default gira un **simulatore** (IS-IS SPF, protezione TI-LFA, telemetria, allarmi): non servono Docker né licenze.
@@ -84,6 +84,14 @@ Una sola pagina (`public/index.html`, nessuna dipendenza), **nello stile della d
 - **Ontologia** con relazioni cliccabili; **registro a schede** (chiamate MCP, eventi, ticket, **lab reale** con i comandi eseguiti).
 - **Accessibilità:** testi ≥ 12 px effettivi, controlli ≥ 40 px, tastiera completa (il focus resta al suo posto a ogni aggiornamento), annunci per lettori di schermo, `prefers-reduced-motion`, mobile senza scroll orizzontale della pagina. Colori dei servizi e degli stati validati su carta e fasce con `validate_palette.py` di dataviz (ΔE ≥ 28, segni ≥ 3:1); `axe-core` WCAG 2.1 AA: 0 violazioni.
 
+## Design della rete Smart Grid (progetto unico)
+Nell'intestazione, accanto allo stato del lab, il blocco **Design Smart Grid** apre le due pagine del design sviluppato a parte, che spiega come funziona una rete Smart Grid:
+- **Teleprotezioni** (`/design/teleprotezioni.dc.html`): evoluzione della rete in 4 fasi, schemi POTT/PUTT/DCB/GOOSE, effetto di ritardo e jitter dell'IP/MPLS, simulatore passo-passo e glossario.
+- **Architettura** (`/design/architettura.dc.html`): catena di potenza e rete di controllo IP/MPLS, servizi (teleprotezione, SCADA, WAMS, AMI, DER, PTP) e pannello dei componenti.
+- **↗ Originale**: il design su claude.ai (privato, serve l'accesso). Dalle pagine locali un rimando riporta al lab, e nella tabella dei servizi l'intento con jitter rimanda al design.
+
+Le pagine sono servite da `public/design/` senza dipendenze di rete: React, ReactDOM e Babel stanno in `public/design/vendor/` (licenza MIT, hash SHA-384 verificati su quelli di `support.js`). **Non definire `window.__resources`** nelle pagine: disattiva la correzione di `support.js` per le tabelle e le righe `<sc-for>` restano vuote. Solo il font Archivo arriva da Google Fonts (offline si usa un font di sistema). Verificato anche da `tests/scenarios.test.js`.
+
 ## Iniezione REALE dei guasti sul lab Smart-Grid
 Quando l'Agentic IP Lab simula un guasto, **il guasto viene iniettato sui router veri** del lab containerlab in funzione. Il simulatore resta il modello e la fonte della telemetria (RX, errori, utilizzo, allarmi); un *riconciliatore* (`lib/drivers/clab.js`) porta i router allo stato del simulatore a ogni cambiamento, quindi segue anche ciò che il simulatore fa da solo (degrado → LOS) e le azioni dell'agente.
 
@@ -93,7 +101,7 @@ Quando l'Agentic IP Lab simula un guasto, **il guasto viene iniettato sui router
 | Nodo spento (`node_down`) | `disable` di tutte le porte del nodo, comprese le SAP verso RTU/SCADA; il management resta su (nessun `docker stop`) |
 | Degrado ottico (`link_degrade`) | perdita di pacchetti crescente (`tc netem`, fino al 20%) sulle interfacce dei due router, poi LOS = porte spente |
 | Aumento di latenza (`latency_up`) | ritardo aggiunto con `tc netem delay` in uscita sulle due porte del link (+3000 ms per verso nello scenario; la coda netem è portata a 100000 pacchetti sopra i 500 ms) |
-| Aumento di jitter (`jitter_up`) | `tc netem delay 0ms Xms` (jitter) sulle due porte; oltre `flexalgo.maxJitterMs` l'interfaccia riceve l'admin-group `high-jitter` (escluso dal Flex-Algo) |
+| Aumento di jitter (`jitter_up`) | `tc netem delay 0ms Xms` (jitter) sulle due porte; oltre `flexalgo.maxJitterMs` l'interfaccia riceve l'admin-group `high-jitter` (inviato come oggetto del contenitore `if-attribute`: la lista diretta veniva rifiutata dal router con «Invalid JSON data type - leaf-list»; da riverificare dal vivo) (escluso dal Flex-Algo) |
 | Ritardo e Flex-Algo | con `latency_up` si aggiorna anche `if-attribute delay static` (µs) delle due interfacce: IS-IS TE lo diffonde e il CSPF degli LSP ricalcola davvero; la riparazione ripristina il valore di base |
 | Azione `set_sdp_transport` | con la configurazione di base (SDP già su LSP) il driver scrive solo le **deviazioni**: `secondary` spegne il `primary` dell'LSP sui due PE; `sr-isis` riporta l'SDP su sr-isis in UNA richiesta atomica (`sr-isis true` + `lsp` tolto); il rollback le annulla. **Non provata sui router veri**: i test usano l'esecutore finto |
 | Picco di traffico SCADA (`congestion`) | `iperf3` UDP SCADA → RTU1 attraverso la VPRN, in scala 1:100 (960 Mbps simulati ≈ 9,6 Mbps, tetto 30); il rate-limit dell'agente riavvia il flusso a un tasso minore |
@@ -101,6 +109,9 @@ Quando l'Agentic IP Lab simula un guasto, **il guasto viene iniettato sui router
 
 **Sicurezza.** Tutto è reversibile e tracciato in `.lab-state.json`: si toccano solo porte, metriche e interfacce cambiate dal driver (una porta già spenta dall'operatore resta com'è). Reset, «Ripara», uscita del server (`SIGINT`/`SIGTERM`, con ripristino prima di uscire) annullano le modifiche; all'avvio il server annulla i residui di un'esecuzione interrotta. Dopo un crash: `node bin/restore-lab.js` (oppure `--force` per riportare a default tutte le porte e metriche della config). Non si esegue mai `docker stop` né `admin save`. La capacità reale del percorso è di pochi Mbps (a 20 Mbps il ricevitore perde il 42%): per questo il traffico è scalato.
 `CLAB_EXEC=0 node server.js` = prova a secco (nessun comando eseguito); il sudo senza password serve per `nsenter`/`tc`. L'intestazione mostra lo stato (`ATTIVO · 2 porte spente`, `PROVA A SECCO`, errori) e la scheda «Lab reale» del registro elenca ogni comando. Verificato dal vivo su L8 (dc1–dc2, collegamento di backup): porte `oper down`, adiacenze IS-IS 2→1, netem 2→8%, metrica 500 sui router, `iperf3` attivo, ripristino completo anche con `SIGTERM`. I test usano un esecutore finto e non toccano il lab.
+
+## Ripristino dopo la riparazione
+Un change dell'agente serve finché dura il guasto che lo ha motivato (SDP sullo standby con il primario dell'LSP in `admin-state disable`, metrica IS-IS, limite di banda). Quando il guasto è **riparato** (chip «Ripara», `clear`, Reset non conta) e resta tale per `agent.revertAfterTicks` secondi (3), l'agente apre un incidente **«Ripristino: annullo CHG-xxx dopo la riparazione»** e fa il rollback del change: passa da digital twin e guardrail come ogni azione, con «Auto» procede, con «Proponi» attende l'approvazione, con «Osserva» non c'è nulla da annullare. Sul lab reale il driver riaccende il percorso primario (`admin-state enable`) su entrambi i PE. Vale per degrado ottico, latenza (standby statico), limite di banda del picco SCADA; con latenza e jitter risolti dalla rete (nessun change dell'agente) non c'è nulla da annullare. Se il guasto è ancora presente il ripristino non parte, anche se il change ha già abbassato il sintomo sotto soglia.
 
 ## Percorso degli LSP: reale o simulato
 Con il lab reale (`CLAB_EXEC=1`) il driver **legge ogni 5 s gli hop effettivi** dei due LSP dai router (gNMI: `lsp[...]/oper-state`, `active-path` e `actual-route-hop-list`, collegata dall'indice `ar-hop-list-index`) e il simulatore li adotta: percorso, latenza e SLA mostrati dalla dashboard sono quelli del lab, non un'ipotesi. Un cambio di percorso compare solo se il router lo fa davvero (causa «il router ha cambiato il percorso dell'LSP»). Se il CSPF a ritardo minimo sceglierebbe un altro percorso ma il router non ha ricalcolato, la barra LSP lo dice («il router NON ha ricalcolato»: manca un innesco, fase `trigger`). Se un LSP è down sul router, l'SDP e il servizio risultano giù. Etichette: «percorso LETTO DAL ROUTER» oppure «percorso SIMULATO» (prova a secco, o router non letti). Senza innesco configurato il simulatore, in modalità reale, **non** inventa più il ricalcolo dopo `reoptS`.

@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Librerie servite in locale (vendor/: stesse versioni del runtime, integrità verificata al download): il design funziona anche senza Internet.
+     NON definire window.__resources: disattiverebbe la rilettura del testo della pagina che il runtime usa per correggere il parsing delle tabelle. -->
+<script src="./vendor/react.production.min.js"></script>
+<script src="./vendor/react-dom.production.min.js"></script>
+<script src="./vendor/babel.min.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/modernist-80dd28de-1e9c-4084-b55b-adb84ca57f77/styles.css">
+<script src="_ds/modernist-80dd28de-1e9c-4084-b55b-adb84ca57f77/_ds_bundle.js"></script>
+<style>body{margin:0;background:var(--color-bg)} a{color:var(--color-accent-700)} a:hover{color:var(--color-accent)} @keyframes ipflow{to{stroke-dashoffset:-40}} @keyframes ippulse{50%{opacity:.35}}</style>
+</helmet>
+<div style="min-height:100vh;background:var(--color-bg);color:var(--color-text);font-family:var(--font-body)">
+  <header style="border-bottom:2px solid var(--color-text);">
+    <div style="max-width:1320px;margin:0 auto;padding:var(--space-6) var(--space-6) 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-4);align-items:end">
+      <div>
+        <a href="/" style="font-size:13px;font-weight:600">← Agentic IP Lab</a>
+        <div style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent-700);font-weight:600;margin-top:var(--space-2)">Laboratorio didattico</div>
+        <h1 style="margin:var(--space-1) 0 var(--space-4);font-size:clamp(28px,4vw,42px)">Smart Grid e teleprotezioni su IP/MPLS</h1>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:var(--space-1);padding-bottom:var(--space-4);font-size:12px"><a href="architettura.dc.html" style="font-weight:600;font-size:13px">Architettura completa →</a><span style="color:var(--color-neutral-700)">Valori indicativi, a scopo didattico</span></div>
+    </div>
+    <nav style="max-width:1320px;margin:0 auto;padding:0 var(--space-6);display:flex;flex-wrap:wrap;gap:0">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="3">
+        <button onClick="{{ t.on }}" style="cursor:pointer;font-family:var(--font-heading);font-weight:800;font-size:14px;text-align:left;padding:var(--space-3) var(--space-6) var(--space-3) 0;margin-right:var(--space-4);white-space:nowrap;background:transparent;border:0;border-bottom:4px solid {{ t.bar }};color:{{ t.fg }};display:flex;gap:var(--space-2)"><span style="color:var(--color-accent-700)">{{ t.n }}</span><span>{{ t.label }}</span></button>
+      </sc-for>
+    </nav>
+  </header>
+
+  <main style="max-width:1320px;margin:0 auto;padding:var(--space-6)">
+
+    <sc-if value="{{ isTab0 }}" hint-placeholder-val="{{ true }}">
+      <section data-screen-label="01 Evoluzione">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));border-top:2px solid var(--color-text);border-left:2px solid var(--color-text)">
+          <sc-for list="{{ phaseCells }}" as="p" hint-placeholder-count="4">
+            <button onClick="{{ p.on }}" style="cursor:pointer;text-align:left;font-family:var(--font-body);padding:var(--space-4);border:0;border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text);background:{{ p.bg }};color:{{ p.fg }};display:flex;flex-direction:column;gap:var(--space-2);min-height:150px">
+              <span style="font-size:12px;font-weight:600;letter-spacing:.08em">FASE {{ p.n }} · {{ p.years }}</span>
+              <span style="font-family:var(--font-heading);font-weight:800;font-size:20px;line-height:1.15">{{ p.name }}</span>
+              <span style="font-size:13px;line-height:1.4;margin-top:auto">{{ p.short }}</span>
+            </button>
+          </sc-for>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:var(--space-8);margin-top:var(--space-8)">
+          <div>
+            <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--color-accent-700)">Fase {{ phase.n }} · {{ phase.years }}</div>
+            <h2 style="margin:var(--space-2) 0 var(--space-4)">{{ phase.name }}</h2>
+            <p style="font-size:16px;line-height:1.6;text-wrap:pretty;max-width:60ch">{{ phase.desc }}</p>
+            <div style="border-top:2px solid var(--color-text);margin-top:var(--space-6);padding-top:var(--space-4)">
+              <h5 style="margin-bottom:var(--space-2)">Cosa cambia per le teleprotezioni</h5>
+              <p style="font-size:15px;line-height:1.6;text-wrap:pretty;max-width:60ch">{{ phase.tp }}</p>
+            </div>
+          </div>
+          <div style="overflow-x:auto">
+            <table class="table" style="width:100%;border-collapse:collapse;font-size:14px">
+              <tbody>
+                <sc-for list="{{ phaseRows }}" as="r" hint-placeholder-count="6">
+                  <tr style="border-bottom:1px solid var(--color-divider)">
+                    <th style="text-align:left;vertical-align:top;padding:var(--space-3) var(--space-4) var(--space-3) 0;width:34%;font-weight:600;color:var(--color-neutral-700)">{{ r.k }}</th>
+                    <td style="padding:var(--space-3) 0;vertical-align:top">{{ r.v }}</td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div style="margin-top:var(--space-8);border-top:2px solid var(--color-text);padding-top:var(--space-4)">
+          <h5 style="margin-bottom:var(--space-4)">Direzione dei flussi di energia</h5>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0;border-left:2px solid var(--color-text)">
+            <sc-for list="{{ flowCells }}" as="f" hint-placeholder-count="4">
+              <div style="padding:var(--space-3) var(--space-4);border-right:2px solid var(--color-text);background:{{ f.bg }};display:flex;flex-direction:column;gap:var(--space-1)">
+                <span style="font-size:12px;color:var(--color-neutral-700)">{{ f.n }}</span>
+                <span style="font-family:var(--font-heading);font-weight:800;font-size:18px">{{ f.flow }}</span>
+                <span style="font-size:13px">{{ f.note }}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ isTab1 }}" hint-placeholder-val="{{ false }}">
+      <section data-screen-label="02 Teleprotezioni">
+        <p style="font-size:16px;line-height:1.6;max-width:72ch;text-wrap:pretty;margin-bottom:var(--space-6)">La protezione distanziometrica (21) misura l’impedenza vista dal relè e la confronta con zone di intervento. La zona 1 copre circa l’80% della linea e scatta subito; un guasto nel tratto finale cade in zona 2 e viene eliminato solo dopo circa 400 ms. La teleprotezione scambia un segnale tra i due estremi per eliminare anche quei guasti in pochi cicli.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));border-top:2px solid var(--color-text);border-left:2px solid var(--color-text)">
+          <sc-for list="{{ schemes }}" as="s" hint-placeholder-count="4">
+            <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text);display:flex;flex-direction:column;gap:var(--space-3)">
+              <div style="display:flex;gap:var(--space-2);align-items:center"><span class="tag tag-accent">{{ s.code }}</span></div>
+              <h4 style="margin:0">{{ s.name }}</h4>
+              <p style="font-size:14px;line-height:1.55;margin:0;text-wrap:pretty">{{ s.how }}</p>
+              <div style="border-top:1px solid var(--color-divider);padding-top:var(--space-2);font-size:13px;display:grid;gap:var(--space-2)">
+                <div><b>Trasmette:</b> {{ s.tx }}</div>
+                <div><b>Requisito canale:</b> {{ s.req }}</div>
+                <div><b>Se il canale si guasta:</b> {{ s.risk }}</div>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));border-left:2px solid var(--color-text);margin-top:var(--space-8)">
+          <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-top:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+            <h6 style="margin-bottom:var(--space-2)">Schemi a consenso · POTT, PUTT</h6>
+            <p style="margin:0;font-size:14px;line-height:1.55">Privilegiano la <b>sicurezza</b>: senza segnale il relè non accelera. Un canale guasto o lento ritarda lo scatto, ma non apre mai una linea sana.</p>
+          </div>
+          <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-top:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+            <h6 style="margin-bottom:var(--space-2)">Schemi a blocco · DCB</h6>
+            <p style="margin:0;font-size:14px;line-height:1.55">Privilegiano l’<b>affidabilità</b>: il relè scatta salvo ricevere un blocco. Un guasto interno viene eliminato anche a canale interrotto, ma un blocco perso o arrivato tardi apre la linea per un guasto esterno.</p>
+          </div>
+        </div>
+
+        <section style="margin-top:var(--space-8);border-top:2px solid var(--color-text);padding-top:var(--space-4)">
+          <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--color-accent-700)">Intervento intempestivo</div>
+          <h3 style="margin:var(--space-1) 0 var(--space-3);text-wrap:pretty">Quando un ritardo della rete IP/MPLS apre una linea sana</h3>
+          <p style="font-size:16px;line-height:1.6;max-width:80ch;text-wrap:pretty;margin:0 0 var(--space-4)">Si parla di intervento intempestivo quando una protezione apre una linea che non ha alcun guasto. La rete di telecomunicazione può provocarlo in due casi tipici: negli schemi a blocco, quando il segnale “non scattare” arriva dopo il timer di coordinamento; nella differenziale di linea, quando i ritardi diversi nei due versi (asimmetria) fanno apparire una corrente di guasto che non esiste. Negli schemi a consenso questo non accade: un ritardo li rende solo più lenti.</p>
+          <div style="border:2px solid var(--color-text);background:var(--color-neutral-100);margin-bottom:var(--space-4)">
+            <div style="display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;justify-content:space-between;padding:var(--space-2) var(--space-3);border-bottom:2px solid var(--color-text)">
+              <span style="font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase">Animazione · {{ ipv.t }}</span>
+              <div style="display:flex;gap:var(--space-2)">
+                <button class="btn btn-secondary" onClick="{{ ipPrev }}">Indietro</button>
+                <button class="btn btn-primary" onClick="{{ ipToggle }}" style="min-width:96px;justify-content:flex-start">{{ ipPlayLabel }}</button>
+                <button class="btn btn-secondary" onClick="{{ ipNext }}">Avanti</button>
+              </div>
+            </div>
+            <svg viewBox="0 0 900 340" style="display:block;width:100%;height:auto;font-family:var(--font-body)">
+              <rect x="20" y="130" width="120" height="80" style="fill:var(--color-text)"></rect>
+              <text x="32" y="164" style="font-size:16px;font-weight:800;fill:var(--color-bg)">Centrali</text>
+              <text x="32" y="186" style="font-size:13px;fill:var(--color-bg)">e importazioni</text>
+              <line x1="160" y1="70" x2="160" y2="290" style="stroke:var(--color-text);stroke-width:6"></line>
+              <line x1="140" y1="170" x2="160" y2="170" style="stroke:var(--color-text);stroke-width:4"></line>
+              <line x1="740" y1="70" x2="740" y2="290" style="stroke:var(--color-text);stroke-width:6"></line>
+              <line x1="740" y1="170" x2="750" y2="170" style="stroke:var(--color-text);stroke-width:4"></line>
+              {{ ipScene }}
+            </svg>
+            <div style="padding:var(--space-3) var(--space-4);border-top:2px solid var(--color-text);background:var(--color-bg)">
+              <p style="margin:0;font-size:15px;line-height:1.55;text-wrap:pretty">{{ ipv.d }}</p>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));border-top:2px solid var(--color-text);border-left:2px solid var(--color-text)">
+            <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text);background:{{ ipc.c01 }};transition:background .3s">
+              <div style="font-family:var(--font-heading);font-weight:800;font-size:28px;color:var(--color-accent-700)">01</div>
+              <h5 style="margin:var(--space-2) 0">La potenza cambia strada</h5>
+              <p style="margin:0;font-size:14px;line-height:1.55">Aperta la linea, l’energia che trasportava si ridistribuisce subito sulle linee parallele, secondo le leggi della rete e non secondo una scelta dell’operatore.</p>
+            </div>
+            <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text);background:{{ ipc.c02 }};transition:background .3s">
+              <div style="font-family:var(--font-heading);font-weight:800;font-size:28px;color:var(--color-accent-700)">02</div>
+              <h5 style="margin:var(--space-2) 0">Sovraccarico delle linee vicine</h5>
+              <p style="margin:0;font-size:14px;line-height:1.55">Se le linee parallele erano già cariche, superano la loro portata. I conduttori si scaldano, si allungano e si avvicinano a terra o alla vegetazione: le loro protezioni possono intervenire a loro volta.</p>
+            </div>
+            <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text);background:{{ ipc.c03 }};transition:background .3s">
+              <div style="font-family:var(--font-heading);font-weight:800;font-size:28px;color:var(--color-accent-700)">03</div>
+              <h5 style="margin:var(--space-2) 0">Effetto cascata</h5>
+              <p style="margin:0;font-size:14px;line-height:1.55">Ogni nuovo scatto concentra ancora più potenza sulle linee rimaste. In pochi minuti un’area può separarsi dal resto della rete: è il meccanismo alla base di molti blackout estesi.</p>
+            </div>
+            <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text);background:{{ ipc.c04 }};transition:background .3s">
+              <div style="font-family:var(--font-heading);font-weight:800;font-size:28px;color:var(--color-accent-700)">04</div>
+              <h5 style="margin:var(--space-2) 0">Tensione e generazione</h5>
+              <p style="margin:0;font-size:14px;line-height:1.55">Con meno linee la tensione cala nelle zone più lontane dalle centrali. Gli impianti rinnovabili e le centrali collegate alla linea aperta possono restare isolati e dover ridurre o interrompere la produzione.</p>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));border-left:2px solid var(--color-text)">
+            <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+              <h6 style="margin-bottom:var(--space-2)">Perdita della sicurezza N-1</h6>
+              <p style="margin:0;font-size:14px;line-height:1.55">La rete è esercita in modo da sopportare la perdita di un qualsiasi elemento. Una linea aperta senza motivo consuma questo margine: se ora si verifica un guasto vero, la rete non ha più riserve.</p>
+            </div>
+            <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+              <h6 style="margin-bottom:var(--space-2)">Costi e ripristino</h6>
+              <p style="margin:0;font-size:14px;line-height:1.55">L’operatore deve ridispacciare le centrali per alleviare i sovraccarichi, con costi di mercato. Prima di richiudere la linea va capito perché è scattata: senza guasto evidente, l’indagine coinvolge anche la rete di telecomunicazione.</p>
+            </div>
+            <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text);background:var(--color-accent-100)">
+              <h6 style="margin-bottom:var(--space-2)">Come si previene</h6>
+              <p style="margin:0;font-size:14px;line-height:1.55">Priorità massima per il traffico di teleprotezione, percorsi co-routed con ritardo garantito, Fast Reroute rapido, supervisione continua del ritardo del canale e, per gli schemi a blocco, timer tarati sul ritardo peggiore della rete.</p>
+            </div>
+          </div>
+          <p style="margin:var(--space-3) 0 0;font-size:14px">Prova il caso nel simulatore: schema “A blocco (DCB)”, evento “Jitter elevato” o “Latenza eccessiva”, guasto esterno oltre B.</p>
+        </section>
+
+        <h3 style="margin:var(--space-8) 0 var(--space-4)">Mappatura sulla rete IP/MPLS</h3>
+        <div style="overflow-x:auto;border-top:2px solid var(--color-text)">
+          <table class="table" style="width:100%;border-collapse:collapse;font-size:14px;min-width:720px">
+            <thead>
+              <tr style="border-bottom:2px solid var(--color-text)">
+                <th style="text-align:left;padding:var(--space-3) var(--space-3) var(--space-3) 0">Aspetto</th>
+                <th style="text-align:left;padding:var(--space-3)">Soluzione IP/MPLS</th>
+                <th style="text-align:left;padding:var(--space-3)">Perché serve alla protezione</th>
+              </tr>
+            </thead>
+            <tbody>
+              <sc-for list="{{ mapping }}" as="m" hint-placeholder-count="6">
+                <tr style="border-bottom:1px solid var(--color-divider)">
+                  <td style="padding:var(--space-3) var(--space-3) var(--space-3) 0;font-weight:600;vertical-align:top">{{ m.a }}</td>
+                  <td style="padding:var(--space-3);vertical-align:top">{{ m.s }}</td>
+                  <td style="padding:var(--space-3);vertical-align:top">{{ m.w }}</td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:12px;color:var(--color-neutral-700);margin-top:var(--space-3)">Riferimenti: IEC 60834-1 (prestazioni delle teleprotezioni), IEC 61850-90-1 e -90-5 (comunicazione tra stazioni, R-GOOSE), IEC 61850-90-12 (reti WAN per sistemi elettrici), IEC 62351 (sicurezza).</p>
+      </section>
+    </sc-if>
+
+    <sc-if value="{{ isTab2 }}" hint-placeholder-val="{{ false }}">
+      <section data-screen-label="03 Simulatore">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:0;border-top:2px solid var(--color-text);border-left:2px solid var(--color-text)">
+          <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+            <h6 style="margin-bottom:var(--space-3)">1 · Schema di teleprotezione</h6>
+            <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+              <sc-for list="{{ schemeOpts }}" as="o" hint-placeholder-count="4">
+                <button onClick="{{ o.on }}" style="cursor:pointer;text-align:left;font-family:var(--font-body);font-size:14px;padding:var(--space-2) var(--space-3);border:2px solid var(--color-text);background:{{ o.bg }};color:{{ o.fg }};display:flex;flex-direction:column;gap:2px"><span style="font-weight:800">{{ o.label }}</span><span style="font-size:12px">{{ o.sub }}</span></button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+            <h6 style="margin-bottom:var(--space-3)">2 · Evento sulla rete IP/MPLS</h6>
+            <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+              <sc-for list="{{ telOpts }}" as="o" hint-placeholder-count="6">
+                <button onClick="{{ o.on }}" style="cursor:pointer;text-align:left;font-family:var(--font-body);font-size:14px;padding:var(--space-2) var(--space-3);border:2px solid var(--color-text);background:{{ o.bg }};color:{{ o.fg }}">{{ o.label }}</button>
+              </sc-for>
+            </div>
+            <label style="display:flex;gap:var(--space-2);align-items:center;margin-top:var(--space-4);font-size:13px;cursor:pointer">
+              <input type="checkbox" checked="{{ sym }}" onChange="{{ toggleSym }}" style="accent-color:var(--color-accent);width:16px;height:16px">
+              Andata e ritorno sullo stesso percorso (LSP co-routed)
+            </label>
+          </div>
+          <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+            <h6 style="margin-bottom:var(--space-3)">3 · Condizione della rete elettrica</h6>
+            <div style="display:flex;flex-direction:column;gap:var(--space-2)">
+              <sc-for list="{{ elecOpts }}" as="o" hint-placeholder-count="3">
+                <button onClick="{{ o.on }}" style="cursor:pointer;text-align:left;font-family:var(--font-body);font-size:14px;padding:var(--space-2) var(--space-3);border:2px solid var(--color-text);background:{{ o.bg }};color:{{ o.fg }}">{{ o.label }}</button>
+              </sc-for>
+            </div>
+            <p style="font-size:12px;color:var(--color-neutral-700);margin:var(--space-3) 0 0">Guasto elettrico ed evento di rete avvengono nello stesso istante (caso peggiore).</p>
+          </div>
+        </div>
+
+        <div style="margin-top:var(--space-6);border:2px solid var(--color-text);background:var(--color-bg)">
+          <div style="padding:var(--space-4);border-bottom:2px solid var(--color-text)">
+            <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--color-accent-700)">Come funziona lo schema scelto · {{ how.code }}</div>
+            <h3 style="margin:var(--space-1) 0 var(--space-2);text-wrap:pretty">{{ how.rule }}</h3>
+            <p style="margin:0;font-size:15px;line-height:1.55;max-width:80ch;text-wrap:pretty">{{ how.intro }}</p>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))">
+            <sc-for list="{{ how.steps }}" as="st" hint-placeholder-count="3">
+              <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text);margin-right:-2px">
+                <div style="font-family:var(--font-heading);font-weight:800;font-size:24px;color:var(--color-accent-700)">{{ st.n }}</div>
+                <p style="margin:var(--space-1) 0 0;font-size:14px;line-height:1.55">{{ st.t }}</p>
+              </div>
+            </sc-for>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))">
+            <div style="padding:var(--space-3) var(--space-4);border-right:2px solid var(--color-text);margin-right:-2px;font-size:14px;line-height:1.5"><b>Punto forte:</b> {{ how.pro }}</div>
+            <div style="padding:var(--space-3) var(--space-4);font-size:14px;line-height:1.5;background:var(--color-accent-100)"><b>Punto debole:</b> {{ how.con }}</div>
+          </div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center;margin-top:var(--space-6)">
+          <button class="btn btn-secondary" onClick="{{ reset }}">Inizio</button>
+          <button class="btn btn-secondary" onClick="{{ prev }}">Indietro</button>
+          <button class="btn btn-primary" onClick="{{ togglePlay }}" style="min-width:120px;justify-content:flex-start">{{ playLabel }}</button>
+          <button class="btn btn-secondary" onClick="{{ next }}">Avanti</button>
+          <span style="font-size:13px;color:var(--color-neutral-700);margin-left:var(--space-2)">{{ stepLabel }}</span>
+        </div>
+        <div style="position:relative;height:34px;margin-top:var(--space-3);border-bottom:2px solid var(--color-text)">
+          <sc-for list="{{ ticks }}" as="k">
+            <div style="position:absolute;bottom:0;left:{{ k.left }};width:2px;height:{{ k.h }};background:{{ k.c }}"></div>
+          </sc-for>
+          <div style="position:absolute;bottom:0;left:{{ cursorLeft }};width:4px;height:30px;background:var(--color-accent);transition:left .4s"></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--color-neutral-700);margin-top:4px"><span>0 ms</span><span>{{ tMax }}</span></div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:var(--space-6);margin-top:var(--space-4)">
+          <div style="border:2px solid var(--color-text);background:var(--color-neutral-100)">
+            <div style="display:flex;justify-content:space-between;gap:var(--space-3);padding:var(--space-2) var(--space-3);border-bottom:2px solid var(--color-text);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase">
+              <span>Rete elettrica 380 kV</span><span style="color:var(--color-accent-700)">{{ clock }}</span>
+            </div>
+            <svg viewBox="0 0 900 430" style="display:block;width:100%;height:auto;font-family:var(--font-body)">
+              <line x1="0" y1="80" x2="40" y2="80" style="stroke:var(--color-text);stroke-width:3"></line>
+              <rect x="40" y="50" width="90" height="60" style="fill:var(--color-bg);stroke:var(--color-text);stroke-width:2"></rect>
+              <text x="85" y="85" style="font-size:15px;font-weight:800;text-anchor:middle;fill:var(--color-text)">Staz. A</text>
+              <line x1="130" y1="80" x2="770" y2="80" style="stroke:{{ g.line }};stroke-width:4;stroke-dasharray:{{ g.lineDash }}"></line>
+              <rect x="770" y="50" width="90" height="60" style="fill:var(--color-bg);stroke:var(--color-text);stroke-width:2"></rect>
+              <text x="815" y="85" style="font-size:15px;font-weight:800;text-anchor:middle;fill:var(--color-text)">Staz. B</text>
+              <line x1="860" y1="80" x2="900" y2="80" style="stroke:{{ g.lineC }};stroke-width:3"></line>
+              <text x="895" y="70" style="font-size:12px;text-anchor:end;fill:var(--color-neutral-700)">→ C</text>
+              <line x1="130" y1="128" x2="{{ g.z1x }}" y2="128" style="stroke:var(--color-neutral-600);stroke-width:2"></line>
+              <text x="134" y="144" style="font-size:11px;fill:var(--color-neutral-700)">Zona 1 di A (80%)</text>
+              <line x1="{{ g.z1x }}" y1="128" x2="890" y2="128" style="stroke:var(--color-neutral-400);stroke-width:2;stroke-dasharray:5 4"></line>
+              <text x="{{ g.z2t }}" y="144" style="font-size:11px;fill:var(--color-neutral-700)">Zona 2 di A (120%)</text>
+              <rect x="146" y="68" width="24" height="24" style="fill:{{ g.cbA }};stroke:var(--color-text);stroke-width:2"></rect>
+              
+              <rect x="730" y="68" width="24" height="24" style="fill:{{ g.cbB }};stroke:var(--color-text);stroke-width:2"></rect>
+              
+              <text x="450" y="70" style="font-size:12px;text-anchor:middle;fill:var(--color-neutral-700)">Linea A–B</text>
+              <circle cx="{{ g.fx }}" cy="80" r="{{ g.fr }}" style="fill:{{ g.fc }};stroke:var(--color-bg);stroke-width:2"></circle>
+              
+              <rect x="45" y="158" width="80" height="36" style="fill:{{ g.rA }};stroke:var(--color-text);stroke-width:2"></rect>
+              <text x="85" y="181" style="font-size:13px;font-weight:600;text-anchor:middle;fill:var(--color-text)">Relè A</text>
+              <rect x="775" y="158" width="80" height="36" style="fill:{{ g.rB }};stroke:var(--color-text);stroke-width:2"></rect>
+              <text x="815" y="181" style="font-size:13px;font-weight:600;text-anchor:middle;fill:var(--color-text)">Relè B</text>
+              <line x1="85" y1="110" x2="85" y2="158" style="stroke:var(--color-neutral-600);stroke-width:1.5;stroke-dasharray:3 3"></line>
+              <line x1="815" y1="110" x2="815" y2="158" style="stroke:var(--color-neutral-600);stroke-width:1.5;stroke-dasharray:3 3"></line>
+              <line x1="85" y1="194" x2="85" y2="250" style="stroke:var(--color-neutral-600);stroke-width:1.5;stroke-dasharray:3 3"></line>
+              <line x1="815" y1="194" x2="815" y2="250" style="stroke:var(--color-neutral-600);stroke-width:1.5;stroke-dasharray:3 3"></line>
+              <line x1="0" y1="215" x2="900" y2="215" style="stroke:var(--color-text);stroke-width:2"></line>
+              <text x="10" y="236" style="font-size:12px;font-weight:600;letter-spacing:.06em;fill:var(--color-text)">RETE IP/MPLS</text>
+              <sc-for list="{{ g.links }}" as="l">
+                <line x1="{{ l.x1 }}" y1="{{ l.y1 }}" x2="{{ l.x2 }}" y2="{{ l.y2 }}" style="stroke:{{ l.c }};stroke-width:{{ l.w }};stroke-dasharray:{{ l.d }}"></line>
+              </sc-for>
+              <sc-for list="{{ g.nodes }}" as="n">
+                <rect x="{{ n.x }}" y="{{ n.y }}" width="64" height="30" style="fill:{{ n.bg }};stroke:{{ n.st }};stroke-width:2"></rect>
+              </sc-for>
+              {{ svgLabels }}
+              {{ packet }}
+            </svg>
+            <div style="display:flex;flex-wrap:wrap;gap:var(--space-4);padding:var(--space-2) var(--space-3);border-top:2px solid var(--color-text);font-size:12px">
+              <span style="display:flex;gap:6px;align-items:center"><span style="width:22px;height:4px;background:var(--color-accent)"></span>Percorso attivo</span>
+              <span style="display:flex;gap:6px;align-items:center"><span style="width:22px;height:0;border-top:3px dashed var(--color-text)"></span>Solo verso B→A</span>
+              <span style="display:flex;gap:6px;align-items:center"><span style="width:22px;height:0;border-top:3px dotted var(--color-neutral-500)"></span>Link guasto</span>
+              <span style="display:flex;gap:6px;align-items:center"><span style="width:12px;height:12px;background:var(--color-accent);border-radius:50%"></span>Segnale di teleprotezione</span>
+              <span style="display:flex;gap:6px;align-items:center"><span style="width:12px;height:12px;background:var(--color-text)"></span>Interruttore chiuso</span>
+              <span style="display:flex;gap:6px;align-items:center"><span style="width:12px;height:12px;border:2px solid var(--color-text)"></span>Aperto</span>
+            </div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:var(--space-4)">
+            <div style="border:2px solid var(--color-text);padding:var(--space-4);background:var(--color-bg);min-height:170px">
+              <div style="display:flex;gap:var(--space-2);align-items:center;flex-wrap:wrap">
+                <span style="font-family:var(--font-heading);font-weight:800;font-size:22px;color:var(--color-accent-700)">{{ cur.t }}</span>
+                <span class="{{ cur.cls }}">{{ cur.who }}</span>
+              </div>
+              <h4 style="margin:var(--space-2) 0;text-wrap:pretty">{{ cur.txt }}</h4>
+              <p style="margin:0;font-size:15px;line-height:1.55;text-wrap:pretty">{{ cur.exp }}</p>
+            </div>
+            <div style="border:2px solid var(--color-text);padding:var(--space-4);background:{{ v.bg }};color:{{ v.fg }}">
+              <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:600">Esito</div>
+              <h3 style="margin:var(--space-1) 0 var(--space-2)">{{ v.title }}</h3>
+              <p style="margin:0;font-size:14px;line-height:1.55;text-wrap:pretty">{{ v.text }}</p>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));border-top:2px solid var(--color-text);border-left:2px solid var(--color-text)">
+              <sc-for list="{{ metrics }}" as="m" hint-placeholder-count="4">
+                <div style="padding:var(--space-3);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text);background:{{ m.bg }}">
+                  <div style="font-size:12px;color:var(--color-neutral-700)">{{ m.k }}</div>
+                  <div style="font-family:var(--font-heading);font-weight:800;font-size:22px;line-height:1.2">{{ m.v }}</div>
+                  <div style="font-size:11px;color:var(--color-neutral-700)">{{ m.lim }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </div>
+
+        <div style="margin-top:var(--space-6);border-top:2px solid var(--color-text)">
+          <h5 style="margin:var(--space-3) 0">Sequenza degli eventi</h5>
+          <div style="overflow-x:auto">
+            <table class="table" style="width:100%;border-collapse:collapse;font-size:14px;min-width:560px">
+              <tbody>
+                <sc-for list="{{ events }}" as="e" hint-placeholder-count="5">
+                  <tr onClick="{{ e.on }}" style="cursor:pointer;border-bottom:1px solid var(--color-divider);background:{{ e.bg }};color:{{ e.fg }}">
+                    <td style="padding:var(--space-2) var(--space-3);width:90px;font-weight:800;font-variant-numeric:tabular-nums;vertical-align:top">{{ e.t }}</td>
+                    <td style="padding:var(--space-2) var(--space-3);width:120px;vertical-align:top"><span class="{{ e.cls }}">{{ e.who }}</span></td>
+                    <td style="padding:var(--space-2) var(--space-3) var(--space-2) 0;vertical-align:top">{{ e.txt }}</td>
+                  </tr>
+                </sc-for>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      
+        <div style="margin-top:var(--space-8);border-top:2px solid var(--color-text);padding-top:var(--space-3)">
+          <h5 style="margin:0 0 var(--space-1)">Glossario</h5>
+          <p style="margin:0 0 var(--space-3);font-size:12px;color:var(--color-neutral-700)">Terminologia e tarature di riferimento: <a href="https://download.terna.it/terna/0000/0105/21.PDF" target="_blank">Terna, Guida Tecnica Allegato A.4 – Criteri generali di protezione delle reti ≥ 110 kV</a>.</p>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));border-top:2px solid var(--color-text);border-left:2px solid var(--color-text)">
+            <sc-for list="{{ glossary }}" as="w" hint-placeholder-count="12">
+              <div style="padding:var(--space-3);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+                <div style="font-weight:800;font-size:14px">{{ w.k }}</div>
+                <div style="font-size:13px;line-height:1.5;margin-top:2px">{{ w.v }}</div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </section>
+    </sc-if>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;startTab&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;0&quot;,&quot;1&quot;,&quot;2&quot;],&quot;default&quot;:&quot;0&quot;,&quot;tsType&quot;:&quot;string&quot;},&quot;frrTime&quot;:{&quot;editor&quot;:&quot;range&quot;,&quot;min&quot;:10,&quot;max&quot;:200,&quot;step&quot;:5,&quot;unit&quot;:&quot;ms&quot;,&quot;default&quot;:30,&quot;tsType&quot;:&quot;number&quot;}}">
+const PHASES = [
+  { n: 1, years: '1970–1995', name: 'Automazione e SCADA', short: 'Telecontrollo e centri di controllo.',
+    desc: 'Le stazioni sono collegate a centri di controllo tramite RTU e sistemi SCADA: misure e comandi viaggiano a distanza. Nascono i sistemi di gestione dell’energia (EMS) per il dispacciamento. La produzione resta concentrata in grandi centrali.',
+    tp: 'Arrivano i relè statici ed elettronici. I segnali di consenso e di blocco viaggiano su onde convogliate, ponti radio o multiplexer PDH: canali dedicati con ritardi fissi e prevedibili.',
+    rows: ['Centrali di grande taglia', 'Unidirezionali', 'Telecontrollo SCADA centralizzato', 'Statiche / elettroniche', 'Onde convogliate, PDH, ponti radio', 'Consumatore passivo'],
+    flow: 'Generazione → Utente', note: 'Osservabilità dal centro di controllo' },
+  { n: 2, years: '1995–2010', name: 'Digitalizzazione', short: 'Relè numerici, fibra OPGW, IEC 61850.',
+    desc: 'I relè diventano numerici e comunicano. La fibra ottica nelle funi di guardia (OPGW) porta capacità elevata lungo le linee. La norma IEC 61850 (2004) uniforma i dati di stazione e introduce i messaggi GOOSE; compaiono le PMU per misure sincronizzate.',
+    tp: 'Le teleprotezioni viaggiano su reti SDH: circuiti a percorso fisso, ritardo costante e uguale nei due versi. Dentro la stazione i contatti cablati vengono sostituiti da messaggi GOOSE.',
+    rows: ['Centrali + prime rinnovabili', 'Prevalentemente unidirezionali', 'SCADA/EMS, automazione di stazione', 'Numeriche, IEC 61850', 'SDH su fibra OPGW', 'Inizio liberalizzazione'],
+    flow: 'Generazione → Utente', note: 'Più dati, stessa direzione' },
+  { n: 3, years: '2010–oggi', name: 'Smart Grid', short: 'Rinnovabili distribuite, prosumer, flussi bidirezionali.',
+    desc: 'Fotovoltaico ed eolico sono connessi anche in media e bassa tensione; l’utente diventa prosumer. I flussi cambiano direzione durante la giornata, i contatori sono intelligenti e la rete deve essere osservata e regolata in tempo reale.',
+    tp: 'Gli operatori migrano da SDH a reti a pacchetto IP/MPLS. I segnali di teleprotezione viaggiano su pseudowire o come R-GOOSE con QoS prioritaria: il percorso non è più fisso per natura, e latenza, jitter e comportamento dopo un guasto di rete vanno progettati.',
+    rows: ['Rinnovabili distribuite, inverter', 'Bidirezionali, variabili', 'Distribuito, automatico, dati in tempo reale', 'Numeriche, adattive, GOOSE tra stazioni', 'IP/MPLS, MPLS-TP, pseudowire', 'Prosumer, smart meter'],
+    flow: 'Generazione ⇄ Utente', note: 'I flussi si invertono nella giornata' },
+  { n: 4, years: '2025 →', name: 'Rete futura', short: 'Microgrid, accumuli, veicoli elettrici.',
+    desc: 'Microgrid in grado di funzionare in isola, accumuli diffusi, veicoli elettrici che restituiscono energia alla rete (V2G). Gemelli digitali e automazione adattiva coordinano migliaia di risorse.',
+    tp: 'Gli inverter limitano la corrente di guasto: le zone della distanziometrica devono adattarsi allo stato della rete. Servono sincronizzazione precisa (PTP IEEE 1588), segmentazione e sicurezza informatica (IEC 62351) su reti condivise.',
+    rows: ['Rinnovabili, accumuli, V2G', 'Multi-direzionali', 'Gerarchico + locale (microgrid)', 'Adattive, centralizzate di stazione', 'IP/MPLS + PTP, 5G per la distribuzione', 'Attivo nel mercato dei servizi'],
+    flow: 'Rete ⇄ Microgrid ⇄ Utente', note: 'Funzionamento in isola' },
+];
+const ROWKEYS = ['Generazione', 'Flussi di energia', 'Controllo', 'Protezioni', 'Telecomunicazioni', 'Ruolo dell’utente'];
+
+const SCHEMES = [
+  { code: 'POTT', name: 'Consenso con sovraportata', how: 'Ogni relè invia il consenso quando vede il guasto in avanti in zona 2. Scatta subito se vede il guasto in zona 2 e riceve il consenso dall’altro estremo.',
+    tx: 'Consenso (permissive) da entrambi gli estremi', req: 'Tempo di trasmissione ≤ 15–20 ms', risk: 'Il guasto nel tratto finale viene eliminato in zona 2, dopo ~400 ms.' },
+  { code: 'PUTT', name: 'Consenso con sottoportata', how: 'Il consenso parte solo quando un relè vede il guasto in zona 1, cioè vicino a sé. L’altro estremo lo usa per accelerare la propria zona 2.',
+    tx: 'Consenso dal solo estremo in zona 1', req: 'Tempo di trasmissione ≤ 15–20 ms', risk: 'Come POTT: scatto ritardato in zona 2.' },
+  { code: 'DCB', name: 'Confronto direzionale a blocco', how: 'Il relè che vede il guasto alle proprie spalle (direzione inversa) invia un blocco. L’altro estremo attende un breve timer di coordinamento: se il blocco non arriva, scatta.',
+    tx: 'Blocco dall’estremo che vede il guasto in inversa', req: 'Il blocco deve arrivare prima del timer (≈ 15 ms)', risk: 'Un guasto esterno provoca l’apertura di una linea sana.' },
+  { code: 'GOOSE', name: 'Consenso su R-GOOSE (IEC 61850)', how: 'Lo stesso consenso POTT viaggia come messaggio GOOSE instradabile su IP. Il messaggio viene ripetuto a raffica dopo ogni variazione e poi a intervalli regolari.',
+    tx: 'Messaggio multicast ripetuto', req: 'Priorità massima, tempo ≤ 10 ms (IEC 61850-90-1)', risk: 'Il relè segnala la perdita del messaggio allo scadere del tempo di validità; scatto in zona 2.' },
+];
+const MAPPING = [
+  { a: 'Segnali POTT / PUTT / DCB', s: 'Terminale di teleprotezione con interfaccia a contatti o C37.94, trasportato su pseudowire (VPWS)', w: 'Ogni segnale ha un circuito punto-punto dedicato e isolato dal resto del traffico.' },
+  { a: 'GOOSE tra stazioni', s: 'L2VPN (VPLS, EVPN) per GOOSE; L3VPN per R-GOOSE su UDP/IP', w: 'Estende il bus di stazione IEC 61850 sulla rete geografica.' },
+  { a: 'Qualità del servizio', s: 'Classe EF / priorità strettamente più alta, code dedicate', w: 'Il segnale non aspetta in coda dietro SCADA, video o traffico d’ufficio: latenza e jitter restano bassi.' },
+  { a: 'Percorsi', s: 'LSP statici o RSVP-TE bidirezionali co-routed, MPLS-TP', w: 'Percorso noto e ritardo prevedibile, anche dopo una commutazione.' },
+  { a: 'Protezione del percorso', s: 'Fast Reroute (< 50 ms), ridondanza 1+1 di pseudowire, BFD', w: 'Riduce l’interruzione del canale. Negli schemi a blocco anche 30 ms senza canale bastano per uno scatto intempestivo.' },
+  { a: 'Diversità topologica', s: 'Percorsi primario e di riserva su nodi e fibre diversi (SRLG)', w: 'Un singolo nodo guasto non deve interrompere entrambi i percorsi.' },
+  { a: 'Sicurezza', s: 'Segmentazione, MACsec, autenticazione R-GOOSE (IEC 62351-6)', w: 'Un consenso o un blocco falsificato altera il comportamento della protezione.' },
+];
+
+const TEL = {
+  normale: { label: 'Rete nominale', lat: 4, jit: 0.5, asym: 0.05 },
+  link: { label: 'Rottura link P1–P2, Fast Reroute', lat: 7, jit: 0.5, asym: 0.1 },
+  nodo: { label: 'Guasto del nodo P2', lat: null, jit: null, asym: null },
+  latenza: { label: 'Latenza eccessiva (percorso lungo)', lat: 18, jit: 1, asym: 0.1 },
+  jitter: { label: 'Jitter elevato (code non prioritarie)', lat: 5, jit: 12, asym: 0.5 },
+  asimmetria: { label: 'Percorsi asimmetrici', lat: 5, jit: 0.5, asym: 1.8 },
+};
+const ELEC = {
+  none: 'Nessun guasto, linea in servizio',
+  int: 'Guasto F1 interno alla linea (85% da A)',
+  ext: 'Guasto F2 esterno, oltre la stazione B',
+};
+const HOW = {
+  POTT: { code: 'POTT', label: 'A consenso (POTT)', sub: 'Scatto rapido solo se l’altro lato conferma',
+    rule: 'Il relè scatta subito solo se vede il guasto davanti a sé E riceve la conferma dall’altro estremo.',
+    intro: 'Ogni relè ha una zona di misura “lunga” che arriva oltre la fine della linea (sovraportata). Vedere il guasto in questa zona non basta per essere sicuri che sia sulla propria linea: serve la conferma dell’altro estremo.',
+    steps: [{ n: '1', t: 'Il guasto avviene vicino a B. B lo vede subito, apre il proprio interruttore e invia ad A un segnale di consenso: “il guasto è sulla nostra linea”.' }, { n: '2', t: 'A vede il guasto nella zona lunga ma non è sicuro. Attende il consenso che viaggia sulla rete IP/MPLS.' }, { n: '3', t: 'Arrivato il consenso, A apre in pochi millisecondi. Senza consenso aspetterebbe circa 400 ms.' }],
+    pro: 'Se il canale si guasta non apre mai una linea sana: al massimo è più lento.', con: 'Senza canale il guasto in fondo alla linea resta alimentato per circa 400 ms.' },
+  PUTT: { code: 'PUTT', label: 'Estensione di zona (PUTT)', sub: 'Chi vede il guasto entro l’80% della linea avvisa l’altro lato',
+    rule: 'Il relè che misura il guasto entro l’80% della linea scatta subito e lo comunica all’altro estremo, che a sua volta scatta senza attendere.',
+    intro: 'Il relè distanziometrico calcola la distanza del guasto dal rapporto tra tensione e corrente (l’impedenza, che cresce con i km di linea). La zona 1 è tarata all’80% della lunghezza: su una linea di 100 km, ogni relè è certo di un guasto che misura entro 80 km da sé. Il restante 20% resta escluso per non rischiare di scattare, a causa degli errori di misura, per guasti sulla linea successiva. In Terna questo schema si chiama “ad estensione di zona” (AU, Accelerated Underreach); a livello internazionale è il PUTT.',
+    steps: [{ n: '1', t: 'Linea A–B di 100 km, guasto a 85 km da A, cioè a 15 km da B. Per B il guasto è entro 80 km: cade nella sua zona 1, quindi B apre subito e invia il segnale ad A.' }, { n: '2', t: 'Per A il guasto è a 85 km, oltre la sua zona 1 (80 km): A lo vede solo nella zona 2, che arriva al 120% (120 km) ed è temporizzata.' }, { n: '3', t: 'Il segnale di B “estende” la zona 1 di A fino al 120%: A apre in pochi millisecondi invece di attendere il ritardo della zona 2 (300 ms secondo Terna).' }],
+    pro: 'Il segnale parte solo da una misura certa (entro l’80%): non viene mai inviato per guasti fuori dalla linea.', con: 'Se il canale si interrompe, A elimina il guasto solo con la zona 2, cioè dopo circa 350 ms.' },
+  DCB: { code: 'DCB', label: 'A blocco (DCB)', sub: 'Scatta da solo, salvo un “fermati” dall’altro lato',
+    rule: 'Il relè scatta dopo una brevissima attesa, a meno che l’altro estremo non gli invii un segnale di blocco.',
+    intro: 'Logica opposta al consenso. Il relè che vede il guasto alle proprie spalle, cioè fuori dalla linea, avvisa l’altro estremo di non intervenire. L’attesa (timer di coordinamento, 15 ms) serve a dare tempo al blocco di arrivare.',
+    steps: [{ n: '1', t: 'Il guasto è oltre B, su un’altra linea. B lo vede alle proprie spalle e invia ad A il blocco: “non scattare, il guasto non è nostro”.' }, { n: '2', t: 'A vede il guasto nella zona lunga e avvia il timer di 15 ms.' }, { n: '3', t: 'Se il blocco arriva entro il timer, A non interviene. Se arriva tardi o non arriva, A apre una linea sana.' }],
+    pro: 'Un guasto sulla linea viene eliminato rapidamente anche se il canale è interrotto.', con: 'Ritardi, jitter o interruzioni del canale possono far aprire una linea sana.' },
+  GOOSE: { code: 'R-GOOSE', label: 'A consenso su IEC 61850', sub: 'Come il POTT, ma il consenso è un messaggio di rete',
+    rule: 'Stessa regola del POTT; il consenso viaggia come messaggio GOOSE su IP invece che come contatto su un circuito dedicato.',
+    intro: 'Lo standard IEC 61850 permette ai relè di scambiarsi messaggi digitali. Il messaggio viene ripetuto più volte subito dopo l’evento, per ridurre il rischio che vada perso.',
+    steps: [{ n: '1', t: 'B vede il guasto, apre e pubblica un messaggio GOOSE di consenso, ripetuto dopo 1, 2, 4, 8 ms.' }, { n: '2', t: 'Il messaggio attraversa la rete IP/MPLS con la priorità più alta.' }, { n: '3', t: 'A riceve il primo messaggio valido e apre. Se nessun messaggio arriva, A segnala il canale guasto.' }],
+    pro: 'Nessun apparato dedicato: tutto passa sulla rete di stazione e sulla WAN.', con: 'Richiede una QoS configurata bene: congestione e jitter si sommano al ritardo.' },
+};
+const GLOSSARY = [
+  { k: 'Relè di protezione', v: 'Apparato che misura tensione e corrente e decide se aprire l’interruttore.' },
+  { k: 'Interruttore (CB)', v: 'Organo che apre fisicamente il circuito; impiega circa 40 ms.' },
+  { k: 'Protezione distanziometrica (21)', v: 'Stima la distanza del guasto dal rapporto tra tensione e corrente.' },
+  { k: 'Impedenza misurata', v: 'Rapporto tra tensione e corrente visto dal relè: è proporzionale ai km tra il relè e il guasto.' },
+  { k: 'Zona 1 (sottoportata)', v: 'Tarata all’80% della linea: su 100 km copre i primi 80 km dal relè. Guasto in zona 1: scatto immediato.' },
+  { k: 'Zona 2 (sovraportata)', v: 'Tarata al 120%: copre tutta la linea e un tratto oltre. Da sola scatta con ritardo (300 ms in Terna).' },
+  { k: 'Estensione di zona (AU)', v: 'Nome usato da Terna per il PUTT: il segnale remoto porta la zona 1 al 120%.' },
+  { k: 'Consenso (permissive)', v: 'Segnale “il guasto è sulla nostra linea, puoi scattare subito”.' },
+  { k: 'Blocco (blocking)', v: 'Segnale “il guasto è fuori dalla linea, non scattare”.' },
+  { k: 'Timer di coordinamento', v: 'Breve attesa dello schema a blocco per dare tempo al blocco di arrivare.' },
+  { k: 'Scatto intempestivo', v: 'Apertura di una linea che non aveva guasti.' },
+  { k: 'PE / P', v: 'Router di bordo (in stazione) e router del core della rete MPLS.' },
+  { k: 'Fast Reroute (FRR)', v: 'Deviazione automatica del traffico su un percorso di riserva in meno di 50 ms.' },
+  { k: 'Latenza · jitter', v: 'Ritardo del segnale e sua variazione da un pacchetto all’altro.' },
+  { k: 'LSP co-routed', v: 'Percorso MPLS che usa gli stessi nodi in andata e ritorno.' },
+];
+const IPS = [
+  { t: 'Situazione iniziale', d: 'Tre linee in parallelo portano l’energia dalle centrali all’area di carico. Ogni linea è sotto la propria portata e non c’è alcun guasto.', L: [60, 55, 45], open: [0, 0, 0], v: '1,00 pu', ren: true, iso: false },
+  { t: '01 · La potenza cambia strada', d: 'Il segnale di blocco arriva in ritardo sulla rete IP/MPLS e la protezione apre la linea L1, che è sana. La potenza che trasportava si sposta subito su L2 e L3.', L: [0, 92, 68], open: [1, 0, 0], v: '0,98 pu', ren: true, iso: false },
+  { t: '02 · Sovraccarico delle linee vicine', d: 'L2 supera la propria portata e arriva al 125%. I conduttori si scaldano, si allungano e si avvicinano al terreno.', L: [0, 125, 80], open: [1, 0, 0], v: '0,95 pu', ren: true, iso: false },
+  { t: '03 · Effetto cascata', d: 'La protezione di L2 interviene per sovraccarico. Tutta la potenza resta su L3, che arriva al 170%: la cascata è avviata.', L: [0, 0, 170], open: [1, 1, 0], v: '0,88 pu', ren: true, iso: false },
+  { t: '04 · Tensione e generazione', d: 'La tensione nell’area crolla e gli impianti rinnovabili si disconnettono. Quando anche L3 scatta, l’area di carico resta isolata: blackout.', L: [0, 0, 0], open: [1, 1, 1], v: '0 · blackout', ren: false, iso: true },
+];
+function ipScene(k) {
+  const h = React.createElement, S = IPS[k], ys = [95, 170, 245], el = [];
+  ys.forEach((y, i) => {
+    const load = S.L[i], open = S.open[i], over = load > 100, key = 'l' + i + '-' + k;
+    if (open) {
+      el.push(h('line', { key: key + 'a', x1: 160, y1: y, x2: 740, y2: y, stroke: 'var(--color-neutral-400)', strokeWidth: 2, strokeDasharray: '6 6' }));
+      el.push(h('rect', { key: key + 'b', x: 188, y: y - 9, width: 18, height: 18, fill: 'var(--color-bg)', stroke: 'var(--color-accent)', strokeWidth: 3 }));
+      el.push(h('text', { key: key + 'c', x: 216, y: y - 12, fontSize: 13, fontWeight: 800, fill: 'var(--color-accent-700)' }, i === 0 ? 'L1 aperta senza guasto (blocco in ritardo)' : 'L' + (i + 1) + ' aperta per sovraccarico'));
+    } else {
+      const w = 3 + load / 22;
+      el.push(h('line', { key: key + 'a', x1: 160, y1: y, x2: 740, y2: y, stroke: over ? 'var(--color-accent)' : 'var(--color-text)', strokeWidth: w, style: over ? { animation: 'ippulse .9s ease-in-out infinite' } : null }));
+      el.push(h('line', { key: key + 'f', x1: 160, y1: y, x2: 740, y2: y, stroke: 'var(--color-bg)', strokeWidth: Math.max(1.5, w / 3), strokeDasharray: '6 14', style: { animation: 'ipflow ' + (1.6 - Math.min(load, 170) / 150).toFixed(2) + 's linear infinite' } }));
+      el.push(h('rect', { key: key + 'b', x: 188, y: y - 9, width: 18, height: 18, fill: 'var(--color-text)' }));
+      el.push(h('text', { key: key + 'c', x: 216, y: y - 14, fontSize: 13, fontWeight: 800, fill: over ? 'var(--color-accent-700)' : 'var(--color-text)' }, 'L' + (i + 1) + ' · ' + load + '% della portata' + (over ? ' · surriscaldamento' : '')));
+    }
+  });
+  el.push(h('rect', { key: 'ld', x: 750, y: 110, width: 135, height: 120, fill: S.iso ? 'var(--color-neutral-300)' : 'var(--color-bg)', stroke: 'var(--color-text)', strokeWidth: 2 }));
+  el.push(h('text', { key: 'lt', x: 762, y: 136, fontSize: 15, fontWeight: 800, fill: 'var(--color-text)' }, 'Area di carico'));
+  el.push(h('text', { key: 'lv1', x: 762, y: 160, fontSize: 12, fill: 'var(--color-neutral-700)' }, 'Tensione'));
+  el.push(h('text', { key: 'lv2', x: 762, y: 178, fontSize: 15, fontWeight: 800, fill: S.v === '1,00 pu' ? 'var(--color-text)' : 'var(--color-accent-700)' }, S.v));
+  el.push(h('text', { key: 'lr1', x: 762, y: 200, fontSize: 12, fill: 'var(--color-neutral-700)' }, 'Rinnovabili'));
+  el.push(h('text', { key: 'lr2', x: 762, y: 218, fontSize: 13, fontWeight: 800, fill: S.ren ? 'var(--color-text)' : 'var(--color-accent-700)' }, S.ren ? 'in servizio' : 'disconnesse'));
+  return h('g', null, el);
+}
+const LIMIT = { POTT: 20, PUTT: 20, DCB: 15, GOOSE: 10 };
+
+function simulate(scheme, tel, elec, sym, frr) {
+  const R = 15, CB = 40, Z2 = 400, TC = 15;
+  const T = TEL[tel];
+  const lat = T.lat, jit = T.jit;
+  let asym = T.asym;
+  if (tel === 'link' && !sym) asym = 2.4;
+  if (tel === 'asimmetria' && sym) asym = 0.1;
+  const ev = [];
+  const add = (t, who, txt, exp, fx) => ev.push({ t, who, txt, exp: exp || '', fx: fx || {}, o: ev.length });
+  let tripA = null, tripB = null, type = 'stabile', note = '';
+  const isG = scheme === 'GOOSE';
+  const arrive = (t0) => {
+    if (tel === 'nodo') return null;
+    let t = t0 + lat + (tel === 'jitter' ? jit : 0) + (isG ? 2 : 0);
+    if (tel === 'link' && t0 < frr) t = Math.max(t, frr + lat + (isG ? 2 : 0));
+    return Math.round(t);
+  };
+
+  if (tel === 'link') {
+    add(0, 'MPLS', 'Il link P1–P2 si interrompe.', 'Il pseudowire che trasporta la teleprotezione perde il percorso primario. Finché il traffico non viene deviato, nessun segnale attraversa la rete.', { tel: 1 });
+    add(2, 'MPLS', 'P1 rileva il guasto con BFD e attiva il bypass via P3.', 'Il Fast Reroute è una riparazione locale preparata in anticipo: il nodo a monte del guasto devia il traffico senza attendere la riconvergenza dell’intera rete.', { tel: 1 });
+    add(frr, 'MPLS', `Canale ripristinato dopo ${frr} ms, latenza ${lat} ms.`, sym ? 'Con LSP co-routed anche il verso B→A segue lo stesso bypass.' : 'Senza LSP co-routed il verso B→A riconverge su un altro percorso, via P4. Per gli schemi di distanza l’asimmetria non conta; conta il tempo senza canale.', { tel: 1 });
+  } else if (tel === 'nodo') {
+    add(0, 'MPLS', 'Il nodo P2 si guasta.', 'Tutti i percorsi tra PE-A e PE-B passano per P2: la topologia non ha diversità sufficiente e il canale di teleprotezione resta interrotto.', { tel: 1 });
+  } else if (tel === 'latenza') {
+    add(0, 'MPLS', 'Il canale segue un percorso lungo: latenza 18 ms.', 'Un ricalcolo dei percorsi ha spostato il traffico su una rotta con più nodi e più fibra. Ogni nodo aggiunge ritardo di elaborazione e di coda.', { tel: 1 });
+  } else if (tel === 'jitter') {
+    add(0, 'MPLS', 'Il traffico di teleprotezione finisce in una coda condivisa: jitter fino a 12 ms.', 'Senza priorità strettamente più alta i pacchetti attendono dietro traffico SCADA, video o dati. Il ritardo medio resta basso, ma i picchi arrivano a 17 ms.', { tel: 1 });
+  } else if (tel === 'asimmetria') {
+    add(0, 'MPLS', sym ? 'LSP co-routed: i due versi restano sullo stesso percorso.' : 'Il verso B→A passa per P4, il verso A→B per P1–P2.', 'L’asimmetria è critica per la differenziale di linea, che confronta campioni allineati nel tempo. Gli schemi di distanza trasmettono un solo segnale e non ne risentono.', { tel: 1 });
+  }
+
+  if (elec === 'int') add(0, 'Rete', 'Cortocircuito F1 sulla linea A–B, all’85% da A.', 'Per B il guasto è vicino e cade in zona 1. Per A cade oltre l’80% della linea: la sua zona 1 non lo vede, solo la zona 2.', { fault: 1 });
+  if (elec === 'ext') add(0, 'Rete', 'Cortocircuito F2 sulla linea B–C, appena oltre B.', 'Il guasto non è sulla linea A–B, che deve restare in servizio. La zona 2 di A, però, arriva fino al 120% e vede F2.', { fault: 1 });
+  const extClear = () => add(60, 'Linea B–C', 'Le protezioni della linea B–C eliminano F2.', 'Il guasto esterno è eliminato dalla linea corretta. La zona 2 di A ricade prima di scattare.', { clear: 1 });
+
+  if (scheme === 'POTT' || scheme === 'PUTT' || isG) {
+    if (elec === 'int') {
+      tripB = R;
+      add(R, 'Relè B', scheme === 'PUTT' ? 'Zona 1: scatto immediato e invio del consenso ad A.' : 'Zona 1: scatto immediato. B invia il consenso perché vede il guasto in avanti.', isG ? 'Il consenso parte come messaggio R-GOOSE, ripetuto a raffica a 1, 2, 4, 8 ms.' : 'Il segnale entra nel terminale di teleprotezione e viaggia sul pseudowire verso A.', { sig: 1 });
+      add(R, 'Relè A', 'Guasto visto in zona 2: A attende il consenso.', 'Da solo A dovrebbe aspettare i 400 ms della zona 2. Il consenso di B conferma che il guasto è sulla linea protetta.');
+      const rx = arrive(R);
+      if (rx == null) {
+        add(100, 'Relè A', 'Nessun consenso ricevuto: allarme canale.', isG ? 'Scaduto il tempo di validità del messaggio GOOSE, il relè segnala il canale guasto.' : 'Il terminale di teleprotezione segnala la perdita del canale.');
+        tripA = Z2; add(Z2, 'Relè A', 'Scatto in zona 2 temporizzata.', 'Il guasto resta alimentato da A per tutto il tempo della zona 2.', { relay: 'A' }); type = 'ritardato';
+      } else {
+        add(rx, 'Relè A', 'Consenso ricevuto da B.', tel === 'link' ? 'Il segnale è stato trattenuto finché il Fast Reroute non ha ripristinato il canale.' : tel === 'jitter' ? 'Il pacchetto ha subito il picco di ritardo in coda.' : `Ritardo di canale ${lat} ms.`);
+        tripA = rx + 2; add(tripA, 'Relè A', 'Zona 2 + consenso: scatto accelerato.', 'La logica AND tra misura locale e segnale remoto consente di scattare senza attendere la zona 2.', { relay: 'A' });
+        type = tripA - R <= LIMIT[scheme] + 2 ? 'ok' : 'lento';
+        if (tel === 'asimmetria') note = 'L’asimmetria non ha effetto: il segnale di consenso non viene confrontato con misure remote.';
+      }
+    } else if (elec === 'ext') {
+      add(R, 'Relè B', scheme === 'PUTT' ? 'F2 non è in zona 1 di B: nessun consenso.' : 'F2 è alle spalle di B (direzione inversa): nessun consenso.', 'Senza consenso A non può accelerare. Lo schema resta sicuro qualunque sia lo stato della rete IP/MPLS.');
+      add(R, 'Relè A', 'F2 visto in zona 2: avvio temporizzazione.', 'A attende: se il guasto persiste oltre 400 ms, scatterà come riserva.');
+      extClear(); type = 'stabile';
+    } else type = tel === 'nodo' ? 'degradato' : 'stabile';
+  }
+
+  if (scheme === 'DCB') {
+    if (elec === 'int') {
+      tripB = R;
+      add(R, 'Relè B', 'Zona 1: scatto immediato. Guasto in avanti, nessun blocco inviato.', 'Il blocco parte solo per guasti visti alle spalle. Qui B non trasmette nulla.');
+      add(R, 'Relè A', `Guasto in zona 2: avvio del timer di coordinamento (${TC} ms).`, 'Il timer dà al blocco il tempo di arrivare. Se non arriva, A considera il guasto interno.');
+      tripA = R + TC; add(tripA, 'Relè A', 'Nessun blocco ricevuto: scatto accelerato.', tel === 'normale' ? 'Corretto: il guasto è interno.' : 'Corretto, e indipendente dalla rete IP/MPLS: lo schema a blocco non ha bisogno del canale per scattare.', { relay: 'A' });
+      type = 'ok';
+    } else if (elec === 'ext') {
+      add(R, 'Relè B', 'F2 alle spalle di B: invio del segnale di blocco ad A.', 'B dice ad A che il guasto è fuori dalla linea A–B.', { sig: 1 });
+      add(R, 'Relè A', `F2 visto in zona 2: avvio del timer di coordinamento (${TC} ms).`, `Il blocco deve arrivare entro ${R + TC} ms.`);
+      const rx = arrive(R);
+      if (rx != null && rx <= R + TC) {
+        add(rx, 'Relè A', 'Blocco ricevuto in tempo: scatto inibito.', `Il blocco è arrivato con ${R + TC - rx} ms di margine.`);
+        extClear(); type = 'stabile';
+      } else {
+        tripA = R + TC;
+        add(tripA, 'Relè A', 'Timer scaduto senza blocco: scatto.', rx == null ? 'Il canale è interrotto: il blocco non arriverà mai.' : `Il blocco arriverà a ${rx} ms, troppo tardi.`, { relay: 'A' });
+        if (rx != null) add(rx, 'Relè A', 'Blocco ricevuto, ma l’interruttore è già in apertura.', 'Negli schemi a blocco il ritardo del canale si traduce direttamente in perdita di sicurezza.');
+        extClear(); type = 'intempestivo';
+      }
+    } else type = tel === 'nodo' ? 'degradato' : 'stabile';
+  }
+
+  if (tripA != null) add(tripA + CB, 'CB-A', 'Interruttore A aperto.', 'L’interruttore impiega circa 40 ms (2 cicli) a estinguere l’arco.', { cb: 'A' });
+  if (tripB != null) add(tripB + CB, 'CB-B', 'Interruttore B aperto.', 'Lato B isolato. Il guasto resta alimentato da A finché CB-A non apre.', { cb: 'B' });
+  const clear = elec === 'int' ? Math.max(tripA, tripB) + CB : null;
+  if (clear != null) add(clear, 'Rete', `Guasto F1 isolato a ${clear} ms.`, 'La linea A–B è fuori servizio e il resto della rete continua a funzionare.', { clear: 1 });
+  ev.sort((a, b) => a.t - b.t || a.o - b.o);
+  if (type === 'degradato') note = scheme === 'DCB' ? 'Con il canale interrotto, il prossimo guasto esterno provocherà uno scatto intempestivo.' : 'Con il canale interrotto, il prossimo guasto nel tratto finale della linea sarà eliminato solo in zona 2.';
+  return { ev, tripA, tripB, type, note, lat, jit, asym, clear };
+}
+
+const VERDICT = {
+  ok: { title: 'Intervento corretto', bg: 'var(--color-text)', fg: 'var(--color-bg)',
+    impact: 'Guasto isolato in pochi cicli e solo sulla linea interessata. Il buco di tensione è breve, i generatori restano in sincronismo e la generazione distribuita non si disconnette.' },
+  lento: { title: 'Corretto ma rallentato', bg: 'var(--color-neutral-300)', fg: 'var(--color-text)',
+    impact: 'Guasto isolato selettivamente, ma oltre il tempo di progetto. Il margine di stabilità si riduce e gli impianti vicini subiscono un buco di tensione più lungo.' },
+  ritardato: { title: 'Intervento ritardato', bg: 'var(--color-accent)', fg: 'var(--color-bg)',
+    impact: 'La corrente di guasto resta per circa 400 ms. Rischio di perdita di stabilità dei generatori vicini, distacco degli impianti rinnovabili oltre la curva di tenuta alle sottotensioni (LVRT), stress su linee e trasformatori.' },
+  intempestivo: { title: 'Intervento intempestivo', bg: 'var(--color-accent)', fg: 'var(--color-bg)',
+    impact: 'Una linea sana viene aperta. Il flusso si ridistribuisce sulle linee parallele, che possono andare in sovraccarico e scattare a loro volta: è il meccanismo tipico degli scatti in cascata.' },
+  stabile: { title: 'Nessun intervento, corretto', bg: 'var(--color-neutral-200)', fg: 'var(--color-text)',
+    impact: 'La linea A–B resta in servizio.' },
+  degradato: { title: 'Protezione degradata', bg: 'var(--color-neutral-300)', fg: 'var(--color-text)', impact: '' },
+};
+
+const NODES = { A: [58, 250], B: [778, 250], P1: [248, 250], P2: [588, 250], P3: [418, 315], P4: [418, 375] };
+const LINKS = [['A', 'P1'], ['P1', 'P2'], ['P2', 'B'], ['P1', 'P3'], ['P3', 'P2'], ['P1', 'P4'], ['P4', 'P2']];
+const C = (id) => [NODES[id][0] + 32, NODES[id][1] + 15];
+const WHO_CLS = (w) => w === 'MPLS' ? 'tag tag-outline' : w === 'Rete' ? 'tag tag-accent' : 'tag tag-neutral';
+
+class Component extends DCLogic {
+  state = { tab: null, phase: 2, scheme: 'DCB', tel: 'jitter', elec: 'ext', sym: true, step: 0, playing: false };
+
+  componentWillUnmount() { clearInterval(this.timer); clearInterval(this.ipTimer); }
+  componentDidMount() { this.ipTimer = setInterval(() => { if (this.state.ipPlay !== false) this.setState(s => ({ ip: ((s.ip || 0) + 1) % IPS.length })); }, 4000); }
+  stop() { clearInterval(this.timer); this.timer = null; }
+  pick(patch) { this.stop(); this.setState({ ...patch, step: 0, playing: false }); }
+  go(n) { this.setState({ step: Math.max(0, Math.min(n, this.n)) }); }
+  play() {
+    if (this.state.step >= this.n) this.setState({ step: 0 });
+    this.setState({ playing: true });
+    this.timer = setInterval(() => {
+      if (this.state.step >= this.n) { this.stop(); this.setState({ playing: false }); return; }
+      this.setState(s => ({ step: s.step + 1 }));
+    }, 2200);
+  }
+
+  revPath(telOn) {
+    const { tel, sym } = this.state;
+    if (!telOn) return ['B', 'P2', 'P1', 'A'];
+    if (tel === 'nodo') return null;
+    if (tel === 'link') return sym ? ['B', 'P2', 'P3', 'P1', 'A'] : ['B', 'P2', 'P4', 'P1', 'A'];
+    if (tel === 'latenza') return ['B', 'P2', 'P4', 'P1', 'A'];
+    if (tel === 'asimmetria' && !sym) return ['B', 'P2', 'P4', 'P1', 'A'];
+    return ['B', 'P2', 'P1', 'A'];
+  }
+
+  topology(r, past, curEv) {
+    const { tel, sym, elec } = this.state;
+    const telOn = past.some(e => e.fx.tel);
+    const k = (a, b) => a + '-' + b;
+    const st = {}, tag = {};
+    const set = (ids, v) => ids.forEach(i => st[i] = v);
+    const via3 = [k('P1', 'P3'), k('P3', 'P2')], via4 = [k('P1', 'P4'), k('P4', 'P2')];
+    if (!telOn || tel === 'normale') set([k('A', 'P1'), k('P1', 'P2'), k('P2', 'B')], 'both');
+    else if (tel === 'link') {
+      set([k('A', 'P1'), k('P2', 'B')], 'both'); st[k('P1', 'P2')] = 'fail'; tag[k('P1', 'P2')] = '✕';
+      set(via3, sym ? 'both' : 'fwd'); if (!sym) set(via4, 'rev');
+    } else if (tel === 'nodo') set([k('P1', 'P2'), k('P2', 'B'), k('P3', 'P2'), k('P4', 'P2')], 'fail');
+    else if (tel === 'asimmetria' && !sym) { set([k('A', 'P1'), k('P2', 'B')], 'both'); st[k('P1', 'P2')] = 'fwd'; set(via4, 'rev'); }
+    else if (tel === 'latenza') { set([k('A', 'P1'), k('P2', 'B')], 'both'); set(via4, 'both'); tag[k('P4', 'P2')] = '18 ms'; }
+    else { set([k('A', 'P1'), k('P1', 'P2'), k('P2', 'B')], 'both'); if (tel === 'jitter') tag[k('P1', 'P2')] = 'jitter 12 ms'; }
+    const sty = { both: ['var(--color-accent)', 5, 'none'], fwd: ['var(--color-accent)', 3, 'none'], rev: ['var(--color-text)', 3, '7 5'], fail: ['var(--color-neutral-500)', 2.5, '2 6'], idle: ['var(--color-neutral-400)', 2, 'none'] };
+    const links = LINKS.map(([a, b]) => {
+      const s = sty[st[k(a, b)] || 'idle'];
+      const [X1, Y1] = C(a), [X2, Y2] = C(b);
+      return { x1: X1, y1: Y1, x2: X2, y2: Y2, c: s[0], w: s[1], d: s[2], mx: (X1 + X2) / 2, my: (Y1 + Y2) / 2 - 8, tag: tag[k(a, b)] || '' };
+    });
+    const nodes = Object.entries(NODES).map(([id, [x, y]]) => {
+      const down = telOn && tel === 'nodo' && id === 'P2';
+      const pe = id === 'A' || id === 'B';
+      return { x, y, tx: x + 32, ty: y + 20, label: down ? 'P2 ✕' : (pe ? 'PE-' + id : id),
+        bg: down ? 'var(--color-neutral-200)' : (pe ? 'var(--color-text)' : 'var(--color-bg)'),
+        fg: down ? 'var(--color-neutral-600)' : (pe ? 'var(--color-bg)' : 'var(--color-text)'),
+        st: down ? 'var(--color-neutral-500)' : 'var(--color-text)' };
+    });
+    const aOpen = past.some(e => e.fx.cb === 'A'), bOpen = past.some(e => e.fx.cb === 'B');
+    const faultOn = past.some(e => e.fx.fault);
+    const cleared = past.some(e => e.fx.clear);
+    const dead = aOpen && bOpen;
+    const hot = faultOn && !cleared && elec === 'int' && !dead;
+    const who = curEv ? curEv.who : '';
+    const lineC = faultOn && !cleared ? 'var(--color-accent)' : 'var(--color-text)';
+    return {
+      links, nodes,
+      line: dead ? 'var(--color-neutral-400)' : (hot || (faultOn && !cleared && elec === 'ext') ? 'var(--color-accent)' : 'var(--color-text)'),
+      lineDash: dead ? '8 6' : 'none', lineC: elec === 'ext' ? lineC : 'var(--color-text)',
+      cbA: aOpen ? 'var(--color-bg)' : 'var(--color-text)', cbAtxt: aOpen ? 'aperto' : 'chiuso',
+      cbB: bOpen ? 'var(--color-bg)' : 'var(--color-text)', cbBtxt: bOpen ? 'aperto' : 'chiuso',
+      fx: elec === 'ext' ? 882 : 674, fr: faultOn ? 9 : 0, fc: cleared ? 'var(--color-neutral-500)' : 'var(--color-accent)',
+      flabel: faultOn ? (elec === 'int' ? 'F1' : 'F2') : '',
+      z1x: 642, z2t: 650,
+      rA: who.includes('Relè A') ? 'var(--color-accent-200)' : 'var(--color-bg)',
+      rB: who.includes('Relè B') ? 'var(--color-accent-200)' : 'var(--color-bg)',
+      telOn,
+    };
+  }
+
+  labels(g) {
+    const h = React.createElement;
+    const t = (key, x, y, txt, fill, size, w) => h('text', { key, x, y, textAnchor: 'middle', fontSize: size, fontWeight: w, fill, style: { fontFamily: 'var(--font-body)' } }, txt);
+    return h('g', null,
+      t('cba', 158, 45, 'CB-A ' + g.cbAtxt, 'var(--color-text)', 12, 400),
+      t('cbb', 742, 45, 'CB-B ' + g.cbBtxt, 'var(--color-text)', 12, 400),
+      g.flabel ? t('fl', g.fx, 108, g.flabel, 'var(--color-accent-700)', 13, 800) : null,
+      ...g.links.filter(l => l.tag).map((l, i) => t('lt' + i, l.mx, l.my, l.tag, 'var(--color-accent-700)', 12, 600)),
+      ...g.nodes.map((n, i) => t('nd' + i, n.tx, n.ty, n.label, n.fg, 13, 800)));
+  }
+
+  packet(curEv, telOn, step) {
+    if (!curEv || !curEv.fx.sig) return null;
+    const p = this.revPath(telOn);
+    let pts;
+    if (!p) pts = [[815, 194], C('B'), C('P2')];
+    else pts = [[815, 194], ...p.map(C), [85, 194]];
+    const d = 'M' + pts.map(q => q.join(',')).join(' L');
+    const h = React.createElement;
+    return h('g', { key: 'pk' + step },
+      h('circle', { r: 9, fill: 'var(--color-accent)', stroke: 'var(--color-bg)', strokeWidth: 2 },
+        h('animateMotion', { dur: '1.8s', repeatCount: 'indefinite', path: d, ...(p ? {} : { keyPoints: '0;1;1', keyTimes: '0;0.7;1', calcMode: 'linear' }) })),
+      p ? null : h('text', { x: C('P2')[0], y: C('P2')[1] - 26, textAnchor: 'middle', fontSize: 13, fontWeight: 800, fill: 'var(--color-accent-700)' }, 'segnale perso'));
+  }
+
+  renderVals() {
+    const s = this.state;
+    const tab = s.tab ?? Number(this.props.startTab ?? 0);
+    const frr = Number(this.props.frrTime ?? 30);
+    const opt = (cur, key, val, label) => ({ label, bg: cur === val ? 'var(--color-text)' : 'transparent', fg: cur === val ? 'var(--color-bg)' : 'var(--color-text)', on: () => this.pick({ [key]: val }) });
+    const P = PHASES[s.phase];
+    const r = simulate(s.scheme, s.tel, s.elec, s.sym, frr);
+    this.n = r.ev.length;
+    const step = Math.min(s.step, this.n);
+    const past = r.ev.slice(0, step);
+    const curEv = step > 0 ? r.ev[step - 1] : null;
+    const done = step >= this.n;
+    const g = this.topology(r, past, curEv);
+    const V = VERDICT[r.type];
+    const fmt = (x, u) => x == null ? '—' : String(x).replace('.', ',') + ' ' + u;
+    const bad = (c) => c ? 'var(--color-accent-200)' : 'transparent';
+    const lim = LIMIT[s.scheme];
+    const tMax = Math.max(100, ...r.ev.map(e => e.t));
+    const pct = (t) => (Math.min(t, tMax) / tMax * 100).toFixed(2) + '%';
+    const chDelay = r.lat == null ? null : r.lat + (s.tel === 'jitter' ? r.jit : 0) + (s.scheme === 'GOOSE' ? 2 : 0);
+    return {
+      tabs: ['Evoluzione della rete', 'Teleprotezioni e IP/MPLS', 'Simulatore passo-passo'].map((label, i) => ({
+        n: '0' + (i + 1), label, bar: tab === i ? 'var(--color-accent)' : 'transparent', fg: tab === i ? 'var(--color-text)' : 'var(--color-neutral-700)', on: () => this.setState({ tab: i }) })),
+      isTab0: tab === 0, isTab1: tab === 1, isTab2: tab === 2,
+      ipv: IPS[s.ip || 0], ipScene: ipScene(s.ip || 0),
+      ipc: Object.fromEntries(['01', '02', '03', '04'].map((n, i) => ['c' + n, (s.ip || 0) === i + 1 ? 'var(--color-accent-100)' : 'transparent'])),
+      ipPlayLabel: s.ipPlay === false ? 'Avvia' : 'Pausa',
+      ipToggle: () => this.setState({ ipPlay: s.ipPlay === false }),
+      ipPrev: () => this.setState({ ipPlay: false, ip: ((s.ip || 0) + IPS.length - 1) % IPS.length }),
+      ipNext: () => this.setState({ ipPlay: false, ip: ((s.ip || 0) + 1) % IPS.length }),
+      phaseCells: PHASES.map((p, i) => ({ ...p, bg: i === s.phase ? 'var(--color-accent)' : 'transparent', fg: i === s.phase ? 'var(--color-bg)' : 'var(--color-text)', on: () => this.setState({ phase: i }) })),
+      phase: P,
+      phaseRows: ROWKEYS.map((k, i) => ({ k, v: P.rows[i] })),
+      flowCells: PHASES.map((p, i) => ({ n: 'Fase ' + p.n, flow: p.flow, note: p.note, bg: i === s.phase ? 'var(--color-accent-100)' : 'transparent' })),
+      schemes: SCHEMES, mapping: MAPPING,
+      schemeOpts: Object.entries(HOW).map(([v, h]) => ({ ...opt(s.scheme, 'scheme', v, h.label), sub: h.sub })),
+      how: HOW[s.scheme], glossary: GLOSSARY,
+      telOpts: Object.entries(TEL).map(([v, t]) => opt(s.tel, 'tel', v, t.label)),
+      elecOpts: Object.entries(ELEC).map(([v, l]) => opt(s.elec, 'elec', v, l)),
+      sym: s.sym, toggleSym: () => this.pick({ sym: !s.sym }),
+      reset: () => { this.stop(); this.setState({ step: 0, playing: false }); },
+      prev: () => { this.stop(); this.setState({ playing: false }); this.go(step - 1); },
+      next: () => { this.stop(); this.setState({ playing: false }); this.go(step + 1); },
+      togglePlay: () => { if (s.playing) { this.stop(); this.setState({ playing: false }); } else this.play(); },
+      playLabel: s.playing ? 'Pausa' : (step === 0 ? 'Avvia' : done ? 'Rivedi' : 'Riprendi'),
+      stepLabel: `Passo ${step} di ${this.n}`,
+      ticks: r.ev.map((e, i) => ({ left: pct(e.t), h: i < step ? '18px' : '10px', c: i < step ? 'var(--color-text)' : 'var(--color-neutral-400)' })),
+      cursorLeft: curEv ? pct(curEv.t) : '0%', tMax: tMax + ' ms',
+      clock: curEv ? 't = ' + curEv.t + ' ms' : 'Stato iniziale',
+      g, packet: this.packet(curEv, g.telOn, step), svgLabels: this.labels(g),
+      cur: curEv ? { t: curEv.t + ' ms', who: curEv.who, cls: WHO_CLS(curEv.who), txt: curEv.txt, exp: curEv.exp }
+        : { t: '—', who: 'Pronto', cls: 'tag tag-neutral', txt: 'Rete in condizioni normali.', exp: 'Scegli lo schema, l’evento di rete e la condizione elettrica, poi premi Avvia o avanza un passo alla volta.' },
+      v: done
+        ? { ...V, text: [r.clear != null ? `Guasto isolato in ${r.clear} ms.` : '', r.note, V.impact].filter(Boolean).join(' ') }
+        : { title: 'Sequenza in corso', bg: 'var(--color-bg)', fg: 'var(--color-neutral-700)', text: 'L’esito compare al termine della sequenza.' },
+      metrics: [
+        { k: 'Ritardo del segnale', v: fmt(chDelay, 'ms'), lim: 'limite ' + lim + ' ms', bg: bad(g.telOn && (chDelay == null || chDelay > lim)) },
+        { k: 'Jitter (picco)', v: fmt(r.jit, 'ms'), lim: 'conta nel ritardo', bg: bad(g.telOn && r.jit > 2) },
+        { k: 'Asimmetria', v: fmt(r.asym, 'ms'), lim: 'non critica per la 21', bg: 'transparent' },
+        { k: 'Eliminazione guasto', v: done && r.clear != null ? r.clear + ' ms' : '—', lim: 'obiettivo ≤ 100 ms', bg: bad(done && r.clear > 100) },
+      ],
+      events: r.ev.map((e, i) => ({ t: e.t + ' ms', who: e.who, txt: e.txt, cls: WHO_CLS(e.who),
+        bg: i === step - 1 ? 'var(--color-accent-100)' : 'transparent', fg: i < step ? 'var(--color-text)' : 'var(--color-neutral-500)',
+        on: () => { this.stop(); this.setState({ playing: false, step: i + 1 }); } })),
+    };
+  }
+}
+</script>
+</body>
+</html>

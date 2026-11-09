@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- Librerie servite in locale (vendor/: stesse versioni del runtime, integrità verificata al download): il design funziona anche senza Internet.
+     NON definire window.__resources: disattiverebbe la rilettura del testo della pagina che il runtime usa per correggere il parsing delle tabelle. -->
+<script src="./vendor/react.production.min.js"></script>
+<script src="./vendor/react-dom.production.min.js"></script>
+<script src="./vendor/babel.min.js"></script>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="_ds/modernist-80dd28de-1e9c-4084-b55b-adb84ca57f77/styles.css">
+<script src="_ds/modernist-80dd28de-1e9c-4084-b55b-adb84ca57f77/_ds_bundle.js"></script>
+<style>body{margin:0;background:var(--color-bg)} a{color:var(--color-accent-700)} a:hover{color:var(--color-accent)}</style>
+</helmet>
+<div style="min-height:100vh;background:var(--color-bg);color:var(--color-text);font-family:var(--font-body)">
+  <header style="border-bottom:2px solid var(--color-text)">
+    <div style="max-width:1480px;margin:0 auto;padding:var(--space-6);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2)">
+      <a href="/" style="font-size:13px;font-weight:600">← Agentic IP Lab</a>
+      <a href="teleprotezioni.dc.html" style="font-size:13px;font-weight:600">← Dashboard teleprotezioni</a>
+      <div style="font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--color-accent-700);font-weight:600">Laboratorio didattico · Architettura</div>
+      <h1 style="margin:0;font-size:clamp(28px,4vw,42px)">Smart Grid: dalla produzione all’utente, con la rete di controllo IP/MPLS</h1>
+      <p style="margin:var(--space-2) 0 0;font-size:16px;line-height:1.55;max-width:80ch;text-wrap:pretty">Il livello superiore mostra il percorso dell’energia; quello inferiore la rete di telecomunicazione che collega protezioni, automazione e centri di controllo. Seleziona un componente per leggerne la funzione, oppure un servizio per vedere quali nodi e collegamenti attraversa.</p>
+    </div>
+  </header>
+
+  <main style="max-width:1480px;margin:0 auto;padding:var(--space-6)">
+    <div style="display:flex;flex-wrap:wrap;gap:var(--space-2);align-items:center">
+      <span style="font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;margin-right:var(--space-2)">Servizio IP/MPLS</span>
+      <sc-for list="{{ svcOpts }}" as="o" hint-placeholder-count="7">
+        <button onClick="{{ o.on }}" style="cursor:pointer;text-align:left;font-family:var(--font-body);font-size:14px;padding:var(--space-2) var(--space-3);border:2px solid var(--color-text);background:{{ o.bg }};color:{{ o.fg }}">{{ o.label }}</button>
+      </sc-for>
+    </div>
+    <sc-if value="{{ hasSvc }}" hint-placeholder-val="{{ false }}">
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));border-left:2px solid var(--color-text);border-top:2px solid var(--color-text);margin-top:var(--space-4)">
+        <div style="padding:var(--space-3) var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text);background:var(--color-accent);color:var(--color-bg)">
+          <div style="font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase">Servizio</div>
+          <div style="font-family:var(--font-heading);font-weight:800;font-size:20px">{{ svc.label }}</div>
+        </div>
+        <div style="padding:var(--space-3) var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+          <div style="font-size:12px;color:var(--color-neutral-700)">Tipo di VPN</div>
+          <div style="font-weight:600">{{ svc.vpn }}</div>
+        </div>
+        <div style="padding:var(--space-3) var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+          <div style="font-size:12px;color:var(--color-neutral-700)">Requisiti</div>
+          <div style="font-weight:600">{{ svc.req }}</div>
+        </div>
+        <div style="padding:var(--space-3) var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text);grid-column:span 2;font-size:14px;line-height:1.5">{{ svc.desc }}</div>
+      </div>
+    </sc-if>
+    <sc-if value="{{ isTp }}" hint-placeholder-val="{{ false }}">
+      <section style="margin-top:var(--space-6);border-top:2px solid var(--color-text);padding-top:var(--space-4)">
+        <div style="font-size:12px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;color:var(--color-accent-700)">Cos’è una teleprotezione</div>
+        <h3 style="margin:var(--space-1) 0 var(--space-3)">Due relè, uno per estremo di linea, che si scambiano un segnale per decidere insieme</h3>
+        <p style="font-size:16px;line-height:1.6;max-width:80ch;text-wrap:pretty;margin:0 0 var(--space-4)">Quando su una linea elettrica si verifica un cortocircuito, gli interruttori ai due estremi devono aprirsi entro circa 100 ms per proteggere impianti e stabilità della rete. Ogni estremo ha un relè di protezione che misura tensione e corrente, ma da solo vede bene solo la parte di linea vicina a sé. La teleprotezione è il sistema che porta un segnale da un relè all’altro attraverso la rete di telecomunicazione, così che entrambi possano intervenire subito e solo per guasti sulla propria linea.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));border-top:2px solid var(--color-text);border-left:2px solid var(--color-text)">
+          <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+            <div style="font-family:var(--font-heading);font-weight:800;font-size:28px;color:var(--color-accent-700)">01</div>
+            <h5 style="margin:var(--space-2) 0">Il limite del relè singolo</h5>
+            <p style="margin:0;font-size:14px;line-height:1.55">La protezione distanziometrica copre con certezza circa l’80% della linea (zona 1) e scatta subito. Un guasto nel tratto finale cade in zona 2 e viene eliminato solo dopo circa 400 ms.</p>
+          </div>
+          <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+            <div style="font-family:var(--font-heading);font-weight:800;font-size:28px;color:var(--color-accent-700)">02</div>
+            <h5 style="margin:var(--space-2) 0">Il segnale tra le stazioni</h5>
+            <p style="margin:0;font-size:14px;line-height:1.55">Il relè che vede il guasto vicino invia all’altro estremo un consenso (“il guasto è sulla nostra linea”) oppure un blocco (“il guasto è fuori”). Il segnale viaggia sul percorso evidenziato in rosso nello schema.</p>
+          </div>
+          <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text)">
+            <div style="font-family:var(--font-heading);font-weight:800;font-size:28px;color:var(--color-accent-700)">03</div>
+            <h5 style="margin:var(--space-2) 0">La decisione congiunta</h5>
+            <p style="margin:0;font-size:14px;line-height:1.55">Il relè remoto combina la propria misura con il segnale ricevuto e scatta in pochi cicli invece di attendere la zona 2. Il guasto è isolato da entrambi i lati in meno di 100 ms.</p>
+          </div>
+          <div style="padding:var(--space-4);border-right:2px solid var(--color-text);border-bottom:2px solid var(--color-text);background:var(--color-accent-100)">
+            <div style="font-family:var(--font-heading);font-weight:800;font-size:28px;color:var(--color-accent-700)">!</div>
+            <h5 style="margin:var(--space-2) 0">Perché conta la rete IP/MPLS</h5>
+            <p style="margin:0;font-size:14px;line-height:1.55">Se il segnale arriva tardi o non arriva, la protezione interviene in ritardo oppure apre una linea sana. Per questo la teleprotezione ha un circuito dedicato (pseudowire), la priorità più alta e un percorso con ritardo garantito sotto i 10 ms.</p>
+          </div>
+        </div>
+        <p style="margin:var(--space-3) 0 0;font-size:14px"><a href="teleprotezioni.dc.html" style="font-weight:600">Prova il simulatore passo-passo nella dashboard →</a></p>
+      </section>
+    </sc-if>
+
+    <div style="border:2px solid var(--color-text);background:var(--color-neutral-100);margin-top:var(--space-4);overflow-x:auto">
+      <svg viewBox="0 0 1600 1040" style="display:block;width:100%;min-width:900px;height:auto;font-family:var(--font-body)">
+        <text x="20" y="30" style="font-size:14px;font-weight:600;letter-spacing:.08em;fill:var(--color-accent-700)">GENERAZIONE</text>
+        <text x="420" y="30" style="font-size:14px;font-weight:600;letter-spacing:.08em;fill:var(--color-accent-700)">TRASMISSIONE · 380–150 kV</text>
+        <text x="840" y="30" style="font-size:14px;font-weight:600;letter-spacing:.08em;fill:var(--color-accent-700)">DISTRIBUZIONE · 20 kV</text>
+        <text x="1240" y="30" style="font-size:14px;font-weight:600;letter-spacing:.08em;fill:var(--color-accent-700)">UTENZA · 0,4–20 kV</text>
+        <line x1="400" y1="15" x2="400" y2="575" style="stroke:var(--color-neutral-400);stroke-width:2"></line>
+        <line x1="820" y1="15" x2="820" y2="575" style="stroke:var(--color-neutral-400);stroke-width:2"></line>
+        <line x1="1220" y1="15" x2="1220" y2="575" style="stroke:var(--color-neutral-400);stroke-width:2"></line>
+
+        <g style="stroke:var(--color-text);stroke-width:3">
+          <line x1="220" y1="85" x2="300" y2="85"></line>
+          <line x1="220" y1="175" x2="300" y2="175"></line>
+          <line x1="220" y1="265" x2="300" y2="265"></line>
+          <line x1="220" y1="355" x2="300" y2="355"></line>
+          <line x1="220" y1="445" x2="300" y2="445"></line>
+          <line x1="300" y1="205" x2="440" y2="205"></line>
+          <line x1="300" y1="245" x2="440" y2="245"></line>
+          <line x1="705" y1="280" x2="705" y2="330"></line>
+          <line x1="1000" y1="180" x2="1110" y2="180"></line>
+          <line x1="1200" y1="180" x2="1240" y2="180"></line>
+          <line x1="1000" y1="330" x2="1110" y2="330"></line>
+          <line x1="1200" y1="330" x2="1240" y2="330"></line>
+          <line x1="1000" y1="483" x2="1260" y2="483"></line>
+          <line x1="1240" y1="123" x2="1260" y2="123"></line>
+          <line x1="1240" y1="213" x2="1260" y2="213"></line>
+          <line x1="1240" y1="303" x2="1260" y2="303"></line>
+          <line x1="1240" y1="393" x2="1260" y2="393"></line>
+          <line x1="1240" y1="110" x2="1240" y2="230"></line>
+          <line x1="1240" y1="280" x2="1240" y2="410"></line>
+        </g>
+        <line x1="1000" y1="180" x2="1000" y2="483" style="stroke:var(--color-text);stroke-width:5"></line>
+        <g style="fill:var(--color-bg);stroke:var(--color-text);stroke-width:2">
+          <circle cx="246" cy="85" r="9"></circle><circle cx="258" cy="85" r="9"></circle>
+          <circle cx="246" cy="175" r="9"></circle><circle cx="258" cy="175" r="9"></circle>
+          <circle cx="246" cy="265" r="9"></circle><circle cx="258" cy="265" r="9"></circle>
+          <circle cx="246" cy="355" r="9"></circle><circle cx="258" cy="355" r="9"></circle>
+          <circle cx="246" cy="445" r="9"></circle><circle cx="258" cy="445" r="9"></circle>
+        </g>
+        <g style="fill:var(--color-text)">
+          <rect x="276" y="79" width="12" height="12"></rect>
+          <rect x="276" y="169" width="12" height="12"></rect>
+          <rect x="276" y="259" width="12" height="12"></rect>
+          <rect x="276" y="349" width="12" height="12"></rect>
+          <rect x="276" y="439" width="12" height="12"></rect>
+        </g>
+
+        <g onClick="{{ on.term }}" style="cursor:pointer;opacity:{{ N.term }}">
+          <rect x="20" y="50" width="200" height="70" style="fill:var(--color-bg);stroke:{{ S.term }};stroke-width:2"></rect>
+          <text x="34" y="78" style="font-size:17px;font-weight:800;fill:var(--color-text)">Termoelettrica</text>
+          <text x="34" y="102" style="font-size:14px;fill:var(--color-neutral-700)">CCGT · 800 MW</text>
+          <circle cx="196" cy="85" r="14" style="fill:none;stroke:var(--color-text);stroke-width:2"></circle>
+          <text x="196" y="90" style="font-size:13px;font-weight:800;text-anchor:middle;fill:var(--color-text)">G</text>
+        </g>
+        <g onClick="{{ on.idro }}" style="cursor:pointer;opacity:{{ N.idro }}">
+          <rect x="20" y="140" width="200" height="70" style="fill:var(--color-bg);stroke:{{ S.idro }};stroke-width:2"></rect>
+          <text x="34" y="168" style="font-size:18px;font-weight:800;fill:var(--color-text)">Idroelettrica</text>
+          <text x="34" y="192" style="font-size:14px;fill:var(--color-neutral-700)">Bacino · 300 MW</text>
+          <circle cx="196" cy="175" r="14" style="fill:none;stroke:var(--color-text);stroke-width:2"></circle>
+          <text x="196" y="180" style="font-size:13px;font-weight:800;text-anchor:middle;fill:var(--color-text)">G</text>
+        </g>
+        <g onClick="{{ on.eol }}" style="cursor:pointer;opacity:{{ N.eol }}">
+          <rect x="20" y="230" width="200" height="70" style="fill:var(--color-bg);stroke:{{ S.eol }};stroke-width:2"></rect>
+          <text x="34" y="258" style="font-size:18px;font-weight:800;fill:var(--color-text)">Parco eolico</text>
+          <text x="34" y="282" style="font-size:14px;fill:var(--color-neutral-700)">150 MW · 33 kV</text>
+          <circle cx="196" cy="265" r="14" style="fill:none;stroke:var(--color-text);stroke-width:2"></circle>
+          <text x="196" y="270" style="font-size:13px;font-weight:800;text-anchor:middle;fill:var(--color-text)">G</text>
+        </g>
+        <g onClick="{{ on.pv }}" style="cursor:pointer;opacity:{{ N.pv }}">
+          <rect x="20" y="320" width="200" height="70" style="fill:var(--color-bg);stroke:{{ S.pv }};stroke-width:2"></rect>
+          <text x="34" y="348" style="font-size:18px;font-weight:800;fill:var(--color-text)">Fotovoltaico</text>
+          <text x="34" y="372" style="font-size:14px;fill:var(--color-neutral-700)">100 MWp</text>
+          <rect x="180" y="341" width="32" height="28" style="fill:none;stroke:var(--color-text);stroke-width:2"></rect>
+          <text x="196" y="360" style="font-size:11px;font-weight:800;text-anchor:middle;fill:var(--color-text)">INV</text>
+        </g>
+        <g onClick="{{ on.bess }}" style="cursor:pointer;opacity:{{ N.bess }}">
+          <rect x="20" y="410" width="200" height="70" style="fill:var(--color-bg);stroke:{{ S.bess }};stroke-width:2"></rect>
+          <text x="34" y="438" style="font-size:18px;font-weight:800;fill:var(--color-text)">Accumulo</text>
+          <text x="34" y="462" style="font-size:14px;fill:var(--color-neutral-700)">BESS · 50 MW</text>
+          <rect x="180" y="431" width="32" height="28" style="fill:none;stroke:var(--color-text);stroke-width:2"></rect>
+          <text x="196" y="450" style="font-size:11px;font-weight:800;text-anchor:middle;fill:var(--color-text)">INV</text>
+        </g>
+
+        <g onClick="{{ on.rac }}" style="cursor:pointer;opacity:{{ N.rac }}">
+          <line x1="300" y1="60" x2="300" y2="470" style="stroke:{{ S.racb }};stroke-width:8"></line>
+          <rect x="288" y="55" width="24" height="420" style="fill:transparent"></rect>
+          <text x="292" y="512" style="font-size:16px;font-weight:800;text-anchor:end;fill:var(--color-text)">Stazione di raccolta</text>
+          <text x="292" y="532" style="font-size:13px;text-anchor:end;fill:var(--color-neutral-700)">sbarre 380 kV · 87B · PMU</text>
+        </g>
+
+        <g onClick="{{ on.smi }}" style="cursor:pointer;opacity:{{ N.smi }}">
+          <rect x="440" y="160" width="140" height="120" style="fill:var(--color-bg);stroke:{{ S.smi }};stroke-width:2"></rect>
+          <text x="452" y="186" style="font-size:16px;font-weight:800;fill:var(--color-text)">Smistamento</text>
+          <text x="452" y="206" style="font-size:13px;fill:var(--color-neutral-700)">380 kV · 2 sbarre</text>
+          <line x1="455" y1="222" x2="565" y2="222" style="stroke:var(--color-text);stroke-width:3"></line>
+          <line x1="455" y1="234" x2="565" y2="234" style="stroke:var(--color-text);stroke-width:3"></line>
+          <rect x="470" y="244" width="10" height="10" style="fill:var(--color-text)"></rect>
+          <rect x="505" y="244" width="10" height="10" style="fill:var(--color-text)"></rect>
+          <rect x="540" y="244" width="10" height="10" style="fill:var(--color-text)"></rect>
+          <text x="452" y="272" style="font-size:12px;fill:var(--color-text)">21 · 87L · PMU</text>
+        </g>
+        <g onClick="{{ on.l380 }}" style="cursor:pointer;opacity:{{ N.l380 }}">
+          <line x1="580" y1="205" x2="650" y2="205" style="stroke:{{ S.l380b }};stroke-width:5"></line>
+          <line x1="580" y1="245" x2="650" y2="245" style="stroke:{{ S.l380b }};stroke-width:5"></line>
+          <rect x="580" y="180" width="70" height="80" style="fill:transparent"></rect>
+          <text x="615" y="195" style="font-size:12px;font-weight:600;text-anchor:middle;fill:var(--color-text)">380 kV</text>
+          <text x="615" y="230" style="font-size:11px;text-anchor:middle;fill:var(--color-neutral-700)">OPGW</text>
+        </g>
+        <g onClick="{{ on.tra }}" style="cursor:pointer;opacity:{{ N.tra }}">
+          <rect x="650" y="160" width="150" height="120" style="fill:var(--color-bg);stroke:{{ S.tra }};stroke-width:2"></rect>
+          <text x="662" y="186" style="font-size:16px;font-weight:800;fill:var(--color-text)">Trasformazione</text>
+          <text x="662" y="206" style="font-size:13px;fill:var(--color-neutral-700)">380/150 kV</text>
+          <circle cx="690" cy="245" r="14" style="fill:none;stroke:var(--color-text);stroke-width:2"></circle>
+          <circle cx="710" cy="245" r="14" style="fill:none;stroke:var(--color-text);stroke-width:2"></circle>
+          <text x="735" y="250" style="font-size:12px;fill:var(--color-text)">ATR · PMU</text>
+        </g>
+        <g onClick="{{ on.statcom }}" style="cursor:pointer;opacity:{{ N.statcom }}">
+          <rect x="650" y="330" width="110" height="56" style="fill:var(--color-bg);stroke:{{ S.statcom }};stroke-width:2"></rect>
+          <text x="662" y="356" style="font-size:16px;font-weight:800;fill:var(--color-text)">STATCOM</text>
+          <text x="662" y="376" style="font-size:13px;fill:var(--color-neutral-700)">±200 Mvar</text>
+        </g>
+        <g onClick="{{ on.l150 }}" style="cursor:pointer;opacity:{{ N.l150 }}">
+          <line x1="800" y1="220" x2="860" y2="220" style="stroke:{{ S.l150b }};stroke-width:4"></line>
+          <rect x="800" y="195" width="60" height="45" style="fill:transparent"></rect>
+          <text x="830" y="210" style="font-size:12px;font-weight:600;text-anchor:middle;fill:var(--color-text)">150 kV</text>
+        </g>
+        <g onClick="{{ on.cp }}" style="cursor:pointer;opacity:{{ N.cp }}">
+          <rect x="860" y="160" width="140" height="120" style="fill:var(--color-bg);stroke:{{ S.cp }};stroke-width:2"></rect>
+          <text x="872" y="186" style="font-size:15px;font-weight:800;fill:var(--color-text)">Cabina primaria</text>
+          <text x="872" y="206" style="font-size:13px;fill:var(--color-neutral-700)">150/20 kV</text>
+          <circle cx="890" cy="245" r="12" style="fill:none;stroke:var(--color-text);stroke-width:2"></circle>
+          <circle cx="907" cy="245" r="12" style="fill:none;stroke:var(--color-text);stroke-width:2"></circle>
+          <text x="928" y="250" style="font-size:12px;fill:var(--color-text)">TR AT/MT</text>
+        </g>
+        <g onClick="{{ on.rec }}" style="cursor:pointer;opacity:{{ N.rec }}">
+          <rect x="1012" y="172" width="16" height="16" style="fill:var(--color-text);stroke:{{ S.rec }};stroke-width:3"></rect>
+          <rect x="995" y="150" width="60" height="45" style="fill:transparent"></rect>
+          <text x="1035" y="164" style="font-size:13px;font-weight:600;text-anchor:middle;fill:var(--color-text)">Recloser</text>
+        </g>
+        <g onClick="{{ on.ssel }}" style="cursor:pointer;opacity:{{ N.ssel }}">
+          <rect x="1058" y="322" width="16" height="16" style="fill:var(--color-bg);stroke:{{ S.ssel }};stroke-width:3"></rect>
+          <rect x="1040" y="300" width="60" height="70" style="fill:transparent"></rect>
+          <text x="1066" y="314" style="font-size:12px;font-weight:600;text-anchor:middle;fill:var(--color-text)">Sez.+FPI</text>
+        </g>
+        <g onClick="{{ on.nap }}" style="cursor:pointer;opacity:{{ N.nap }}">
+          <line x1="1085" y1="180" x2="1085" y2="330" style="stroke:var(--color-text);stroke-width:2;stroke-dasharray:6 5"></line>
+          <rect x="1077" y="247" width="16" height="16" style="fill:var(--color-bg);stroke:{{ S.nap }};stroke-width:2"></rect>
+          <rect x="1075" y="195" width="30" height="120" style="fill:transparent"></rect>
+          <text x="1098" y="260" style="font-size:12px;font-weight:600;fill:var(--color-text)">NAP</text>
+        </g>
+        <g onClick="{{ on.cs1 }}" style="cursor:pointer;opacity:{{ N.cs1 }}">
+          <rect x="1110" y="150" width="90" height="60" style="fill:var(--color-bg);stroke:{{ S.cs1 }};stroke-width:2"></rect>
+          <text x="1122" y="175" style="font-size:16px;font-weight:800;fill:var(--color-text)">CS1</text>
+          <text x="1122" y="196" style="font-size:12px;fill:var(--color-neutral-700)">20/0,4 kV</text>
+        </g>
+        <g onClick="{{ on.cs2 }}" style="cursor:pointer;opacity:{{ N.cs2 }}">
+          <rect x="1110" y="300" width="90" height="60" style="fill:var(--color-bg);stroke:{{ S.cs2 }};stroke-width:2"></rect>
+          <text x="1122" y="325" style="font-size:16px;font-weight:800;fill:var(--color-text)">CS2</text>
+          <text x="1122" y="346" style="font-size:12px;fill:var(--color-neutral-700)">20/0,4 kV</text>
+        </g>
+
+        <g onClick="{{ on.res }}" style="cursor:pointer;opacity:{{ N.res }}">
+          <rect x="1260" y="90" width="300" height="66" style="fill:var(--color-bg);stroke:{{ S.res }};stroke-width:2"></rect>
+          <text x="1272" y="116" style="font-size:17px;font-weight:800;fill:var(--color-text)">Residenziale prosumer</text>
+          <text x="1272" y="140" style="font-size:13px;fill:var(--color-neutral-700)">PV 6 kW · accumulo · smart meter</text>
+        </g>
+        <g onClick="{{ on.com }}" style="cursor:pointer;opacity:{{ N.com }}">
+          <rect x="1260" y="180" width="300" height="66" style="fill:var(--color-bg);stroke:{{ S.com }};stroke-width:2"></rect>
+          <text x="1272" y="206" style="font-size:17px;font-weight:800;fill:var(--color-text)">Commerciale</text>
+          <text x="1272" y="230" style="font-size:13px;fill:var(--color-neutral-700)">Carichi flessibili · smart meter</text>
+        </g>
+        <g onClick="{{ on.ev }}" style="cursor:pointer;opacity:{{ N.ev }}">
+          <rect x="1260" y="270" width="300" height="66" style="fill:var(--color-bg);stroke:{{ S.ev }};stroke-width:2"></rect>
+          <text x="1272" y="296" style="font-size:17px;font-weight:800;fill:var(--color-text)">Ricarica EV / V2G</text>
+          <text x="1272" y="320" style="font-size:13px;fill:var(--color-neutral-700)">Colonnine bidirezionali 22 kW</text>
+        </g>
+        <g onClick="{{ on.mg }}" style="cursor:pointer;opacity:{{ N.mg }}">
+          <rect x="1260" y="360" width="300" height="66" style="fill:var(--color-bg);stroke:{{ S.mg }};stroke-width:2"></rect>
+          <text x="1272" y="386" style="font-size:17px;font-weight:800;fill:var(--color-text)">Microgrid</text>
+          <text x="1272" y="410" style="font-size:13px;fill:var(--color-neutral-700)">PV + accumulo · funzionamento in isola</text>
+        </g>
+        <g onClick="{{ on.ind }}" style="cursor:pointer;opacity:{{ N.ind }}">
+          <rect x="1260" y="450" width="300" height="66" style="fill:var(--color-bg);stroke:{{ S.ind }};stroke-width:2"></rect>
+          <text x="1272" y="476" style="font-size:17px;font-weight:800;fill:var(--color-text)">Utente industriale MT</text>
+          <text x="1272" y="500" style="font-size:13px;fill:var(--color-neutral-700)">Cogenerazione 2 MW · 20 kV</text>
+        </g>
+
+        <g style="font-size:12px;fill:var(--color-neutral-700)">
+          <line x1="440" y1="555" x2="480" y2="555" style="stroke:var(--color-text);stroke-width:5"></line><text x="488" y="559">380 kV</text>
+          <line x1="560" y1="555" x2="600" y2="555" style="stroke:var(--color-text);stroke-width:4"></line><text x="608" y="559">150 kV</text>
+          <line x1="680" y1="555" x2="720" y2="555" style="stroke:var(--color-text);stroke-width:3"></line><text x="728" y="559">20 kV / 0,4 kV</text>
+          <rect x="840" y="549" width="12" height="12" style="fill:var(--color-text)"></rect><text x="860" y="559">Interruttore chiuso</text>
+          <rect x="1000" y="549" width="12" height="12" style="fill:var(--color-bg);stroke:var(--color-text);stroke-width:2"></rect><text x="1020" y="559">Sezionatore / punto aperto</text>
+        </g>
+
+        <line x1="0" y1="590" x2="1600" y2="590" style="stroke:var(--color-text);stroke-width:2"></line>
+        <text x="20" y="620" style="font-size:14px;font-weight:600;letter-spacing:.08em;fill:var(--color-accent-700)">RETE DI CONTROLLO IP/MPLS</text>
+
+        <line x1="300" y1="470" x2="300" y2="640" style="stroke:{{ L.d_rac.c }};stroke-width:{{ L.d_rac.w }};stroke-dasharray:4 4"></line>
+        <line x1="535" y1="280" x2="535" y2="640" style="stroke:{{ L.d_smi.c }};stroke-width:{{ L.d_smi.w }};stroke-dasharray:4 4"></line>
+        <line x1="780" y1="280" x2="780" y2="640" style="stroke:{{ L.d_tra.c }};stroke-width:{{ L.d_tra.w }};stroke-dasharray:4 4"></line>
+        <line x1="930" y1="280" x2="930" y2="640" style="stroke:{{ L.d_cp.c }};stroke-width:{{ L.d_cp.w }};stroke-dasharray:4 4"></line>
+        <polyline points="1200,195 1210,195 1210,600 1180,600 1180,640" style="fill:none;stroke:{{ L.d_cs1.c }};stroke-width:{{ L.d_cs1.w }};stroke-dasharray:4 4"></polyline>
+        <line x1="1155" y1="360" x2="1155" y2="640" style="stroke:{{ L.d_cs2.c }};stroke-width:{{ L.d_cs2.w }};stroke-dasharray:4 4"></line>
+        <polyline points="1020,188 1020,700 1270,700 1270,760" style="fill:none;stroke:{{ L.d_rec.c }};stroke-width:{{ L.d_rec.w }};stroke-dasharray:10 5"></polyline>
+        <line x1="1066" y1="338" x2="1066" y2="700" style="stroke:{{ L.d_rec.c }};stroke-width:{{ L.d_rec.w }};stroke-dasharray:10 5"></line>
+        <polyline points="1560,110 1572,110 1572,620 1355,620 1355,640" style="fill:none;stroke:{{ L.d_meter.c }};stroke-width:{{ L.d_meter.w }};stroke-dasharray:10 5"></polyline>
+        <line x1="1560" y1="205" x2="1572" y2="205" style="stroke:{{ L.d_meter.c }};stroke-width:{{ L.d_meter.w }}"></line>
+        <polyline points="1560,140 1588,140 1588,610 1505,610 1505,640" style="fill:none;stroke:{{ L.d_der.c }};stroke-width:{{ L.d_der.w }};stroke-dasharray:10 5"></polyline>
+        <line x1="1560" y1="300" x2="1588" y2="300" style="stroke:{{ L.d_der.c }};stroke-width:{{ L.d_der.w }}"></line>
+        <line x1="1560" y1="390" x2="1588" y2="390" style="stroke:{{ L.d_der.c }};stroke-width:{{ L.d_der.w }}"></line>
+
+        <line x1="345" y1="657" x2="480" y2="770" style="stroke:{{ L.c_rac.c }};stroke-width:{{ L.c_rac.w }}"></line>
+        <line x1="535" y1="674" x2="515" y2="760" style="stroke:{{ L.c_smi.c }};stroke-width:{{ L.c_smi.w }}"></line>
+        <line x1="780" y1="674" x2="740" y2="760" style="stroke:{{ L.c_tra.c }};stroke-width:{{ L.c_tra.w }}"></line>
+        <line x1="930" y1="674" x2="770" y2="770" style="stroke:{{ L.c_cp.c }};stroke-width:{{ L.c_cp.w }}"></line>
+        <line x1="550" y1="777" x2="700" y2="777" style="stroke:{{ L.c_p12.c }};stroke-width:{{ L.c_p12.w }}"></line>
+        <line x1="735" y1="794" x2="735" y2="900" style="stroke:{{ L.c_p23.c }};stroke-width:{{ L.c_p23.w }}"></line>
+        <line x1="700" y1="917" x2="550" y2="917" style="stroke:{{ L.c_p34.c }};stroke-width:{{ L.c_p34.w }}"></line>
+        <line x1="515" y1="900" x2="515" y2="794" style="stroke:{{ L.c_p41.c }};stroke-width:{{ L.c_p41.w }}"></line>
+        <line x1="550" y1="794" x2="700" y2="900" style="stroke:{{ L.c_p13.c }};stroke-width:{{ L.c_p13.w }}"></line>
+        <line x1="320" y1="857" x2="350" y2="857" style="stroke:{{ L.c_cc.c }};stroke-width:{{ L.c_cc.w }}"></line>
+        <line x1="440" y1="850" x2="480" y2="785" style="stroke:{{ L.c_cc1.c }};stroke-width:{{ L.c_cc1.w }}"></line>
+        <line x1="440" y1="865" x2="480" y2="910" style="stroke:{{ L.c_cc4.c }};stroke-width:{{ L.c_cc4.w }}"></line>
+        <line x1="960" y1="850" x2="770" y2="782" style="stroke:{{ L.c_agg2.c }};stroke-width:{{ L.c_agg2.w }}"></line>
+        <line x1="960" y1="866" x2="770" y2="912" style="stroke:{{ L.c_agg3.c }};stroke-width:{{ L.c_agg3.w }}"></line>
+        <polyline points="1155,674 1155,740 1040,740 1040,840" style="fill:none;stroke:{{ L.c_acc.c }};stroke-width:{{ L.c_acc.w }}"></polyline>
+        <line x1="1250" y1="792" x2="1070" y2="857" style="stroke:{{ L.c_5g.c }};stroke-width:{{ L.c_5g.w }}"></line>
+        <line x1="1355" y1="674" x2="1355" y2="760" style="stroke:{{ L.c_dcu.c }};stroke-width:{{ L.c_dcu.w }};stroke-dasharray:10 5"></line>
+        <polyline points="1505,674 1505,780 1410,780" style="fill:none;stroke:{{ L.c_derg.c }};stroke-width:{{ L.c_derg.w }};stroke-dasharray:10 5"></polyline>
+
+        <g onClick="{{ on.perac }}" style="cursor:pointer;opacity:{{ N.perac }}">
+          <rect x="255" y="640" width="90" height="34" style="fill:var(--color-text);stroke:{{ S.perac }};stroke-width:3"></rect>
+          <text x="300" y="663" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-bg)">PE-RAC</text>
+        </g>
+        <g onClick="{{ on.pesmi }}" style="cursor:pointer;opacity:{{ N.pesmi }}">
+          <rect x="490" y="640" width="90" height="34" style="fill:var(--color-text);stroke:{{ S.pesmi }};stroke-width:3"></rect>
+          <text x="535" y="663" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-bg)">PE-SMI</text>
+        </g>
+        <g onClick="{{ on.petra }}" style="cursor:pointer;opacity:{{ N.petra }}">
+          <rect x="735" y="640" width="90" height="34" style="fill:var(--color-text);stroke:{{ S.petra }};stroke-width:3"></rect>
+          <text x="780" y="663" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-bg)">PE-TRA</text>
+        </g>
+        <g onClick="{{ on.pecp }}" style="cursor:pointer;opacity:{{ N.pecp }}">
+          <rect x="885" y="640" width="90" height="34" style="fill:var(--color-text);stroke:{{ S.pecp }};stroke-width:3"></rect>
+          <text x="930" y="663" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-bg)">PE-CP</text>
+        </g>
+        <g onClick="{{ on.pecc }}" style="cursor:pointer;opacity:{{ N.pecc }}">
+          <rect x="350" y="840" width="90" height="34" style="fill:var(--color-text);stroke:{{ S.pecc }};stroke-width:3"></rect>
+          <text x="395" y="863" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-bg)">PE-CC</text>
+        </g>
+        <g onClick="{{ on.core }}" style="cursor:pointer;opacity:{{ N.core }}">
+          <rect x="480" y="760" width="70" height="34" style="fill:var(--color-bg);stroke:{{ S.core }};stroke-width:2"></rect>
+          <text x="515" y="783" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-text)">P1</text>
+          <rect x="700" y="760" width="70" height="34" style="fill:var(--color-bg);stroke:{{ S.core }};stroke-width:2"></rect>
+          <text x="735" y="783" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-text)">P2</text>
+          <rect x="700" y="900" width="70" height="34" style="fill:var(--color-bg);stroke:{{ S.core }};stroke-width:2"></rect>
+          <text x="735" y="923" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-text)">P3</text>
+          <rect x="480" y="900" width="70" height="34" style="fill:var(--color-bg);stroke:{{ S.core }};stroke-width:2"></rect>
+          <text x="515" y="923" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-text)">P4</text>
+          <text x="625" y="965" style="font-size:16px;font-weight:800;text-anchor:middle;fill:var(--color-text)">Core IP/MPLS</text>
+          <text x="625" y="985" style="font-size:12px;text-anchor:middle;fill:var(--color-neutral-700)">anello su fibra OPGW · FRR · QoS</text>
+        </g>
+        <g onClick="{{ on.agg }}" style="cursor:pointer;opacity:{{ N.agg }}">
+          <rect x="960" y="840" width="110" height="34" style="fill:var(--color-bg);stroke:{{ S.agg }};stroke-width:2"></rect>
+          <text x="1015" y="863" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-text)">AGG-D</text>
+        </g>
+        <g onClick="{{ on.acc1 }}" style="cursor:pointer;opacity:{{ N.acc1 }}">
+          <rect x="1110" y="640" width="90" height="34" style="fill:var(--color-bg);stroke:{{ S.acc1 }};stroke-width:2"></rect>
+          <text x="1155" y="663" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-text)">ACC-CS</text>
+        </g>
+        <g onClick="{{ on.c5g }}" style="cursor:pointer;opacity:{{ N.c5g }}">
+          <rect x="1250" y="760" width="160" height="40" style="fill:var(--color-bg);stroke:{{ S.c5g }};stroke-width:2"></rect>
+          <text x="1330" y="786" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-text)">Core 5G privato</text>
+        </g>
+        <g onClick="{{ on.dcu }}" style="cursor:pointer;opacity:{{ N.dcu }}">
+          <rect x="1300" y="640" width="110" height="34" style="fill:var(--color-bg);stroke:{{ S.dcu }};stroke-width:2"></rect>
+          <text x="1355" y="663" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-text)">DCU AMI</text>
+        </g>
+        <g onClick="{{ on.derg }}" style="cursor:pointer;opacity:{{ N.derg }}">
+          <rect x="1440" y="640" width="130" height="34" style="fill:var(--color-bg);stroke:{{ S.derg }};stroke-width:2"></rect>
+          <text x="1505" y="663" style="font-size:14px;font-weight:800;text-anchor:middle;fill:var(--color-text)">Gateway DER</text>
+        </g>
+
+        <rect x="20" y="700" width="300" height="325" style="fill:var(--color-bg);stroke:var(--color-text);stroke-width:2"></rect>
+        <text x="32" y="724" style="font-size:16px;font-weight:800;fill:var(--color-text)">Centro di controllo</text>
+        <g onClick="{{ on.scada }}" style="cursor:pointer;opacity:{{ N.scada }}">
+          <rect x="30" y="736" width="280" height="36" style="fill:var(--color-neutral-100);stroke:{{ S.scada }};stroke-width:2"></rect>
+          <text x="42" y="760" style="font-size:14px;font-weight:600;fill:var(--color-text)">SCADA / EMS · TSO</text>
+        </g>
+        <g onClick="{{ on.adms }}" style="cursor:pointer;opacity:{{ N.adms }}">
+          <rect x="30" y="776" width="280" height="36" style="fill:var(--color-neutral-100);stroke:{{ S.adms }};stroke-width:2"></rect>
+          <text x="42" y="800" style="font-size:14px;font-weight:600;fill:var(--color-text)">ADMS / DMS · DSO</text>
+        </g>
+        <g onClick="{{ on.derms }}" style="cursor:pointer;opacity:{{ N.derms }}">
+          <rect x="30" y="816" width="280" height="36" style="fill:var(--color-neutral-100);stroke:{{ S.derms }};stroke-width:2"></rect>
+          <text x="42" y="840" style="font-size:14px;font-weight:600;fill:var(--color-text)">DERMS</text>
+        </g>
+        <g onClick="{{ on.mdms }}" style="cursor:pointer;opacity:{{ N.mdms }}">
+          <rect x="30" y="856" width="280" height="36" style="fill:var(--color-neutral-100);stroke:{{ S.mdms }};stroke-width:2"></rect>
+          <text x="42" y="880" style="font-size:14px;font-weight:600;fill:var(--color-text)">MDMS + head-end AMI</text>
+        </g>
+        <g onClick="{{ on.wams }}" style="cursor:pointer;opacity:{{ N.wams }}">
+          <rect x="30" y="896" width="280" height="36" style="fill:var(--color-neutral-100);stroke:{{ S.wams }};stroke-width:2"></rect>
+          <text x="42" y="920" style="font-size:14px;font-weight:600;fill:var(--color-text)">WAMS / PDC</text>
+        </g>
+        <g onClick="{{ on.ptp }}" style="cursor:pointer;opacity:{{ N.ptp }}">
+          <rect x="30" y="936" width="280" height="36" style="fill:var(--color-neutral-100);stroke:{{ S.ptp }};stroke-width:2"></rect>
+          <text x="42" y="960" style="font-size:14px;font-weight:600;fill:var(--color-text)">PTP grandmaster + GNSS</text>
+        </g>
+        <g onClick="{{ on.soc }}" style="cursor:pointer;opacity:{{ N.soc }}">
+          <rect x="30" y="976" width="280" height="36" style="fill:var(--color-neutral-100);stroke:{{ S.soc }};stroke-width:2"></rect>
+          <text x="42" y="1000" style="font-size:14px;font-weight:600;fill:var(--color-text)">SOC / firewall OT</text>
+        </g>
+
+        {{ flows }}
+        <g style="font-size:12px;fill:var(--color-neutral-700)">
+          <line x1="1110" y1="930" x2="1160" y2="930" style="stroke:var(--color-neutral-600);stroke-width:2"></line><text x="1170" y="934">Fibra ottica (OPGW, interrata)</text>
+          <line x1="1110" y1="955" x2="1160" y2="955" style="stroke:var(--color-neutral-600);stroke-width:2;stroke-dasharray:4 4"></line><text x="1170" y="959">Collegamento di stazione (LAN, IEC 61850)</text>
+          <line x1="1110" y1="980" x2="1160" y2="980" style="stroke:var(--color-neutral-600);stroke-width:2;stroke-dasharray:10 5"></line><text x="1170" y="984">Radio: 5G/LTE privato, RF mesh, PLC</text>
+          <line x1="1110" y1="1005" x2="1160" y2="1005" style="stroke:var(--color-accent);stroke-width:4.5"></line><text x="1170" y="1009">Percorso del servizio selezionato</text>
+        </g>
+      </svg>
+    </div>
+    <p style="font-size:12px;color:var(--color-neutral-700);margin-top:var(--space-3)">Schema semplificato. Taglie e tensioni sono indicative, a scopo didattico.</p>
+  </main>
+
+  <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ false }}">
+    <aside style="position:fixed;top:0;right:0;bottom:0;width:min(420px,92vw);background:var(--color-bg);border-left:2px solid var(--color-text);box-shadow:var(--shadow-lg);overflow-y:auto;padding:var(--space-6);display:flex;flex-direction:column;gap:var(--space-4);z-index:10">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:var(--space-3)">
+        <span class="tag tag-accent">{{ sel.k }}</span>
+        <button class="btn btn-secondary" onClick="{{ close }}">Chiudi</button>
+      </div>
+      <h2 style="margin:0;font-size:28px">{{ sel.t }}</h2>
+      <p style="margin:0;font-size:15px;line-height:1.6;text-wrap:pretty">{{ sel.d }}</p>
+      <table class="table" style="width:100%;border-collapse:collapse;font-size:14px;border-top:2px solid var(--color-text)">
+        <tbody>
+          <sc-for list="{{ sel.s }}" as="r" hint-placeholder-count="3">
+            <tr style="border-bottom:1px solid var(--color-divider)">
+              <th style="text-align:left;padding:var(--space-2) var(--space-3) var(--space-2) 0;width:40%;font-weight:600;color:var(--color-neutral-700);vertical-align:top">{{ r.k }}</th>
+              <td style="padding:var(--space-2) 0;vertical-align:top">{{ r.v }}</td>
+            </tr>
+          </sc-for>
+        </tbody>
+      </table>
+      <div style="border-top:2px solid var(--color-text);padding-top:var(--space-3)">
+        <h6 style="margin-bottom:var(--space-2)">Collegamento alla rete IP/MPLS</h6>
+        <p style="margin:0;font-size:14px;line-height:1.55;text-wrap:pretty">{{ sel.c }}</p>
+      </div>
+      <div style="border-top:2px solid var(--color-text);padding-top:var(--space-3)">
+        <h6 style="margin-bottom:var(--space-2)">Servizi che lo attraversano</h6>
+        <div style="display:flex;flex-wrap:wrap;gap:var(--space-2)">
+          <sc-for list="{{ sel.v }}" as="x" hint-placeholder-count="2">
+            <button onClick="{{ x.on }}" style="cursor:pointer;font-family:var(--font-body);font-size:13px;padding:var(--space-1) var(--space-2);border:2px solid var(--color-text);background:{{ x.bg }};color:{{ x.fg }}">{{ x.label }}</button>
+          </sc-for>
+        </div>
+      </div>
+    </aside>
+  </sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;startService&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;tp&quot;,&quot;scada&quot;,&quot;wams&quot;,&quot;ami&quot;,&quot;der&quot;,&quot;ptp&quot;],&quot;default&quot;:&quot;tp&quot;,&quot;tsType&quot;:&quot;string&quot;}}">
+const PE_C = 'Router Provider Edge di stazione, ruggedizzato (IEC 61850-3), con interfacce Ethernet verso il bus di stazione e interfacce C37.94/TDM verso le teleprotezioni. Termina pseudowire e L3VPN; è collegato al core su fibra OPGW.';
+const COMP = {
+  term: ['Generazione', 'Centrale termoelettrica', 'Turbine a gas e a vapore azionano alternatori sincroni a 20 kV; un trasformatore elevatore porta la tensione a 380 kV. Fornisce inerzia, regolazione di frequenza e di tensione.', [['Potenza', '800 MW'], ['Tensione', '20 / 400 kV'], ['Servizi di rete', 'Regolazione primaria e secondaria, inerzia']], 'Gateway IEC 61850 verso PE-RAC. Riceve dal TSO i setpoint di potenza (regolazione secondaria) e invia misure e stati.', ['scada', 'wams', 'ptp']],
+  idro: ['Generazione', 'Centrale idroelettrica', 'Turbine a bacino con avvio in pochi minuti. Utile per il bilanciamento e, con il pompaggio, come accumulo di grande taglia.', [['Potenza', '300 MW'], ['Tensione', '15 / 400 kV'], ['Ruolo', 'Riserva rapida, ripartenza dopo blackout']], 'Gateway IEC 61850 verso PE-RAC, telecontrollo dal centro del TSO.', ['scada', 'ptp']],
+  eol: ['Generazione rinnovabile', 'Parco eolico', 'Aerogeneratori con convertitori elettronici, rete interna a 33 kV e sottostazione elevatrice. La produzione segue il vento: va prevista e, se necessario, limitata.', [['Potenza', '150 MW'], ['Rete interna', '33 kV'], ['Controllo', 'Power Plant Controller (PPC)']], 'Il PPC riceve dal DERMS o dal TSO limiti di potenza attiva e setpoint di reattiva attraverso PE-RAC.', ['der', 'scada']],
+  pv: ['Generazione rinnovabile', 'Fotovoltaico utility-scale', 'Moduli FV e inverter centralizzati. Gli inverter forniscono anche potenza reattiva e supporto alla tensione durante i guasti (LVRT).', [['Potenza', '100 MWp'], ['Conversione', 'Inverter DC/AC'], ['Requisito', 'Tenuta ai buchi di tensione']], 'Controllore di impianto collegato a PE-RAC; riceve comandi di limitazione e profili di reattiva.', ['der', 'scada']],
+  bess: ['Accumulo', 'Batterie BESS', 'Sistema di accumulo agli ioni di litio. Risponde in decine di millisecondi: regolazione rapida di frequenza, inerzia sintetica, spostamento dell’energia rinnovabile nelle ore serali.', [['Potenza / energia', '50 MW / 200 MWh'], ['Tempo di risposta', '< 200 ms'], ['Servizi', 'Frequenza, arbitraggio, black start']], 'EMS di impianto collegato a PE-RAC; riceve setpoint dal DERMS e dal TSO.', ['der', 'scada']],
+  rac: ['Trasmissione', 'Stazione di raccolta 380 kV', 'Raccoglie la produzione delle centrali su un sistema di sbarre. Contiene interruttori, sezionatori, trasformatori di misura (TA/TV), protezione di sbarra (87B) e PMU.', [['Tensione', '380 kV'], ['Protezioni', '87B, 50BF'], ['Automazione', 'IEC 61850 station bus']], 'Il bus di stazione IEC 61850 è collegato a PE-RAC. Le PMU inviano sincrofasori al WAMS.', ['scada', 'wams', 'der', 'ptp']],
+  smi: ['Trasmissione', 'Stazione di smistamento 380 kV', 'Stazione a doppia sbarra che smista i flussi tra le linee AAT. Ogni stallo di linea ha protezione distanziometrica (21) e differenziale (87L) con teleprotezione verso l’estremo opposto.', [['Tensione', '380 kV'], ['Protezioni', '21, 87L, 50BF, 79'], ['Teleprotezione', 'POTT verso stazione di trasformazione']], 'Le teleprotezioni usano pseudowire dedicati su PE-SMI; SCADA e PMU usano L3VPN separate.', ['tp', 'scada', 'wams', 'ptp']],
+  l380: ['Trasmissione', 'Linea AAT 380 kV', 'Doppia terna aerea. La fune di guardia OPGW contiene le fibre ottiche su cui corre la rete IP/MPLS. È protetta a entrambi gli estremi con 21 + POTT e 87L.', [['Lunghezza', '120 km'], ['Conduttori', 'Trinato alluminio-acciaio'], ['Fibra', 'OPGW 48 fibre']], 'La linea è sia oggetto della protezione sia supporto fisico del collegamento in fibra tra le stazioni.', ['tp', 'wams']],
+  tra: ['Trasmissione', 'Stazione di trasformazione 380/150 kV', 'Autotrasformatori con variatore sotto carico collegano la rete AAT a quella AT. Protezioni differenziali di trasformatore (87T), distanziometriche sulle linee, PMU.', [['Trasformatori', 'ATR 400 MVA'], ['Protezioni', '87T, 21, 50BF'], ['Misura', 'PMU C37.118']], PE_C, ['tp', 'scada', 'wams', 'ptp']],
+  statcom: ['Trasmissione', 'STATCOM', 'Compensatore statico basato su convertitore a tensione impressa. Regola la tensione iniettando o assorbendo potenza reattiva in pochi millisecondi, sostituendo il supporto che davano le centrali convenzionali.', [['Potenza reattiva', '±200 Mvar'], ['Tecnologia', 'Convertitore VSC multilivello'], ['Tempo di risposta', '< 30 ms']], 'Controllato da SCADA/EMS tramite PE-TRA.', ['scada']],
+  l150: ['Trasmissione', 'Linea AT 150 kV', 'Linea che alimenta la cabina primaria. Protetta con distanziometrica e teleprotezione a consenso.', [['Tensione', '150 kV'], ['Lunghezza', '35 km'], ['Protezioni', '21 + POTT']], 'Teleprotezione su pseudowire tra PE-TRA e PE-CP.', ['tp']],
+  cp: ['Distribuzione', 'Cabina primaria 150/20 kV', 'Punto di confine tra rete di trasmissione e di distribuzione. Trasformatori AT/MT, sbarre MT e un interruttore per ogni linea MT in partenza (feeder). Regola la tensione MT.', [['Trasformatori', '2 × 40 MVA'], ['Protezioni', '50/51, 67N, 87T'], ['Automazione', 'RTU / IEC 61850']], PE_C, ['tp', 'scada', 'ptp']],
+  rec: ['Distribuzione', 'Recloser', 'Interruttore di linea MT con richiusura automatica. Elimina i guasti transitori senza interruzione prolungata e isola il tratto guasto nella logica FLISR.', [['Tensione', '24 kV'], ['Funzioni', '50/51, 79, misura'], ['Comunicazione', '5G / LTE privato']], 'Il controllore comunica con l’ADMS via radio 5G privata, integrata nella L3VPN SCADA.', ['scada']],
+  ssel: ['Distribuzione', 'Sezionatore telecomandato + FPI', 'Sezionatore motorizzato con indicatore di passaggio guasto. Segnala se la corrente di guasto è transitata e permette all’ADMS di isolare il tronco guasto a distanza.', [['Tensione', '24 kV'], ['Indicatore', 'FPI direzionale'], ['Comunicazione', '5G / LTE privato']], 'Telecontrollo IEC 60870-5-104 su rete radio verso l’ADMS.', ['scada']],
+  nap: ['Distribuzione', 'Punto di normale apertura (NAP)', 'Collega due linee MT che funzionano separate (rete magliata ad esercizio radiale). Dopo un guasto l’ADMS lo chiude per rialimentare i clienti a valle del tratto isolato.', [['Stato normale', 'Aperto'], ['Funzione', 'Rialimentazione (FLISR)']], 'Manovrato dall’ADMS attraverso la cabina secondaria più vicina.', ['scada']],
+  cs1: ['Distribuzione', 'Cabina secondaria CS1', 'Quadro MT ad anello (RMU), trasformatore MT/BT, quadro BT e RTU. Alimenta utenti residenziali e commerciali.', [['Trasformatore', '630 kVA, 20/0,4 kV'], ['Quadro MT', 'RMU telecomandato'], ['Accesso', 'Fibra']], 'Router di accesso in fibra verso ACC-CS e aggregazione; L3VPN SCADA verso l’ADMS.', ['scada', 'ptp']],
+  cs2: ['Distribuzione', 'Cabina secondaria CS2', 'Come CS1, con monitoraggio della rete BT e trasformatore con variatore sotto carico per gestire le sovratensioni dovute al fotovoltaico.', [['Trasformatore', '400 kVA OLTC'], ['Monitoraggio', 'Misure BT per linea'], ['Accesso', 'Fibra']], 'Router di accesso in fibra verso ACC-CS.', ['scada', 'ptp']],
+  res: ['Utenza', 'Residenziale prosumer', 'Fotovoltaico sul tetto, accumulo domestico e smart meter di seconda generazione. L’energia scorre nei due versi: prelievo la sera, immissione a mezzogiorno.', [['PV', '6 kW'], ['Accumulo', '10 kWh'], ['Contatore', 'Misura quart’oraria']], 'Lo smart meter comunica con il concentratore via PLC o RF mesh; l’inverter riceve comandi DER tramite gateway.', ['ami', 'der']],
+  com: ['Utenza', 'Utente commerciale', 'Climatizzazione e refrigerazione possono essere spostate nel tempo: partecipano alla domanda flessibile tramite un aggregatore.', [['Potenza', '150 kW'], ['Flessibilità', '30 kW per 2 h']], 'Smart meter collegato al concentratore AMI.', ['ami']],
+  ev: ['Utenza', 'Ricarica EV / V2G', 'Colonnine bidirezionali: la ricarica si modula secondo i segnali di rete e i veicoli possono restituire energia (vehicle-to-grid).', [['Potenza', '4 × 22 kW'], ['Protocolli', 'OCPP 2.0, ISO 15118-20']], 'La colonnina riceve profili di ricarica dal DERMS attraverso il gateway DER e la rete 5G.', ['der', 'ami']],
+  mg: ['Utenza', 'Microgrid', 'Fotovoltaico, accumulo e controllore locale. Durante un guasto si separa dalla rete e continua ad alimentare i propri carichi, poi si risincronizza.', [['Generazione', 'PV 500 kW'], ['Accumulo', '1 MWh'], ['Modalità', 'Connessa / in isola']], 'Il controllore di microgrid scambia stato e setpoint con il DERMS su VPN cifrata.', ['der']],
+  ind: ['Utenza', 'Utente industriale MT', 'Connesso a 20 kV con propria cabina di consegna e cogenerazione. Una protezione di interfaccia stacca il generatore se la rete esce dai limiti.', [['Prelievo', '5 MW'], ['Cogenerazione', '2 MW'], ['Protezione', 'Interfaccia (CEI 0-16)']], 'Misure e segnali di distacco verso l’ADMS.', ['scada']],
+  scada: ['Centro di controllo', 'SCADA / EMS del TSO', 'Acquisisce misure e stati della rete di trasmissione, stima lo stato del sistema, gestisce il dispacciamento e la regolazione automatica di frequenza e potenza (AGC).', [['Protocolli', 'IEC 60870-5-104, IEC 61850 MMS, ICCP'], ['Ciclo', '2–4 s']], 'Server ridondati nel centro di controllo, collegati a PE-CC; L3VPN SCADA verso tutte le stazioni.', ['scada']],
+  adms: ['Centro di controllo', 'ADMS / DMS del DSO', 'Gestisce la rete di distribuzione MT/BT: localizzazione, isolamento e rialimentazione automatica dei guasti (FLISR), regolazione di tensione, gestione delle interruzioni.', [['Funzioni', 'FLISR, Volt/VAR, OMS'], ['Protocolli', 'IEC 60870-5-104, IEC 61850']], 'Raggiunge cabine primarie, cabine secondarie e dispositivi di linea tramite L3VPN su fibra e 5G.', ['scada']],
+  derms: ['Centro di controllo', 'DERMS', 'Coordina migliaia di risorse distribuite: impianti FV, accumuli, colonnine, microgrid. Calcola limiti e setpoint e offre flessibilità al mercato dei servizi.', [['Protocolli', 'IEEE 2030.5, IEC 61850-7-420, OpenADR'], ['Ciclo', 'Secondi – minuti']], 'L3VPN DER verso i gateway presso gli utenti, attraverso il core 5G.', ['der']],
+  mdms: ['Centro di controllo', 'MDMS + head-end AMI', 'Raccoglie le letture dei contatori, le curve di carico e gli allarmi di mancanza tensione; invia comandi remoti (attivazione, limitazione).', [['Protocollo', 'DLMS/COSEM'], ['Volume', 'Milioni di letture al giorno']], 'L3VPN AMI dai concentratori fino al data center.', ['ami']],
+  wams: ['Centro di controllo', 'WAMS / PDC', 'Concentratore di sincrofasori: allinea nel tempo le misure delle PMU e rileva oscillazioni, separazioni di rete e margini di stabilità.', [['Protocollo', 'IEEE C37.118.2'], ['Frequenza', '50 misure/s per PMU']], 'Flussi continui dalle stazioni AAT su L3VPN con multicast.', ['wams', 'ptp']],
+  ptp: ['Centro di controllo', 'PTP grandmaster + GNSS', 'Distribuisce il tempo di riferimento a tutta la rete con IEEE 1588 (profilo power IEC 61850-9-3). Ogni stazione ha un ricevitore GNSS di riserva.', [['Precisione', '< 1 µs'], ['Utenti', 'PMU, registrazione eventi, process bus']], 'Ogni router MPLS funziona da boundary clock; SyncE fornisce la frequenza.', ['ptp']],
+  soc: ['Centro di controllo', 'SOC / firewall OT', 'Monitoraggio della sicurezza informatica, segmentazione tra reti IT e OT, gestione di certificati e chiavi per i protocolli protetti.', [['Norme', 'IEC 62443, IEC 62351'], ['Funzioni', 'IDS OT, firewall, PKI']], 'Ispeziona il traffico in ingresso alle VPN operative presso PE-CC.', ['scada']],
+  pecc: ['Rete IP/MPLS', 'PE del centro di controllo', 'Router Provider Edge collegato a due nodi del core. Termina tutte le VPN operative: SCADA, DER, AMI, WAMS.', [['Ridondanza', 'Doppia attestazione P1 / P4'], ['Servizi', 'L3VPN, multicast VPN']], 'Punto di ingresso del centro di controllo nella rete MPLS.', ['scada', 'wams', 'ami', 'der', 'ptp']],
+  perac: ['Rete IP/MPLS', 'PE stazione di raccolta', PE_C, [['Interfacce', 'Ethernet 10G, C37.94'], ['Ambiente', 'IEC 61850-3, alimentazione 110 Vcc']], 'Collegato al nodo P1 del core.', ['scada', 'wams', 'der', 'ptp']],
+  pesmi: ['Rete IP/MPLS', 'PE stazione di smistamento', PE_C, [['Interfacce', 'Ethernet 10G, C37.94'], ['Ambiente', 'IEC 61850-3, alimentazione 110 Vcc']], 'Collegato al nodo P1 del core. Origina il pseudowire di teleprotezione della linea 380 kV.', ['tp', 'scada', 'wams', 'ptp']],
+  petra: ['Rete IP/MPLS', 'PE stazione di trasformazione', PE_C, [['Interfacce', 'Ethernet 10G, C37.94'], ['Ambiente', 'IEC 61850-3, alimentazione 110 Vcc']], 'Collegato al nodo P2. Termina il pseudowire della linea 380 kV e origina quello della linea 150 kV.', ['tp', 'scada', 'wams', 'ptp']],
+  pecp: ['Rete IP/MPLS', 'PE cabina primaria', PE_C, [['Interfacce', 'Ethernet 1/10G, C37.94'], ['Ambiente', 'IEC 61850-3']], 'Collegato al nodo P2. Termina il pseudowire della linea 150 kV.', ['tp', 'scada', 'ptp']],
+  core: ['Rete IP/MPLS', 'Core IP/MPLS', 'Router P in anello magliato su fibra OPGW. Instradano etichette MPLS senza conoscere i servizi: percorsi ingegnerizzati con RSVP-TE o Segment Routing, Fast Reroute sotto i 50 ms, code prioritarie DiffServ.', [['Nodi', 'P1–P4, 100G'], ['Protezione', 'FRR, BFD'], ['QoS', 'EF per teleprotezione']], 'Trasporta tutti i servizi, separati in VPN distinte.', ['tp', 'scada', 'wams', 'ami', 'der', 'ptp']],
+  agg: ['Rete IP/MPLS', 'Aggregazione distribuzione', 'Router che raccoglie il traffico delle cabine secondarie e della rete radio 5G. È collegato a due nodi del core per ridondanza.', [['Collegamenti', 'P2 e P3'], ['Capacità', '10G']], 'Estende le VPN del core alla rete di distribuzione.', ['scada', 'ami', 'der', 'ptp']],
+  acc1: ['Rete IP/MPLS', 'Accesso cabine secondarie', 'Router di accesso in fibra che collega le cabine secondarie, spesso in anello lungo i cavi MT.', [['Tecnologia', 'Ethernet in anello o GPON'], ['Servizi', 'SCADA, PTP']], 'Collegato all’aggregazione AGG-D.', ['scada', 'ptp']],
+  c5g: ['Rete IP/MPLS', 'Core 5G privato', 'Rete radio dedicata, o slice di un operatore, per i dispositivi distribuiti sul territorio: recloser, concentratori AMI, gateway DER.', [['Latenza tipica', '10–30 ms'], ['Integrazione', 'UPF collegato all’aggregazione MPLS']], 'Ogni slice è mappata su una VPN della rete MPLS.', ['scada', 'ami', 'der']],
+  dcu: ['Rete IP/MPLS', 'Concentratore AMI (DCU)', 'Raccoglie le letture dei contatori via PLC sulla rete BT o via RF mesh e le inoltra all’head-end.', [['Accesso contatori', 'PLC G3 / RF mesh'], ['Uplink', '5G / LTE']], 'Uplink radio verso il core 5G, poi L3VPN AMI.', ['ami']],
+  derg: ['Rete IP/MPLS', 'Gateway DER', 'Dispositivo presso l’utente che traduce i comandi del DERMS per inverter, colonnine e controllori di microgrid.', [['Protocolli', 'IEEE 2030.5, Modbus, OCPP'], ['Sicurezza', 'TLS, certificati']], 'Uplink radio verso il core 5G, poi L3VPN DER cifrata.', ['der']],
+};
+
+const SVC = {
+  tp: { label: 'Teleprotezione', vpn: 'L2VPN punto-punto (VPWS, pseudowire TDM)', req: 'Ritardo ≤ 10 ms, percorso co-routed, priorità EF',
+    desc: 'Collega i relè agli estremi delle linee 380 kV e 150 kV. Il segnale di consenso o di blocco deve arrivare in pochi millisecondi e con lo stesso percorso nei due versi.',
+    links: ['d_smi', 'c_smi', 'c_p12', 'c_tra', 'd_tra', 'c_cp', 'd_cp'], nodes: ['smi', 'l380', 'tra', 'l150', 'cp', 'pesmi', 'petra', 'pecp', 'core'] },
+  scada: { label: 'SCADA / telecontrollo', vpn: 'L3VPN', req: 'Ritardo ≤ 100 ms – 1 s, alta disponibilità',
+    desc: 'Misure, stati e comandi tra i centri di controllo e tutte le stazioni, le cabine e i dispositivi di linea, su fibra e su radio 5G.',
+    links: ['c_rac', 'c_smi', 'c_tra', 'c_cp', 'c_p12', 'c_p23', 'c_p34', 'c_p41', 'c_p13', 'c_cc', 'c_cc1', 'c_cc4', 'c_agg2', 'c_agg3', 'c_acc', 'c_5g', 'd_rac', 'd_smi', 'd_tra', 'd_cp', 'd_cs1', 'd_cs2', 'd_rec'],
+    nodes: ['scada', 'adms', 'soc', 'pecc', 'perac', 'pesmi', 'petra', 'pecp', 'core', 'agg', 'acc1', 'c5g', 'rac', 'smi', 'tra', 'statcom', 'cp', 'cs1', 'cs2', 'rec', 'ssel', 'nap', 'term', 'idro', 'eol', 'pv', 'bess', 'ind'] },
+  wams: { label: 'PMU / WAMS', vpn: 'L3VPN con multicast', req: 'Flusso continuo 50 misure/s, ritardo ≤ 50 ms',
+    desc: 'I sincrofasori misurati nelle stazioni AAT raggiungono il concentratore WAMS, che osserva la dinamica dell’intero sistema in tempo reale.',
+    links: ['d_rac', 'c_rac', 'd_smi', 'c_smi', 'd_tra', 'c_tra', 'c_p12', 'c_cc1', 'c_cc'], nodes: ['wams', 'pecc', 'core', 'perac', 'pesmi', 'petra', 'rac', 'smi', 'tra', 'l380'] },
+  ami: { label: 'Smart metering (AMI)', vpn: 'L3VPN dedicata', req: 'Molti dispositivi, basso volume, best effort',
+    desc: 'Le letture dei contatori viaggiano su PLC o RF mesh fino al concentratore, poi via 5G e MPLS fino al sistema MDMS.',
+    links: ['d_meter', 'c_dcu', 'c_5g', 'c_agg2', 'c_p12', 'c_cc1', 'c_cc'], nodes: ['mdms', 'pecc', 'core', 'agg', 'c5g', 'dcu', 'res', 'com', 'ev'] },
+  der: { label: 'Gestione DER', vpn: 'L3VPN cifrata', req: 'Ritardo di secondi, autenticazione forte',
+    desc: 'Il DERMS invia limiti e setpoint alle risorse distribuite, dagli impianti utility collegati in AAT fino agli inverter domestici e alle colonnine.',
+    links: ['d_der', 'c_derg', 'c_5g', 'c_agg2', 'c_p12', 'c_cc1', 'c_cc', 'd_rac', 'c_rac'], nodes: ['derms', 'pecc', 'core', 'agg', 'c5g', 'derg', 'res', 'ev', 'mg', 'pv', 'bess', 'eol', 'perac', 'rac'] },
+  ptp: { label: 'Sincronizzazione PTP', vpn: 'SyncE + PTP hop-by-hop', req: 'Precisione < 1 µs',
+    desc: 'Il grandmaster distribuisce il tempo attraverso ogni router della rete in fibra, che funziona da boundary clock fino alle stazioni e alle cabine.',
+    links: ['c_rac', 'c_smi', 'c_tra', 'c_cp', 'c_p12', 'c_p23', 'c_p34', 'c_p41', 'c_p13', 'c_cc', 'c_cc1', 'c_cc4', 'c_agg2', 'c_agg3', 'c_acc', 'd_rac', 'd_smi', 'd_tra', 'd_cp', 'd_cs1', 'd_cs2'],
+    nodes: ['ptp', 'wams', 'pecc', 'perac', 'pesmi', 'petra', 'pecp', 'core', 'agg', 'acc1', 'rac', 'smi', 'tra', 'cp', 'cs1', 'cs2'] },
+};
+const LINK_IDS = ['d_rac', 'd_smi', 'd_tra', 'd_cp', 'd_cs1', 'd_cs2', 'd_rec', 'd_meter', 'd_der', 'c_rac', 'c_smi', 'c_tra', 'c_cp', 'c_p12', 'c_p23', 'c_p34', 'c_p41', 'c_p13', 'c_cc', 'c_cc1', 'c_cc4', 'c_agg2', 'c_agg3', 'c_acc', 'c_5g', 'c_dcu', 'c_derg'];
+
+class Component extends DCLogic {
+  state = { sel: null, svc: this.props.startService ?? 'tp' };
+
+  flows() {
+    const h = React.createElement;
+    const routes = [
+      { pts: [[535, 280], [535, 657], [515, 777], [735, 777], [780, 657], [780, 280]], lbl: [600, 765], txt: 'Linea 380 kV' },
+      { pts: [[780, 280], [780, 657], [735, 777], [930, 657], [930, 280]], lbl: [870, 735], txt: 'Linea 150 kV' },
+    ];
+    const els = [];
+    routes.forEach((r, ri) => {
+      const d = 'M' + r.pts.map(p => p.join(',')).join(' L');
+      [0, 1].forEach(dir => [0, 1, 2].forEach(k => {
+        els.push(h('circle', { key: `f${ri}${dir}${k}`, r: 7, fill: dir ? 'var(--color-text)' : 'var(--color-accent)', stroke: 'var(--color-bg)', strokeWidth: 2, opacity: 0 },
+          h('animateMotion', { dur: '3.6s', begin: `${k * 1.2 + dir * 0.6 + ri * 0.3}s`, repeatCount: 'indefinite', path: d, ...(dir ? { keyPoints: '1;0', keyTimes: '0;1', calcMode: 'linear' } : {}) }),
+          h('set', { attributeName: 'opacity', to: 1, begin: `${k * 1.2 + dir * 0.6 + ri * 0.3}s` })));
+      }));
+    });
+    els.push(h('g', { key: 'lg', fontSize: 12, fill: 'var(--color-text)' },
+      h('circle', { cx: 1118, cy: 885, r: 7, fill: 'var(--color-accent)' }),
+      h('text', { x: 1132, y: 889 }, 'Segnale di teleprotezione, verso stazione → stazione'),
+      h('circle', { cx: 1118, cy: 907, r: 7, fill: 'var(--color-text)' }),
+      h('text', { x: 1132, y: 911 }, 'Segnale nel verso opposto (canale bidirezionale)')));
+    return h('g', { pointerEvents: 'none' }, els);
+  }
+
+  renderVals() {
+    const { sel, svc } = this.state;
+    const S0 = svc ? SVC[svc] : null;
+    const L = {}, N = {}, S = {}, on = {};
+    LINK_IDS.forEach(id => { const a = S0 && S0.links.includes(id); L[id] = { c: a ? 'var(--color-accent)' : 'var(--color-neutral-600)', w: a ? 4.5 : 2 }; });
+    Object.keys(COMP).forEach(id => {
+      N[id] = !S0 || S0.nodes.includes(id) ? 1 : 0.28;
+      S[id] = sel === id ? 'var(--color-accent)' : (S0 && S0.nodes.includes(id) ? 'var(--color-accent)' : 'var(--color-text)');
+      on[id] = () => this.setState({ sel: id });
+    });
+    S.racb = S.rac; S.l380b = S.l380; S.l150b = S.l150;
+    if (!S0) { S.racb = 'var(--color-text)'; S.l380b = 'var(--color-text)'; S.l150b = 'var(--color-text)'; }
+    if (sel === 'rac') S.racb = 'var(--color-accent)';
+    if (sel === 'l380') S.l380b = 'var(--color-accent)';
+    if (sel === 'l150') S.l150b = 'var(--color-accent)';
+    const svcBtn = (id, label) => ({ label, bg: svc === id ? 'var(--color-text)' : 'transparent', fg: svc === id ? 'var(--color-bg)' : 'var(--color-text)', on: () => this.setState({ svc: id }) });
+    const C = sel ? COMP[sel] : null;
+    return {
+      L, N, S, on,
+      svcOpts: [svcBtn(null, 'Nessuno'), ...Object.entries(SVC).map(([id, s]) => svcBtn(id, s.label))],
+      hasSvc: !!S0, svc: S0 || {}, isTp: svc === 'tp', flows: svc === 'tp' ? this.flows() : null,
+      hasSel: !!C,
+      close: () => this.setState({ sel: null }),
+      sel: C ? { k: C[0], t: C[1], d: C[2], s: C[3].map(([k, v]) => ({ k, v })), c: C[4], v: C[5].map(id => svcBtn(id, SVC[id].label)) } : { s: [], v: [] },
+    };
+  }
+}
+</script>
+</body>
+</html>

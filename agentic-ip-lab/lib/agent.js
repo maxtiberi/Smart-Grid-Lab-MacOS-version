@@ -11,6 +11,7 @@ class Agent {
   constructor({ lab, cfg }) {
     this.lab = lab; this.cfg = cfg; this.autonomy = cfg.agent.defaultAutonomy;
     this.incidents = []; this.active = null; this.handled = new Set(); this.seq = 0; this.enabled = true;
+    this.reverts = [];   // change dell'agente da annullare quando il guasto che li ha motivati è stato riparato
     this.brain = 'deterministic'; this.brainError = null;   // 'claude': un modello decide gli strumenti da chiamare (lib/brain.js)
   }
   get sim() { return this.lab.sim; }
@@ -43,7 +44,31 @@ class Agent {
     for (const k of [...this.handled]) if (!keys.has(k)) this.handled.delete(k);
     if (this.active) { if (this.active.waitTicks > 0) this.active.waitTicks--; return; }
     const cand = iss.filter((i) => !this.handled.has(i.key)).sort((a, b) => PRIO[a.kind] - PRIO[b.kind])[0];
-    if (cand) this.open(cand);
+    if (cand) this.open(cand); else this.checkReverts();
+  }
+
+  // ---------- ripristino dopo la riparazione ----------
+  // Un change dell'agente (SDP sullo standby, metrica, limite di banda) serve finché dura il guasto. Quando il guasto è riparato e resta tale per
+  // `agent.revertAfterTicks` secondi, l'agente apre un incidente di ripristino e annulla il change (rollback), passando da twin, guardrail e
+  // approvazione come ogni altra azione. In «osserva» non agisce, quindi non c'è nulla da annullare.
+  trackRevert(inc) {
+    const ch = inc.ctx.change, k = inc.kind, el = inc.issue.link;
+    if (!ch || ch.type === 'rollback_change' || k === 'revert') return;
+    const fault = k === 'degradation' ? { types: ['link_degrade'], target: el } : k === 'latency' ? { types: ['latency_up'], target: el }
+      : k === 'jitter' ? { types: ['jitter_up'], target: el } : k === 'congestion' ? { types: ['congestion'], target: ch.service } : null;
+    if (fault) this.reverts.push({ changeId: ch.id, fault, calm: 0, title: inc.title });
+  }
+  checkReverts() {
+    if (!this.reverts.length || this.autonomy === 'observe') return;
+    const faults = this.sim.faults(), need = this.cfg.agent.revertAfterTicks ?? 3;
+    for (const r of [...this.reverts]) {
+      const ch = this.sim.s.changes.find((c) => c.id === r.changeId);
+      if (!ch || ch.rolledBack) { this.reverts = this.reverts.filter((x) => x !== r); continue; }
+      if (faults.some((f) => r.fault.types.some((t) => f.type.startsWith(t)) && f.target === r.fault.target)) { r.calm = 0; continue; }
+      if (++r.calm < need) continue;
+      this.reverts = this.reverts.filter((x) => x !== r);
+      this.open({ key: `revert:${ch.id}`, kind: 'revert', link: ch.link, change: ch, origin: r.title }); return;
+    }
   }
 
   open(issue) {
@@ -52,7 +77,9 @@ class Agent {
       steps: [], queue: [], waitTicks: 0, ctx: {}, title: ''
     };
     inc.brain = this.brain;
-    const q = this.brain === 'claude' ? ['detect', 'claude'] : ['detect', 'correlate', 'enrich', 'impact', 'rca', 'plan'];
+    const rv = issue.kind === 'revert';
+    if (rv) inc.brain = 'deterministic';
+    const q = rv ? ['detect', 'plan'] : this.brain === 'claude' ? ['detect', 'claude'] : ['detect', 'correlate', 'enrich', 'impact', 'rca', 'plan'];
     inc.queue = q; this.active = inc; this.incidents.push(inc); if (this.incidents.length > 12) this.incidents.shift();
     this.handled.add(issue.key); this.emit();
   }
@@ -198,9 +225,10 @@ class Agent {
 
   p_detect(inc) {
     const sim = this.sim, raw = sim.s.alarms.filter((a) => a.state === 'active'), r = this.rec('get_alarms', {});
-    const sig = { bad_change: 'link spento da un change dell\'operatore', link_down: 'link down', node_down: 'nodo irraggiungibile', degradation: 'deriva anomala della telemetria ottica (nessun allarme di link down)', latency: 'ritardo one-way del link oltre la baseline (link su, nessun errore)', jitter: 'jitter del link oltre la soglia (link su, nessun errore)', congestion: 'utilizzo oltre soglia' }[inc.kind];
-    inc.title = { bad_change: `Change errato su ${inc.issue.link}`, link_down: `Link ${inc.issue.link} down`, node_down: `Nodo ${inc.issue.node} down`, degradation: `Degrado silenzioso su ${inc.issue.link}`, latency: `Aumento di latenza su ${inc.issue.link}`, jitter: `Aumento di jitter su ${inc.issue.link}`, congestion: `Congestione su ${inc.issue.link}` }[inc.kind];
+    const sig = { bad_change: 'link spento da un change dell\'operatore', link_down: 'link down', node_down: 'nodo irraggiungibile', revert: 'guasto riparato: il change dell\'agente non serve più', degradation: 'deriva anomala della telemetria ottica (nessun allarme di link down)', latency: 'ritardo one-way del link oltre la baseline (link su, nessun errore)', jitter: 'jitter del link oltre la soglia (link su, nessun errore)', congestion: 'utilizzo oltre soglia' }[inc.kind];
+    inc.title = { revert: `Ripristino: annullo ${(inc.issue.change || {}).id} dopo la riparazione`, bad_change: `Change errato su ${inc.issue.link}`, link_down: `Link ${inc.issue.link} down`, node_down: `Nodo ${inc.issue.node} down`, degradation: `Degrado silenzioso su ${inc.issue.link}`, latency: `Aumento di latenza su ${inc.issue.link}`, jitter: `Aumento di jitter su ${inc.issue.link}`, congestion: `Congestione su ${inc.issue.link}` }[inc.kind];
     inc.severity = ['bad_change', 'node_down'].includes(inc.kind) ? 'major' : 'minor';
+    if (inc.kind === 'revert') inc.ctx.rca = `${inc.issue.origin || 'Incidente precedente'}: il guasto è stato riparato e resta tale; il change ${inc.issue.change.id} (${inc.issue.change.type}) non serve più.`;
     const tk = this.call('open_ticket', { title: inc.title, severity: inc.severity, body: `Aperto dall'agente (${inc.id}). Segnale: ${sig}.` });
     inc.ticket = tk.id; inc.ctx.rawAlarms = raw.length;
     this.addStep(inc, 'detect', 'Rilevazione', `Segnale: ${sig}. Allarmi grezzi attivi: ${raw.length}. Aperto ticket ${tk.id}.`, [r.call, { name: 'open_ticket', args: { title: inc.title }, summary: tk.id }]);
@@ -277,7 +305,10 @@ class Agent {
   p_plan(inc) {
     const sim = this.sim, el = inc.ctx.element; let action = null, why;
     const critOn = () => (inc.ctx.impact || []).filter((x) => x.critical && x.role !== 'backup').map((x) => x.id);
-    if (inc.kind === 'degradation') {
+    if (inc.kind === 'revert') {
+      const c = inc.issue.change; action = { type: 'rollback_change', change_id: c.id, note: `ripristino: guasto riparato, annullo ${c.id}` };
+      why = `Il guasto che aveva motivato ${c.id} (${c.type}${c.to !== undefined ? `, ${typeof c.to === 'object' ? JSON.stringify(c.to) : c.to}` : ''}) è stato riparato: annullo il change per riportare la rete alla configurazione di base (percorso primario dell'LSP riacceso, metrica o limite di banda ripristinati).`;
+    } else if (inc.kind === 'degradation') {
       const crit = critOn(), lp = crit.length ? this.planLsp(inc, crit) : null;   // l'LSP segue il ritardo, non la metrica IS-IS: serve il percorso standby
       if (lp) { action = lp.action; why = lp.why; inc.ctx.planCalls = lp.calls; }
       else { action = { type: 'set_isis_metric', link: el, to: 500, note: `drenaggio preventivo traffico da ${el} (degrado ottico)` }; why = `Drenare il traffico da ${el} alzando la metrica IS-IS a 500 PRIMA che il link cada: i servizi si spostano senza interruzioni.`; }
@@ -417,7 +448,7 @@ class Agent {
     const secs = this.sim.s.t - inc.t0, s = this.sim.view().services.reduce((a, x) => a + x.disruptionMs, 0);
     this.call('update_ticket', { id: inc.ticket, text: `Risolto da ${inc.id}: ${JSON.stringify(inc.ctx.action)}. Tempo: ${secs}s. ${inc.ctx.rca}${this.tokenNote(inc)}`, status: 'resolved' });
     this.addStep(inc, 'close', 'Chiusura', `Incidente risolto in ${secs} s simulati. Ticket ${inc.ticket} chiuso con la documentazione completa.${this.tokenNote(inc)}`, []);
-    inc.status = 'resolved'; inc.closedAt = this.sim.s.t; inc.mttr = secs; this.active = null; this.emit();
+    inc.status = 'resolved'; inc.closedAt = this.sim.s.t; inc.mttr = secs; this.active = null; this.trackRevert(inc); this.emit();
   }
 
   escalate(inc, reason) {
@@ -428,7 +459,7 @@ class Agent {
   finish(inc, st) { inc.status = st; this.active = null; this.emit(); }
 
   setAutonomy(a) { if (!['observe', 'propose', 'auto'].includes(a)) throw new Error('livello non valido'); this.autonomy = a; this.emit(); }
-  reset() { this.brainError = null; this.incidents = []; this.active = null; this.handled = new Set(); this.seq = 0; this.emit(); }
+  reset() { this.reverts = []; this.brainError = null; this.incidents = []; this.active = null; this.handled = new Set(); this.seq = 0; this.emit(); }
   view() {
     const lite = (i) => ({ id: i.id, kind: i.kind, title: i.title, status: i.status, t0: i.t0, closedAt: i.closedAt, mttr: i.mttr, ticket: i.ticket, brain: i.brain, tokens: this.tokens(i), proposal: i.proposal, autonomy: i.autonomy, steps: i.steps, waiting: i.waitTicks > 0 });
     const av = brain.availability(this.lab.llmClient);

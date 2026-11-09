@@ -40,8 +40,10 @@ header.top{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px 36px;paddin
 @media (max-width:1100px){header.top{padding:20px}}
 header.top .ttl{border-left:4px solid var(--ink);padding-left:16px}
 header.top h1{font:300 40px/1.1 var(--sans);letter-spacing:-.015em}
-header.top p{font-size:13px;color:var(--ink-2);margin-top:4px;max-width:70ch}
+header.top p{font-size:13px;color:var(--ink-2);margin-top:4px;max-width:52ch}
 .sp{flex:1}
+a.btn{text-decoration:none}
+.dsg{display:flex;flex-direction:column;gap:6px}.dsg .l{font:500 12px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2)}.dsg .row{display:flex;flex-wrap:wrap;gap:8px}
 .stat{display:flex;flex-direction:column;gap:3px}
 .stat .l{font:500 12px var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2)}
 .stat .v{font:500 14px var(--mono);min-height:24px;display:flex;align-items:center;gap:8px}
@@ -296,6 +298,12 @@ select{min-height:40px;border:1px solid var(--ctl);border-radius:2px;background:
     <p>Ciclo di controllo agentico sul lab containerlab «Smart-Grid»: intento → osserva → decidi → agisci → verifica</p>
   </div>
   <div class="sp"></div>
+  <nav class="dsg" aria-label="Design della rete Smart Grid"><span class="l" id="dsg-l">Design Smart Grid</span>
+    <div class="row" aria-labelledby="dsg-l">
+      <a class="btn" id="dsg-tp" href="/design/teleprotezioni.dc.html" target="_blank" rel="noopener" title="Guida interattiva: teleprotezioni su IP/MPLS (si apre in una nuova scheda)"><span aria-hidden="true">▤</span> Teleprotezioni</a>
+      <a class="btn" id="dsg-ar" href="/design/architettura.dc.html" target="_blank" rel="noopener" title="Architettura Smart Grid e rete di controllo IP/MPLS (si apre in una nuova scheda)"><span aria-hidden="true">▤</span> Architettura</a>
+      <a class="btn" id="dsg-or" href="https://claude.ai/code/artifact/1e7bd459-6c67-4de3-a428-bf382d54ca2e" target="_blank" rel="noopener" title="Design originale su claude.ai (richiede l'accesso)"><span aria-hidden="true">↗</span> Originale</a>
+    </div></nav>
   <div class="stat"><span class="l">Tempo simulato</span><span class="v num" id="clk">t = 0 s</span></div>
   <div class="stat"><span class="l">Lab reale</span><span class="v" id="realst" role="status">—</span></div>
   <button class="btn" id="reset" type="button"><span aria-hidden="true">↺</span> Reset</button>
@@ -552,7 +560,7 @@ function drawSvc(){
     const ratio=x.latency==null?0:Math.min(1,x.latency/x.sla),mc=!x.up||ratio>=1?'var(--crit)':ratio>=.8?'var(--serious)':ratio>=.5?'var(--warn)':'var(--good)';
     const si=S.services.indexOf(x);
     return `<tr><td><button class="rowbtn" data-k="s${esc(x.id)}" data-type="service" data-id="${esc(x.id)}" aria-pressed="${sel.type==='service'&&sel.id===x.id}"><span><span class="${si%2?'sw-s2':'sw-s1'}" aria-hidden="true"></span><b>${esc(x.id)}</b> ${x.critical?'<span class="tag">critico</span>':''}</span><small class="mut">${esc(x.name)}</small></button>
-      <div class="hint" style="margin-top:4px">Intento: latenza ≤ ${x.sla} ms${x.jitterSla?` e jitter ≤ ${x.jitterSla} ms`:''}${x.critical?' e percorso protetto':''}</div></td>
+      <div class="hint" style="margin-top:4px">Intento: latenza ≤ ${x.sla} ms${x.jitterSla?` e jitter ≤ ${x.jitterSla} ms`:''}${x.critical?' e percorso protetto':''}${x.jitterSla?` · <a href="/design/teleprotezioni.dc.html" target="_blank" rel="noopener">perché ritardo e jitter contano (design)</a>`:''}</div></td>
       <td><div class="path">${x.path?x.path.map((p,i)=>`${i?'<span aria-hidden="true">›</span>':''}<b>${esc(p)}</b>`).join(''):'—'}</div>${onBk?`<div style="margin-top:4px">${pill('info','⟲',(BASEP[x.id]||'').split(',').some(id=>{const l=S.links.find(q=>q.id===id);return l&&!l.up})?'su percorso di backup':(x.tunnel&&x.tunnel.flexalgo?'LSP su percorso alternativo (Flex-Algo)':'re-route pianificato (metrica IS-IS)'))}</div>`:''}${x.hasLsp?`<div class="hint" style="margin-top:4px">${x.transport==='lsp'?`<b>SDP → LSP</b>: ${esc((x.lspName||[]).join(' · '))}`:'SDP: segue l\'IGP (sr-isis)'}</div>`:''}</td>
       <td class="num" style="min-width:120px">${x.latency==null?'—':nf(x.latency,2)+' ms'} <span class="hint">/ ${x.sla} ms</span><div class="meter" role="img" aria-label="Latenza ${x.latency==null?'non disponibile':nf(x.latency,2)+' ms su '+x.sla+' ms di SLA'}"><i style="width:${Math.round(ratio*100)}%;--c:${mc}"></i></div>${x.jitterSla&&x.jitter!=null?`<div class="hint num" style="margin-top:4px">jitter ${nf(x.jitter,2)} ms <span>/ ${x.jitterSla} ms</span> ${x.jitter>x.jitterSla?pill('serious','◆','oltre'):''}</div>`:''}${x.rateLimit!=null?`<div class="hint">limite ${nf(x.rateLimit,0)} Mbps</div>`:''}</td>
       <td><div style="display:flex;flex-direction:column;gap:4px;align-items:flex-start">${st}${prot}</div></td></tr>`}).join('');

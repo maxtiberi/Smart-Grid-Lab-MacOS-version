@@ -10,7 +10,8 @@
   "verifyTicks": 2,
   "defaultAutonomy": "propose",
   "errTrigger": 20,
-  "rxDropTriggerDb": 2.0
+  "rxDropTriggerDb": 2.0,
+  "revertAfterTicks": 3
  },
  "thresholds": {
   "util": 0.9,

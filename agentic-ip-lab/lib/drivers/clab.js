@@ -264,7 +264,7 @@ function create(rawCfg, opts = {}) {
     }
     for (const [k, g] of Object.entries(d.agroup)) {                     // admin-group high-jitter
       if (applied.agroup[k] === g) continue; const [n, i] = k.split('|'); if (!live(n)) continue;
-      const r = await run(`${n} ${i} admin-group ${g}`, gnmic, G(n, 'set', '--update-path', `${ifP(i)}/admin-group`, '--update-value', JSON.stringify([g]))); if (r.ok) { applied.agroup[k] = g; needResignal = true; save(); }
+      const r = await run(`${n} ${i} admin-group ${g}`, gnmic, G(n, 'set', '--update-path', ifP(i), '--update-value', JSON.stringify({ 'admin-group': [g] }))); if (r.ok) { applied.agroup[k] = g; needResignal = true; save(); }
     }
     for (const k of Object.keys(applied.agroup)) {
       if (k in d.agroup) continue; const [n, i] = k.split('|'); if (!live(n)) continue;
