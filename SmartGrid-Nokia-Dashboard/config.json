@@ -18,6 +18,7 @@
     "sampleIntervalNs": 10000000000,
     "insecure": true,
     "gnmicHostBinary": "/usr/local/bin/gnmic",
+    "networkAccess": { "_comment": "auto: prova il ping dall'host, se fallisce (macOS/OrbStack) usa docker exec nel container indicato, che deve stare nella rete di management e avere ping e gnmic. Valori: auto | host | docker. Si forza anche con NET_ACCESS=docker.", "mode": "auto", "container": "gnmic", "gnmicBinary": "/app/gnmic" },
     "nodes": {
       "mpls-dc1":    { "host": "192.168.30.2",  "name": "dc1",        "type": "SR-1",    "role": "core",        "gnmiPort": 57400, "systemIp": "10.0.0.1",
                        "ports": ["1/1/c1/1","1/1/c2/1"],

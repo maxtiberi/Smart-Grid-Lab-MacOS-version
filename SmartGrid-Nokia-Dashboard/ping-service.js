@@ -86,13 +86,14 @@ const ALLOWED_IPS = [
 // Runs gnmic directly on the host against the router management IPs.
 // Returns a Promise<object[]> (the parsed updates array).
 const MPLS_CFG  = CONFIG.mplsNetwork;
-const GNMIC_BIN = MPLS_CFG.gnmicHostBinary || '/usr/local/bin/gnmic';
+// Ping e gnmic verso i router: dall'host (Linux) o con docker exec nella rete di management (macOS/OrbStack) — vedi net-exec.js
+const NET = require('./net-exec').create(MPLS_CFG);
 const GNMIC_CREDS = MPLS_CFG.credentials;
 
 function gnmicGet(host, gnmiPort, gnmiPath) {
     return new Promise((resolve, reject) => {
         const cmd = [
-            GNMIC_BIN,
+            ...NET.gnmicPrefix(),
             '-a', `${host}:${gnmiPort}`,
             '-u', GNMIC_CREDS.username,
             '-p', GNMIC_CREDS.password,
@@ -134,7 +135,7 @@ function gnmicSet(host, gnmiPort, portId, adminState) {
             '--update-path', `/configure/port[port-id=${portId}]/admin-state`,
             '--update-value', adminState,
         ];
-        const proc = spawn(GNMIC_BIN, args, { timeout: 12000 });
+        const proc = NET.spawnGnmic(args, { timeout: 12000 });
         let out = '', errBuf = '';
         proc.stdout.on('data', d => { out    += d.toString(); });
         proc.stderr.on('data', d => { errBuf += d.toString(); });
@@ -843,7 +844,7 @@ function startNodeSubscription(nodeId) {
     ];
     for (const p of paths) args.push('--path', p);
 
-    const proc   = spawn(GNMIC_BIN, args);
+    const proc   = NET.spawnGnmic(args);
     const parser = makeJsonStreamParser(notif => handleSubscribeNotification(nodeId, notif));
 
     proc.stdout.on('data', c => parser(c.toString()));
@@ -1064,11 +1065,8 @@ function pingHost(ip) {
             return;
         }
 
-        // Use platform-specific ping command
-        const isWindows = process.platform === 'win32';
-        const pingCommand = isWindows
-            ? `ping -n 1 -w 2000 ${ip}`
-            : `ping -c 1 -W 2 ${ip}`;
+        // Ping dall'host o dal container di management (macOS/OrbStack), con le opzioni giuste per piattaforma
+        const pingCommand = NET.pingCommand(ip);
 
         exec(pingCommand, (error, stdout, stderr) => {
             if (error) {
@@ -1113,7 +1111,7 @@ function dockerContainerRunning(cLabNodeName) {
 function gnmicAllPortStates(host, gnmiPort) {
     return new Promise((resolve) => {
         const cmd = [
-            GNMIC_BIN,
+            ...NET.gnmicPrefix(),
             '-a', `${host}:${gnmiPort}`,
             '-u', GNMIC_CREDS.username,
             '-p', GNMIC_CREDS.password,
@@ -1159,7 +1157,7 @@ const MPLS_LINKS = [
 function gnmicPortState(host, gnmiPort, portId) {
     return new Promise((resolve) => {
         const cmd = [
-            GNMIC_BIN,
+            ...NET.gnmicPrefix(),
             '-a', `${host}:${gnmiPort}`,
             '-u', GNMIC_CREDS.username,
             '-p', GNMIC_CREDS.password,
@@ -1856,6 +1854,9 @@ server.listen(PORT, () => {
     console.log(`Monitoring IPs: ${ALLOWED_IPS.join(', ')}`);
     const exampleIp = ALLOWED_IPS[0];
     console.log(`  curl http://localhost:${PORT}/ping?ip=${exampleIp}`);
-    // Kick off gNMI ON_CHANGE subscriptions after server is accepting connections
-    initPushTelemetry();
+    // Decide se i router si raggiungono dall'host o via docker exec, poi avvia le sottoscrizioni gNMI ON_CHANGE
+    NET.detect(ALLOWED_IPS[0]).then(m => {
+        console.log(`Accesso ai router: ${m === 'docker' ? `via docker exec nel container "${NET.container}" (host non raggiunge la rete di management)` : 'diretto dall\'host'}`);
+        initPushTelemetry();
+    });
 });

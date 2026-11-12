@@ -202,6 +202,9 @@ bash scripts/install-tpt.sh
 This copies `tpt-daemon.py` to both RTU containers, installs Python 3, and launches the daemons with GOOSE publication and telemetry simulation enabled.  
 Verify: `curl http://192.168.30.7:8850/health` and `curl http://192.168.30.6:8850/health`
 
+### 3b. macOS (OrbStack / Docker Desktop): router not reachable from the host
+On a Mac the container IPs (`192.168.30.x`) are not reachable from the host, so `ping` and `gnmic` run on the host fail. `ping-service.js` handles this by itself (`net-exec.js`): with `mplsNetwork.networkAccess.mode = "auto"` (default in `config.json`) it tries a host ping at start-up and, if that fails, runs ping and gnmic with `docker exec` inside the `gnmic` container (it sits on the management network and has both). The start-up log says which mode is in use ("Accesso ai router: …"). Force it with `NET_ACCESS=docker npm start` (or `host`). The `gnmic` container must be running; the host-side `gnmic` binary is then not needed. Note: on macOS `ping -W` is in milliseconds (the service uses the right value per platform).
+
 ### 4. Start the backend
 
 ```bash
