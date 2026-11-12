@@ -62,6 +62,26 @@ L'agente agisce **solo** tramite gli strumenti, tutti tracciati nel pannello «C
 
 Il selettore **Cervello** dell'interfaccia (o `AGENT_BRAIN=claude` all'avvio) sostituisce la sequenza fissa di passi con un modello Claude che **decide da solo quali strumenti MCP chiamare e cosa concludere**. Ogni passo dell'agente è una chiamata al modello: Claude scrive una o due frasi, chiede gli strumenti (`get_alarms`, `get_telemetry`, `query_ontology`, `analyze_impact`, `list_changes`, `simulate_change`, `check_guardrails`, `apply_change`, `update_ticket`) e alla fine chiama `finish_incident` con causa radice e sintesi. Nell'interfaccia ogni passo porta l'etichetta «Claude · modello» e un riassunto del ragionamento.
 
+**Come attivare Claude (passo per passo)**
+1. **Chiave API:** creane una nella console Anthropic (console.anthropic.com → API keys). Serve un account con crediti; è una chiave a consumo, diversa dall'abbonamento a Claude.ai.
+2. **Dipendenze:** nella cartella `agentic-ip-lab` esegui `npm install`. `node_modules` non è su GitHub e l'SDK `@anthropic-ai/sdk` (con `undici`, per i proxy) è una dipendenza opzionale: senza, il pulsante Claude resta spento con «SDK non installato».
+3. **Credenziali:** copia `.env.example` in `.env` (stessa cartella di `server.js`) e scrivi la riga `ANTHROPIC_API_KEY=sk-ant-...` (senza spazi attorno a `=`). In alternativa esporta la variabile nella shell prima dell'avvio (`export ANTHROPIC_API_KEY=...`) oppure usa `ant auth login`. `.env` è ignorato da git: **non mettere mai la chiave nel repository** né in `README.md` o `.env.example`.
+4. **(Facoltativo)** nello stesso `.env`: `AGENT_MODEL` (predefinito `claude-opus-5-5`), `AGENT_EFFORT` (`low`…`max`, predefinito `medium`), `AGENT_BRAIN=claude` per partire già con Claude, `https_proxy` / `no_proxy` se esci da un proxy aziendale, `ANTHROPIC_BASE_URL` per un gateway.
+5. **Riavvia il server** (`node server.js` o `npm start`): il `.env` si legge solo all'avvio. Poi ricarica la pagina.
+6. **Usalo:** nella scheda dell'agente, sezione **Cervello**, scegli **Claude**. Provoca un guasto da uno scenario: ogni passo dell'agente porta l'etichetta «Claude · modello» e un riassunto del ragionamento; a fine incidente compaiono i token usati. Per decidere cosa fa, imposta anche il livello di autonomia (osserva / proponi / auto).
+
+**Se Claude non si può scegliere**, sotto «Cervello» la pagina scrive il motivo:
+
+| Messaggio | Causa e rimedio |
+|---|---|
+| «SDK non installato» | Esegui `npm install` nella cartella `agentic-ip-lab` e riavvia. |
+| «credenziali mancanti» | Il file deve essere `agentic-ip-lab/.env` (non nella cartella superiore, non `.env.txt`), con `ANTHROPIC_API_KEY=…`; riavvia il server. |
+| «Connection error» / timeout | Rete o proxy: imposta `https_proxy` (e `no_proxy`) nel `.env`; serve `undici` (`npm install`). |
+| 401 / «invalid x-api-key» | Chiave errata, scaduta o senza crediti: rigenerala nella console. |
+| Dopo un errore Claude si spegne da solo | È il ripiego: l'incidente prosegue col ragionamento deterministico; riattiva Claude dal selettore dopo aver corretto la causa. |
+
+Il pulsante resta disattivato finché il server non vede le credenziali; con Claude attivo i dati del lab (allarmi, telemetria, topologia) vengono inviati all'API Anthropic: evitalo se non vuoi che escano dalla rete. Ogni incidente fa 5-8 chiamate al modello (costo a consumo).
+
 - **Claude non tocca la rete e non si approva da solo.** Una proposta (`apply_change`) la valuta sempre il codice: prova sul digital twin, guardrail, poi il livello di autonomia (*osserva*: registra soltanto; *proponi*: attende l'approvazione umana; *auto*: applica). Dopo un change, la **verifica è deterministica** e fa rollback se introduce violazioni; se Claude dice «risolto» senza aver applicato nulla mentre il guasto c'è ancora, l'incidente passa comunque all'umano.
 - **Ripiego:** se l'API fallisce, manca la chiave, il modello rifiuta, risponde troncato o non chiude entro 14 passi, l'incidente prosegue con il ragionamento deterministico e l'interfaccia lo dichiara (Claude resta spento finché non lo riattivi). Se un change era già applicato, viene verificato e passato all'operatore.
 - **Configurazione:** l'SDK ufficiale `@anthropic-ai/sdk` è una dipendenza *opzionale* (`npm install`); servono `ANTHROPIC_API_KEY` (o `ant auth login`) nell'ambiente del server. `AGENT_MODEL` (predefinito `claude-opus-5-5`) e `AGENT_EFFORT` (`low`…`max`, predefinito `medium`) ne regolano modello e profondità. Senza credenziali il pulsante Claude è disabilitato e spiega perché. Dietro un proxy (`https_proxy`, rispettando `no_proxy`) il client lo usa tramite `undici` (dipendenza opzionale): il fetch di Node da solo lo ignora e l'SDK darebbe «Connection error». Non mettere mai la chiave nel repository.

@@ -218,6 +218,7 @@ Il riavvio interrompe il GOOSE per qualche secondo e ferma il carico di fondo.
 
 - **Modello:** `config.json` descrive i 7 router, gli 8 link, gli host e i due servizi (`S-TP`, `S-SCADA`); i test confrontano questa descrizione con `network.yaml` (`node bin/check-lab.js`).
 - **Scenari:** degrado ottico silenzioso (L3), **aumento di latenza** (L3, +3 s) e **aumento di jitter** (L3), taglio fibra (L4), change errato (L6), picco di traffico SCADA, nodo spento (SR1-ACC1). Con latenza e jitter la rete si autocorregge (Flex-Algo + ricalcolo dell'LSP): l'agente attende, verifica e documenta senza cambiare nulla; interviene (standby dell'LSP o metrica IS-IS) solo se non basta. Cervello opzionale **Claude** (`ANTHROPIC_API_KEY` in `agentic-ip-lab/.env`).
+- **Claude come cervello dell'agente** (facoltativo): `npm install` in `agentic-ip-lab/`, poi `ANTHROPIC_API_KEY=…` nel file `agentic-ip-lab/.env` (mai nel repository), riavvio del server e selezione di **Claude** nella sezione «Cervello». Guida passo per passo, variabili (`AGENT_MODEL`, `AGENT_EFFORT`, proxy) e risoluzione dei problemi in [`agentic-ip-lab/README.md`](agentic-ip-lab/README.md#cervello-claude-claude-decide).
 - **Iniezione reale sul lab** (attiva di default): quando l'interfaccia simula un guasto, viene eseguito sui router veri.
 
 | Guasto | Effetto reale |
