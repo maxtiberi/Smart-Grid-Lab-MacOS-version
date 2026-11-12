@@ -73,15 +73,18 @@ topology:
 
         - ifconfig eth2 mtu 1500
 
-        - "sh -c 'sed -i s/https:/http:/g /etc/apk/repositories 2>/dev/null; rm -f /var/cache/apk/.lock /lib/apk/db/lock; http_proxy=${LAB_HTTP_PROXY} apk add --no-cache python3 >>/tmp/apk-python3.log 2>&1 || true'"
+        - "sh -c 'sed -i s/https:/http:/g /etc/apk/repositories 2>/dev/null; rm
+          -f /var/cache/apk/.lock /lib/apk/db/lock; http_proxy=${LAB_HTTP_PROXY}
+          apk add --no-cache python3 >>/tmp/apk-python3.log 2>&1 || true'"
         - "sh -c 'nohup python3 /app/tpt-daemon.py --local 192.168.100.3 --peer
           192.168.100.4 --api-port 8850 --auto-start --sim-telemetry
           >/tmp/tpt-daemon.log 2>&1 </dev/null &'"
         # IEC 60870-5-104 responder bound to the eth2 service address.
         # RTU_BIND pins the server to 192.168.200.20 (SCADA-facing NIC only).
         # PYTHONDONTWRITEBYTECODE avoids writes into the read-only bind mount.
-        - "sh -c 'PYTHONDONTWRITEBYTECODE=1 RTU_BIND=192.168.200.20 nohup python3 /opt/scada/rtu_responder.py
-          >/tmp/rtu-responder.log 2>&1 </dev/null &'"
+        - "sh -c 'PYTHONDONTWRITEBYTECODE=1 RTU_BIND=192.168.200.20 nohup
+          python3 /opt/scada/rtu_responder.py >/tmp/rtu-responder.log 2>&1
+          </dev/null &'"
         - ip route add 192.168.200.0/29 via 192.168.200.21
     RTU2:
       kind: linux
@@ -96,12 +99,15 @@ topology:
         - ip addr add 192.168.100.4/24 dev eth1
         - ip addr add 192.168.200.10/29 dev eth2
         - ifconfig eth2 mtu 1500
-        - "sh -c 'sed -i s/https:/http:/g /etc/apk/repositories 2>/dev/null; rm -f /var/cache/apk/.lock /lib/apk/db/lock; http_proxy=${LAB_HTTP_PROXY} apk add --no-cache python3 >>/tmp/apk-python3.log 2>&1 || true'"
+        - "sh -c 'sed -i s/https:/http:/g /etc/apk/repositories 2>/dev/null; rm
+          -f /var/cache/apk/.lock /lib/apk/db/lock; http_proxy=${LAB_HTTP_PROXY}
+          apk add --no-cache python3 >>/tmp/apk-python3.log 2>&1 || true'"
         - "sh -c 'nohup python3 /app/tpt-daemon.py --local 192.168.100.4 --peer
           192.168.100.3 --api-port 8850 --auto-start --sim-telemetry
           >/tmp/tpt-daemon.log 2>&1 </dev/null &'"
-        - "sh -c 'PYTHONDONTWRITEBYTECODE=1 nohup python3 /opt/scada/rtu_responder.py
-          >/tmp/rtu-responder.log 2>&1 </dev/null &'"
+        - "sh -c 'PYTHONDONTWRITEBYTECODE=1 nohup python3
+          /opt/scada/rtu_responder.py >/tmp/rtu-responder.log 2>&1 </dev/null
+          &'"
     ## Telemetry stack
     gnmic:
       kind: linux
@@ -179,15 +185,20 @@ topology:
         - ip addr add 192.168.200.1/29 dev eth2
         # L3VPN route: RTU1 subnet (192.168.200.16/29) reachable via dc2's VPRN
         # interface at 192.168.200.2; the MPLS backbone carries traffic to ACCESS1-1.
-       
+
         # IEC 60870-5-104 master — connects to RTU1 (192.168.200.20) on TCP/2404.
         # Primary path: eth2 via dc2 (VPRN enabled). Backup path: eth1 via dc1.
         # SCADA_SVC_CIDR=29 ensures failover.sh migrates the /29 prefix correctly.
         # Route to RTU1 subnet must exist before scada_server.py attempts its first
         # TCP connect — add it first to avoid EHOSTUNREACH on the primary path.
         - ip route add 192.168.200.16/29 via 192.168.200.2
-        - "sh -c 'sed -i s/https:/http:/g /etc/apk/repositories 2>/dev/null; rm -f /var/cache/apk/.lock /lib/apk/db/lock; http_proxy=${LAB_HTTP_PROXY} apk add --no-cache python3 >>/tmp/apk-python3.log 2>&1 || true'"
-        - "sh -c 'PYTHONDONTWRITEBYTECODE=1 SCADA_RTU_IP=192.168.200.20 SCADA_SVC_IP=192.168.200.1 SCADA_SVC_CIDR=29 SCADA_PRIMARY_IF=eth2 SCADA_BACKUP_IF=eth1 nohup python3 /opt/scada/scada_server.py >/tmp/scada.log 2>&1 </dev/null &'"
+        - "sh -c 'sed -i s/https:/http:/g /etc/apk/repositories 2>/dev/null; rm
+          -f /var/cache/apk/.lock /lib/apk/db/lock; http_proxy=${LAB_HTTP_PROXY}
+          apk add --no-cache python3 >>/tmp/apk-python3.log 2>&1 || true'"
+        - "sh -c 'PYTHONDONTWRITEBYTECODE=1 SCADA_RTU_IP=192.168.200.20
+          SCADA_SVC_IP=192.168.200.1 SCADA_SVC_CIDR=29 SCADA_PRIMARY_IF=eth2
+          SCADA_BACKUP_IF=eth1 nohup python3 /opt/scada/scada_server.py
+          >/tmp/scada.log 2>&1 </dev/null &'"
 
   links:
     - endpoints: [ "dc1:1/1/c1/1", "SR1-ACC1:1/1/c1/1" ]
