@@ -178,6 +178,7 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
       if (cmd === 'sshpass' && o.sshOut) return { ok: true, out: o.sshOut, err: '' };
       if (cmd.endsWith('gnmic') && j.includes('oper-name') && o.unreachable && o.unreachable.some((h) => j.includes(h))) return { ok: false, out: '', err: 'timeout' };
       if (cmd.endsWith('gnmic') && j.includes('admin-state') && args.includes('get')) return { ok: true, out: `configure/port[port-id=x]/admin-state: ${o.prev || 'enable'}\n`, err: '' };
+      if (o.stateOut && cmd.endsWith('gnmic') && args.includes('get') && j.includes('/state/') && !j.includes('oper-name')) return { ok: true, out: o.stateOut, err: '' };
       if (cmd === 'docker' && args[0] === 'inspect') return { ok: true, out: '4242\n', err: '' };
       if (o.failWhen && o.failWhen(cmd, args)) return { ok: false, out: '', err: o.failErr || 'SVCMGR #7720 (prova)' };
       return { ok: true, out: '', err: '' }; };
@@ -708,6 +709,39 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
     assert(c.some((x) => x[0] === 'docker' && x[1] === 'exec' && /^(dc1|dc2|SR1-ACC1|SR1-ACC2|ACCESS1-\d)$/.test(x[2]) && x[3] === 'tc' && x[4] === 'qdisc' && x.includes('netem')), 'netem nel container del router: ' + c.filter((x) => x.includes('tc')).map((x) => x.join(' ')).join(' | '));
     const rs = inputs.filter((x) => /resignal sr-te-lsp/.test(x.input)); assert(rs.length >= 2 && rs.every((x) => x.cmd === 'docker' && x.args.includes('SSH_ASKPASS_REQUIRE=force')), JSON.stringify(rs[0]));
     assert(c.some((x) => x[0] === 'docker' && x.includes('sh') && x.join(' ').includes('/tmp/.askpass')), 'lo script askpass viene preparato nel container ssh');
+  });
+  const ending = (text) => () => ({ stop_reason: 'end_turn', usage: { input_tokens: 500, output_tokens: 100, cache_read_input_tokens: 10 }, content: [{ type: 'text', text }] });
+  await t('chiedi a Claude: risposta con soli strumenti di lettura (nessun apply_change/finish/ticket), tracciati come «claude-chat»; la storia si accumula', async () => {
+    const seen = [], FCs = require('./fake-claude'), steps = [(p) => { seen.push(JSON.parse(JSON.stringify(p))); return FCs.turn('Controllo la topologia.', FCs.use('t1', 'get_topology', {}), FCs.use('t2', 'router_state', { node: 'dc1', topic: 'isis' }))(p); }, (p) => { seen.push(JSON.parse(JSON.stringify(p))); return ending('Tutto up: nessun link è giù.')(p); }, (p) => { seen.push(JSON.parse(JSON.stringify(p))); return ending('Sì.')(p); }];
+    const lab = new Lab(cfg, { llmClient: FCs.script(steps) }); lab.agent.setBrain('claude');
+    const r = await lab.ask('  I link sono tutti su?  ');
+    assert.strictEqual(r.a, 'Tutto up: nessun link è giù.'); assert.deepStrictEqual(r.tools.map((x) => x.name), ['get_topology', 'router_state']); assert.strictEqual(r.usage.calls, 2);
+    const names = seen[0].tools.map((x) => x.name); for (const bad of ['apply_change', 'finish_incident', 'open_ticket', 'update_ticket', 'simulate_change', 'check_guardrails']) assert(!names.includes(bad), 'strumento di scrittura esposto: ' + bad);
+    assert(names.includes('router_state') && names.includes('get_topology')); assert(/SOLA LETTURA/.test(seen[0].system) && /NON è collegato/.test(seen[0].system), 'senza driver il prompt dichiara dati simulati');
+    const tr = seen[1].messages.slice(-1)[0].content; assert(tr.length === 2 && tr[0].type === 'tool_result' && /"t"/.test(tr[0].content)); assert(/lab reale non collegato/.test(tr[1].content), 'router_state senza driver: errore chiaro');
+    assert(lab.toolLog.some((x) => x.by === 'claude-chat' && x.name === 'get_topology') && lab.toolLog.some((x) => x.by === 'claude-chat' && x.name === 'router_state'));
+    await lab.ask('e le porte?'); assert.strictEqual(lab.chat.length, 2); assert.strictEqual(seen[2].messages.length, 3, 'la domanda precedente (solo testo) arriva come contesto'); assert.strictEqual(seen[2].messages[0].content, 'I link sono tutti su?');
+  });
+  await t('chiedi a Claude: rifiuta se il cervello non è Claude, domanda vuota o troppo lunga, e una seconda domanda mentre ce n\'è una in corso', async () => {
+    const FCs = require('./fake-claude'), lab = new Lab(cfg, { llmClient: FCs.script([ending('ok')]) });
+    await assert.rejects(lab.ask('ciao'), /seleziona prima Claude/); lab.agent.setBrain('claude'); await assert.rejects(lab.ask('   '), /scrivi una domanda/); await assert.rejects(lab.ask('x'.repeat(2001)), /troppo lunga/);
+    let release; const slow = () => new Promise((ok) => { release = () => ok(ending('fatto')()); }); const lab2 = new Lab(cfg, { llmClient: FCs.script([slow]) }); lab2.agent.setBrain('claude');
+    const p1 = lab2.ask('uno'); await new Promise((r) => setTimeout(r, 20)); await assert.rejects(lab2.ask('due'), /già in corso/); release(); assert.strictEqual((await p1).a, 'fatto');
+    const bad = new Lab(cfg, { llmClient: FCs.script([new Error('boom')]) }); bad.agent.setBrain('claude'); await assert.rejects(bad.ask('x'), /boom/); assert.strictEqual(bad.asking, false, 'dopo un errore si può riprovare');
+  });
+  await t('chiedi a Claude con il lab reale: router_state legge solo con gNMI «get» su /state/, argomenti pronti compattati; percorsi fuori da /state/ e router sconosciuti respinti', async () => {
+    const FCs = require('./fake-claude'), m = mkDrv({ stateOut: 'state/router[router-name=Base]/isis[isis-instance=1]/oper-state: up\nstate/router[router-name=Base]/isis[isis-instance=1]/interface[interface-name=TO-DC2]/nokia-state:oper-state: up\n' }); await m.drv.init();
+    const seen = [], steps = [FCs.turn('Leggo.', FCs.use('a', 'router_state', { node: 'dc1', topic: 'isis' }), FCs.use('b', 'router_state', { node: 'dc1', path: '/configure/system' }), FCs.use('c', 'router_state', { node: 'zz', topic: 'ports' }), FCs.use('d', 'router_state', { node: 'dc1', topic: 'inventato' })), (p) => { seen.push(JSON.parse(JSON.stringify(p))); return ending('ok')(p); }];
+    const lab = new Lab(cfg, { driver: m.drv, llmClient: FCs.script(steps) }); lab.agent.setBrain('claude'); await lab.ask('stato isis dc1');
+    const res = seen[0].messages.slice(-1)[0].content.map((x) => JSON.parse(x.content)); assert.deepStrictEqual(res[0].lines, ['isis[isis-instance=1]/oper-state: up', 'isis[isis-instance=1]/interface[interface-name=TO-DC2]/oper-state: up'], JSON.stringify(res[0]));
+    assert(/\/state\/ \(sola lettura\)/.test(res[1].error) && /router sconosciuto/.test(res[2].error) && /argomento sconosciuto/.test(res[3].error));
+    const gets = m.calls.filter((c) => c.includes('--format') && c.includes('/state/router[router-name=Base]/isis[isis-instance=1]/oper-state')); assert.strictEqual(gets.length, 1); assert(gets[0].includes('get') && !gets[0].includes('set') && gets[0].includes(`${mgmt('dc1')}:57400`));
+    assert(!m.calls.some((c) => c.includes('/configure/system')), 'nessuna lettura fuori da /state/'); assert(/Per lo stato REALE dei router usa router_state/.test(seen[0].system) && !/NON è collegato/.test(seen[0].system), 'con il driver reale il prompt indica router_state');
+    const dry = mkDrv({ execute: false }); assert(/prova a secco/.test((await dry.drv.query('dc1', { topic: 'ports' })).error));
+  });
+  await t('chiedi a Claude: la pagina ha la sezione prompt (visibile solo con Claude) e i percorsi /api/ask e /api/chat', async () => {
+    const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8'), srv = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+    for (const id of ['ask', 'askLog', 'askq', 'askgo', 'askex']) assert(html.includes(`id="${id}"`), id); assert(/id="ask" hidden/.test(html) && /box\.hidden=!on/.test(html)); assert(srv.includes("'/api/ask'") && srv.includes("'/api/chat'"));
   });
   await t('design Smart Grid e Home: pagine, librerie locali e rimandi dall\'intestazione; niente window.__resources (romperebbe le tabelle)', async () => {
     const { spawn } = require('child_process'), port = 3300 + (process.pid % 50), base = `http://127.0.0.1:${port}`;

@@ -43,6 +43,21 @@ header.top h1{font:300 40px/1.1 var(--sans);letter-spacing:-.015em}
 header.top p{font-size:13px;color:var(--ink-2);margin-top:4px;max-width:52ch}
 .sp{flex:1}
 a.btn{text-decoration:none}
+.ask{border:1px solid var(--ctl);background:var(--surface-2);padding:14px;margin:10px 0;display:flex;flex-direction:column;gap:10px}
+.ask[hidden]{display:none}
+.ask h3{font:600 14px var(--sans)}
+.ask textarea{width:100%;min-height:64px;resize:vertical;font:14px/1.45 var(--sans);color:var(--ink);background:var(--page);border:1px solid var(--ctl);border-radius:2px;padding:8px 10px}
+.ask .ex{display:flex;flex-wrap:wrap;gap:6px}.ask .ex button{min-height:32px;padding:0 10px;font:12px var(--sans);border:1px solid var(--hair);background:var(--page);color:var(--ink);border-radius:2px;cursor:pointer}
+.ask .ex button:hover{border-color:var(--ctl)}
+.ask .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#askLog{display:flex;flex-direction:column;gap:12px;max-height:480px;overflow:auto}
+#askLog .q{align-self:flex-end;max-width:90%;background:var(--ink);color:var(--page);padding:8px 12px;border-radius:2px;white-space:pre-wrap}
+#askLog .a{background:var(--page);border:1px solid var(--hair);padding:10px 12px;border-radius:2px;font-size:14px;overflow-x:auto}
+#askLog .a p{margin:0 0 6px}#askLog .a table{border-collapse:collapse;margin:6px 0;font-size:13px}#askLog .a th,#askLog .a td{border:1px solid var(--hair);padding:3px 8px;text-align:left}
+#askLog .a code{font:12px var(--mono);background:var(--surface-2);padding:0 4px}
+#askLog .meta{font-size:12px;color:var(--ink-2);margin-top:6px;display:flex;flex-wrap:wrap;gap:6px}
+#askLog .meta span{font:12px var(--mono);border:1px solid var(--hair);padding:0 6px}
+#askLog .err{color:var(--crit)}
 .dsg{display:flex;flex-direction:column;gap:6px}.dsg .l{font:500 12px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2)}.dsg .row{display:flex;flex-wrap:wrap;gap:8px}
 .stat{display:flex;flex-direction:column;gap:3px}
 .stat .l{font:500 12px var(--sans);letter-spacing:.09em;text-transform:uppercase;color:var(--ink-2)}
@@ -372,6 +387,15 @@ select{min-height:40px;border:1px solid var(--ctl);border-radius:2px;background:
       </div>
       <p class="hint" id="autdesc" style="margin-bottom:4px"></p>
       <p class="hint" id="brndesc" style="margin-bottom:4px" role="status"></p>
+      <div class="ask" id="ask" hidden>
+        <h3 id="askh">Chiedi a Claude <span class="hint">· solo verifiche di stato (sola lettura)</span></h3>
+        <div id="askLog" role="log" aria-live="polite" aria-label="Domande e risposte con Claude" tabindex="0"></div>
+        <label class="sr" for="askq">Domanda per Claude</label>
+        <textarea id="askq" maxlength="2000" placeholder="Es.: le adiacenze IS-IS di dc1 sono tutte up? Invio per inviare, Maiusc+Invio per andare a capo."></textarea>
+        <div class="ex" id="askex" aria-label="Esempi di domande"></div>
+        <div class="bar"><button class="btn pri" type="button" id="askgo">Invia</button><span class="hint" id="askst" role="status"></span></div>
+        <p class="hint">Claude legge lo stato dei router veri con gNMI (se il lab reale è collegato) o i dati del simulatore, e non modifica nulla. Ogni domanda costa alcune chiamate al modello.</p>
+      </div>
       <div id="agent"></div>
     </section>
 
@@ -608,8 +632,36 @@ function stepHtml(s){
   if(s.thinking)x+=`<details class="think"><summary>Ragionamento di Claude (riassunto)</summary><p>${esc(s.thinking)}</p></details>`;
   return `<li class="step"><span class="n" aria-hidden="true">${s.n}</span><div><h3>${esc(s.title)} <small>t=${s.t}s${s.source?' · '+esc(s.source):''}${s.tokens?' · '+nf(s.tokens.input+s.tokens.output+s.tokens.cached,0)+' token':''}</small></h3><p>${esc(s.detail)}</p>${x}${s.calls&&s.calls.length?`<div class="calls" role="group" aria-label="Strumenti chiamati">${s.calls.map(c=>`<span class="call">${esc(c.name)}() → ${esc(c.summary)}</span>`).join('')}</div>`:''}</div></li>`;
 }
+// ---- Chiedi a Claude (sola lettura) ----
+const EXQ=['Le adiacenze IS-IS di dc1 sono tutte up?','Quali porte sono giù su ACCESS1-2?','Stato delle sessioni BGP su dc1 e dc2','L\'LSP to-ACCESS1-3 è up? Quale percorso usa?','Versione e uptime di tutti i router'];
+let askChat=[],askBusy=false,askLoaded=false;
+function mdLite(t){
+  const lines=esc(t).split('\n'),out=[];let tbl=[],ul=[];
+  const inl=x=>x.replace(/\*\*([^*]+)\*\*/g,'<b>$1</b>').replace(/`([^`]+)`/g,'<code>$1</code>');
+  const flush=()=>{if(tbl.length){const rows=tbl.filter(r=>!/^\s*\|?[\s:|-]+\|?\s*$/.test(r)).map(r=>r.replace(/^\s*\||\|\s*$/g,'').split('|').map(c=>inl(c.trim())));if(rows.length)out.push('<table><thead><tr>'+rows[0].map(c=>`<th>${c}</th>`).join('')+'</tr></thead><tbody>'+rows.slice(1).map(r=>'<tr>'+r.map(c=>`<td>${c}</td>`).join('')+'</tr>').join('')+'</tbody></table>');tbl=[]}
+    if(ul.length){out.push('<ul style="margin:0 0 6px 18px;list-style:disc">'+ul.map(x=>`<li>${inl(x)}</li>`).join('')+'</ul>');ul=[]}};
+  for(const l of lines){if(/^\s*\|.*\|\s*$/.test(l)){if(ul.length)flush();tbl.push(l)}else if(/^\s*[-*•]\s+/.test(l)){if(tbl.length)flush();ul.push(l.replace(/^\s*[-*•]\s+/,''))}else{flush();if(l.trim())out.push(`<p>${inl(l)}</p>`)}}
+  flush();return out.join('')}
+function askEntry(e){
+  const tl=(e.tools||[]).map(t=>`<span>${esc(t.name)}${t.args&&t.args.node?' '+esc(t.args.node):''}${t.args&&(t.args.topic||t.args.path)?' · '+esc(t.args.topic||t.args.path):''}</span>`).join('');
+  const u=e.usage?nf(e.usage.input+e.usage.output+e.usage.cached,0)+' token':'';
+  return `<div class="q">${esc(e.q)}</div><div class="a">${e.err?`<p class="err">${esc(e.err)}</p>`:mdLite(e.a)}${e.err?'':`<div class="meta">${tl||'<em>nessuno strumento</em>'}${u?`<span>${u}</span>`:''}</div>`}</div>`}
+function drawAsk(){
+  const box=$('ask');if(!box)return;const on=!!A&&A.brain==='claude';box.hidden=!on;if(!on)return;
+  if(!askLoaded){askLoaded=true;fetch('/api/chat').then(r=>r.json()).then(r=>{askChat=r.chat||[];drawAskLog()}).catch(()=>{});
+    $('askex').innerHTML=EXQ.map(q=>`<button type="button">${esc(q)}</button>`).join('')}
+}
+function drawAskLog(){const el=$('askLog');if(!el)return;el.innerHTML=askChat.map(askEntry).join('');el.style.display=askChat.length?'':'none';el.scrollTop=el.scrollHeight}
+async function sendAsk(){
+  const ta=$('askq'),q=ta.value.trim();if(!q||askBusy)return;askBusy=true;$('askgo').disabled=true;$('askst').textContent='Claude sta leggendo lo stato…';
+  try{const r=await post('/api/ask',{prompt:q});if(r.error)askChat.push({q,err:r.error});else{askChat.push(r);ta.value=''}}
+  catch(e){askChat.push({q,err:'richiesta fallita: '+e.message})}
+  askBusy=false;$('askgo').disabled=false;$('askst').textContent='';drawAskLog();ta.focus()}
+document.addEventListener('click',e=>{const b=e.target.closest('#askex button');if(b){$('askq').value=b.textContent;$('askq').focus()}});
+$('askgo').addEventListener('click',sendAsk);
+$('askq').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();sendAsk()}});
 function drawAgent(){
-  if(!A)return;
+  if(!A)return;drawAsk();
   for(const b of document.querySelectorAll('#aut button'))b.setAttribute('aria-checked',b.dataset.l===A.autonomy);
   for(const b of document.querySelectorAll('#brn button')){b.setAttribute('aria-checked',b.dataset.m===A.brain);if(b.dataset.m==='claude')b.disabled=!A.brainAvailable&&A.brain!=='claude'}
   $('brndesc').textContent=A.brain==='claude'?`Claude (${A.brainModel}) decide quali strumenti chiamare e cosa concludere; twin, guardrail e autonomia li applica il codice, non il modello.`:A.brainAvailable?'Ragionamento deterministico: una sequenza fissa di passi. Passa a Claude per farlo decidere a un modello.':`Claude non disponibile: ${A.brainWhy}.`;

@@ -13,12 +13,28 @@ class Lab {
   }
   build() {
     this.sim = new Sim(this.cfg, null, { seed: this.seed, noise: this.noise });
-    this.tickets = new Tickets(); this.toolLog = [];
+    this.tickets = new Tickets(); this.toolLog = []; this.chat = []; this.asking = false;
     this.tools = makeTools({ sim: () => this.sim, tickets: this.tickets, mirror: (a, r) => this.mirror(a, r) });
     this.agent = new Agent({ lab: this, cfg: this.cfg });
   }
   on(fn) { this.listeners.push(fn); }
   emit(type, data) { for (const f of this.listeners) { try { f(type, data); } catch (e) { /* listener */ } } }
+  logTool(by, name, write, args) { this.toolLog.push({ t: this.sim.s.t, by, name, write, args }); if (this.toolLog.length > 100) this.toolLog.shift(); this.emit('tool', this.toolLog.slice(-1)[0]); }
+  // Domanda dell'operatore a Claude (sola lettura): richiede il cervello Claude attivo. Storia breve in this.chat.
+  async ask(prompt) {
+    const { ask, MAX_PROMPT } = require('./ask'), brain = require('./brain');
+    prompt = String(prompt || '').trim();
+    if (!prompt) throw new Error('scrivi una domanda');
+    if (prompt.length > MAX_PROMPT) throw new Error(`domanda troppo lunga (massimo ${MAX_PROMPT} caratteri)`);
+    if (this.agent.brain !== 'claude') throw new Error('seleziona prima Claude come cervello dell\'agente');
+    if (this.asking) throw new Error('una domanda è già in corso: attendi la risposta');
+    this.asking = true;
+    try {
+      const r = await ask(this, prompt, this.chat, this.agent.llmClient());
+      const e = { ts: Date.now(), q: prompt, a: r.answer, tools: r.tools, usage: r.usage, model: r.model };
+      this.chat.push(e); if (this.chat.length > 30) this.chat.shift(); return e;
+    } finally { this.asking = false; }
+  }
   callTool(name, args, by = 'ui', c = {}) {
     const t = this.tools[name]; if (!t) throw new Error(`strumento sconosciuto: ${name}`);
     const r = t.handler(args || {}, c); this.toolLog.push({ t: this.sim.s.t, by, name, write: t.write, args }); if (this.toolLog.length > 100) this.toolLog.shift();

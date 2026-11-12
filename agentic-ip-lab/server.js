@@ -28,6 +28,10 @@ const agentTimer = setInterval(async () => {
 }, 200);
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.md': 'text/markdown; charset=utf-8' };
+// Errori dell'API Anthropic in italiano, senza il JSON grezzo.
+const apiError = (e) => !e.status ? e.message : e.status === 401 ? 'chiave API non valida o scaduta (401): controlla ANTHROPIC_API_KEY nel file .env e riavvia il server'
+  : e.status === 403 ? 'accesso negato dall\'API (403): la chiave non ha i permessi per il modello' : e.status === 429 ? 'limite di richieste o crediti esauriti (429): riprova tra poco o controlla il piano nella console Anthropic'
+  : `errore API ${e.status}: ${String((e.error && e.error.error && e.error.error.message) || e.message).slice(0, 200)}`;
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 const body = (req) => new Promise((ok) => { let b = ''; req.on('data', (d) => { b += d; if (b.length > 1e6) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } }); });
 
@@ -39,6 +43,7 @@ http.createServer(async (req, res) => {
       res.write(`event: state\ndata: ${JSON.stringify(lab.state())}\n\nevent: agent\ndata: ${JSON.stringify(lab.agent.view())}\n\n`);
       clients.add(res); req.on('close', () => clients.delete(res)); return;
     }
+    if (req.method === 'GET' && p === '/api/chat') return json(res, 200, { chat: lab.chat, busy: lab.asking, max: require('./lib/ask').MAX_PROMPT });
     if (req.method === 'GET' && p === '/api/state') return json(res, 200, lab.state());
     if (req.method === 'GET' && p === '/api/agent') return json(res, 200, lab.agent.view());
     if (req.method === 'GET' && p === '/api/config') return json(res, 200, { name: cfg.name, links: lab.cfg.links.map((l) => l.id), nodes: cfg.nodes.map((n) => n.id), services: cfg.services.map((s) => s.id), scenarios: cfg.scenarios, thresholds: cfg.thresholds, flexalgo: cfg.flexalgo, agentTrigger: { rxDropDb: cfg.agent.rxDropTriggerDb, errPerSec: cfg.agent.errTrigger }, frrMs: cfg.frrMs, agentStepMs: stepMs, guardrails: cfg.guardrails });
@@ -54,6 +59,7 @@ http.createServer(async (req, res) => {
       if (p === '/api/agent/enabled') { lab.agent.enabled = !!b.enabled; lab.agent.emit(); return json(res, 200, { ok: true }); }
       if (p === '/api/approve') return json(res, 200, { ok: lab.agent.approve(b.by || 'operatore') });
       if (p === '/api/reject') return json(res, 200, { ok: lab.agent.reject(b.by || 'operatore') });
+      if (p === '/api/ask') { try { return json(res, 200, await lab.ask(b.prompt)); } catch (e) { return json(res, e.status ? 502 : 400, { error: apiError(e) }); } }
       if (p === '/api/reset') { lab.reset(); return json(res, 200, { ok: true }); }
       if (p === '/api/mcp' || p === '/mcp') return json(res, 200, lab.mcp(b));
     }

@@ -340,6 +340,19 @@ function create(rawCfg, opts = {}) {
       }
       applied = blank(); save(); lastSig = null;
     },
+    // Lettura di sola lettura dello stato di un router (gNMI Get su /state/…), per le domande a Claude.
+    async query(nodeId, spec) {
+      const RS = require('../routerstate');
+      if (!execute) return { error: 'lab reale non attivo (prova a secco): nessuna lettura dai router' };
+      if (!node(nodeId)) return { error: `router sconosciuto «${nodeId}»: ${cfg.nodes.map((n) => n.id).join(', ')}` };
+      if (unreachable.has(nodeId)) return { error: `${nodeId} non raggiungibile via gNMI` };
+      const rs = RS.resolve(spec, isis); if (rs.error) return { error: rs.error };
+      const pa = []; for (const p of rs.paths) pa.push('--path', p);
+      const r = await rawRun(gnmic, G(nodeId, 'get', ...pa, '--format', 'flat'));
+      if (!r.ok) return { error: (r.err || 'lettura fallita').split('\n')[0].slice(0, 200) };
+      const c = RS.compactOut(r.out, rs.keep);
+      return { node: nodeId, query: rs.label, lines: c.lines, total: c.total, ...(c.truncated ? { truncated: `mostrate ${c.lines.length} righe su ${c.total}: restringi con un percorso /state/… più preciso` } : {}) };
+    },
     status() {
       return { mode: execute ? 'reale' : 'prova a secco', access: NET.mode, ok: errors === 0 || log.slice(-12).every((x) => x.ok), errors, lastError, unreachable: [...unreachable], locked: [...locked], retrying: retryAt > 0,
         active: { ports: Object.keys(applied.ports).length, metrics: Object.keys(applied.metrics).length, netem: Object.keys(applied.netem).length, traffic: Object.keys(applied.traffic).length, sdp: Object.keys(applied.sdp).length, delay: Object.keys(applied.delay).length, agroup: Object.keys(applied.agroup).length },
