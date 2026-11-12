@@ -41,7 +41,10 @@ function create(rawCfg, opts = {}) {
   const gnmic = env.GNMIC_BIN || '/usr/local/bin/gnmic';
   const stateFile = opts.stateFile || path.join(__dirname, '..', '..', '.lab-state.json');
   const maxLoss = L.degradeMaxLossPct || 20, scale = L.trafficScale || 0.01, maxReal = L.maxRealMbps || 30;
-  const rawRun = opts.run || defaultRun;
+  const baseRun = opts.run || defaultRun;
+  // Accesso ai router: dall'host (Linux) o con docker exec (macOS/OrbStack) — vedi lib/netaccess.js. Con un esecutore iniettato (test) resta «host».
+  const NET = require('../netaccess').create({ gnmic, sshpass: env.SSHPASS_BIN || 'sshpass', pass, env, conf: L.networkAccess || {}, mode: opts.net || (opts.run ? 'host' : undefined) });
+  const rawRun = (c, a, i) => { const t = NET.translate(c, a, i); return baseRun(t[0], t[1], t[2]); };
   const pollMs = opts.pollMs !== undefined ? opts.pollMs : 5000;
   const resignalWait = opts.resignalWaitMs !== undefined ? opts.resignalWaitMs : 4000, resignalOn = opts.resignal !== undefined ? opts.resignal : L.resignalOnDelayChange !== false;
   const retryMs = opts.retryMs !== undefined ? opts.retryMs : 8000, MAX_RETRY = 40;   // dopo un errore (lock MD-CLI, router occupato) si riprova da soli
@@ -116,7 +119,8 @@ function create(rawCfg, opts = {}) {
     return primary(n, x, 'enable');
   }
   async function pidOf(c) {
-    if (!execute) return 0; if (pids[c] && Date.now() - pids[c].t < 30000) return pids[c].pid;
+    if (!execute) return 0; if (NET.mode === 'docker') return 1;   // in modalità docker il netem si applica con «docker exec», senza PID
+    if (pids[c] && Date.now() - pids[c].t < 30000) return pids[c].pid;
     const r = await rawRun('docker', ['inspect', '-f', '{{.State.Pid}}', c]); const pid = +r.out.trim(); if (!r.ok || !pid) { note(false, `docker inspect ${c}`, r.err || 'pid non trovato'); return 0; }
     pids[c] = { pid, t: Date.now() }; return pid;
   }
@@ -124,10 +128,10 @@ function create(rawCfg, opts = {}) {
   const spec = (v) => (typeof v === 'number' ? { loss: v } : v);
   async function tc(n, port, v) {
     const pid = await pidOf(n); if (execute && !pid) return;
-    const sp = spec(v) || {}, dev = eth(port), base = ['-n', 'nsenter', '-t', String(pid), '-n', 'tc', 'qdisc'];
+    const sp = spec(v) || {}, dev = eth(port), viaDocker = NET.mode === 'docker', tcBin = viaDocker ? 'docker' : 'sudo', base = viaDocker ? ['exec', n, 'tc', 'qdisc'] : ['-n', 'nsenter', '-t', String(pid), '-n', 'tc', 'qdisc'];
     const what = [sp.delay ? `ritardo +${sp.delay} ms` : '', sp.jitter ? `jitter ${sp.jitter} ms` : '', sp.loss ? `perdita ${sp.loss}%` : ''].filter(Boolean).join(' ');
-    return what ? run(`${n} ${dev} ${what}`, 'sudo', [...base, 'replace', 'dev', dev, 'root', 'netem', ...(sp.delay >= 500 ? ['limit', String(NETEM_LIMIT)] : []), ...(sp.delay || sp.jitter ? ['delay', `${sp.delay || 0}ms`, ...(sp.jitter ? [`${sp.jitter}ms`] : [])] : []), ...(sp.loss ? ['loss', `${sp.loss}%`] : [])])
-      : run(`${n} ${dev} netem rimosso`, 'sudo', [...base, 'del', 'dev', dev, 'root'], true);
+    return what ? run(`${n} ${dev} ${what}`, tcBin, [...base, 'replace', 'dev', dev, 'root', 'netem', ...(sp.delay >= 500 ? ['limit', String(NETEM_LIMIT)] : []), ...(sp.delay || sp.jitter ? ['delay', `${sp.delay || 0}ms`, ...(sp.jitter ? [`${sp.jitter}ms`] : [])] : []), ...(sp.loss ? ['loss', `${sp.loss}%`] : [])])
+      : run(`${n} ${dev} netem rimosso`, tcBin, [...base, 'del', 'dev', dev, 'root'], true);
   }
   const hostIp = (h, svc) => { const a = ((cfg.hosts || []).find((x) => x.id === h) || { attach: [] }).attach.find((x) => x.ip && x.service === svc); return a ? a.ip.split('/')[0] : null; };
   async function traffic(svcId, mbps) {                                  // mbps = 0 -> ferma
@@ -176,6 +180,7 @@ function create(rawCfg, opts = {}) {
   // sr-te-lsp» (comando operativo, raggiungibile solo da MD-CLI/SSH, non da gNMI). Non modifica la configurazione.
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   async function resignalLsps(why) {
+    if (execute && NET.mode === 'docker') await NET.prepareSsh(baseRun);
     for (const l of cfg.lsps || []) for (const e of l.ends) {
       if (!live(e.node)) continue;
       const cmd = `tools perform router "Base" mpls resignal sr-te-lsp "${e.lsp}" path "${e.primary.name}"`;
@@ -305,6 +310,7 @@ function create(rawCfg, opts = {}) {
     // All'avvio: verifica i router e ripristina eventuali residui di un'esecuzione interrotta.
     init() {
       ready = (async () => {
+        if (execute && cfg.nodes.length) { const m = await NET.detect(baseRun, G(cfg.nodes[0].id, 'get', '--path', '/state/system/oper-name', '--format', 'flat')); note(true, 'accesso ai router', m === 'docker' ? `via docker exec (container ${NET.gnmicContainer}/${NET.sshContainer}/router): l'host non raggiunge la rete di management` : 'diretto dall\'host'); }
         if (execute) for (const n of cfg.nodes) {
           const r = await rawRun(gnmic, G(n.id, 'get', '--path', '/state/system/oper-name', '--format', 'flat'));
           if (!r.ok) { unreachable.add(n.id); note(false, `${n.id} gNMI`, r.err || 'non raggiungibile'); }
@@ -335,7 +341,7 @@ function create(rawCfg, opts = {}) {
       applied = blank(); save(); lastSig = null;
     },
     status() {
-      return { mode: execute ? 'reale' : 'prova a secco', ok: errors === 0 || log.slice(-12).every((x) => x.ok), errors, lastError, unreachable: [...unreachable], locked: [...locked], retrying: retryAt > 0,
+      return { mode: execute ? 'reale' : 'prova a secco', access: NET.mode, ok: errors === 0 || log.slice(-12).every((x) => x.ok), errors, lastError, unreachable: [...unreachable], locked: [...locked], retrying: retryAt > 0,
         active: { ports: Object.keys(applied.ports).length, metrics: Object.keys(applied.metrics).length, netem: Object.keys(applied.netem).length, traffic: Object.keys(applied.traffic).length, sdp: Object.keys(applied.sdp).length, delay: Object.keys(applied.delay).length, agroup: Object.keys(applied.agroup).length },
         log: log.slice(-30).reverse() };
     }

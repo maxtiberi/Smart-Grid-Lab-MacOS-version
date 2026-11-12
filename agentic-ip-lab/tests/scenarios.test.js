@@ -181,7 +181,7 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
       if (cmd === 'docker' && args[0] === 'inspect') return { ok: true, out: '4242\n', err: '' };
       if (o.failWhen && o.failWhen(cmd, args)) return { ok: false, out: '', err: o.failErr || 'SVCMGR #7720 (prova)' };
       return { ok: true, out: '', err: '' }; };
-    const drv = require('../lib/drivers/clab').create(cfg, { execute: o.execute !== false, run, stateFile: sf, retryMs: o.retryMs, resignalWaitMs: o.resignalWaitMs !== undefined ? o.resignalWaitMs : 0, resignal: o.resignal, pollMs: 0 });
+    const drv = require('../lib/drivers/clab').create(cfg, { execute: o.execute !== false, run, stateFile: sf, retryMs: o.retryMs, resignalWaitMs: o.resignalWaitMs !== undefined ? o.resignalWaitMs : 0, resignal: o.resignal, pollMs: 0, net: o.net });
     return { drv, calls, sf, lab: new Lab(cfg, { driver: drv }), txt: () => calls.map((c) => c.join(' ')).join('\n'), sets: () => calls.filter((c) => c.includes('set')).map((c) => c.join(' ')) };
   };
   const mgmt = (id) => cfg.nodes.find((n) => n.id === id).mgmt;
@@ -587,7 +587,7 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
   });
 
   await t('configurazione del lab: bin/lab-config.js genera il piano da config.json (7 router di base, 2 PE con LSP e SDP) e senza --yes non esegue nulla', async () => {
-    const cp = require('child_process'), env = { ...process.env, GNMIC_BIN: '/bin/false' };
+    const cp = require('child_process'), env = { ...process.env, GNMIC_BIN: '/bin/false', NET_ACCESS: 'host' };
     const plan = cp.execFileSync('node', ['bin/lab-config.js', 'plan'], { cwd: path.join(__dirname, '..'), env }).toString();
     for (const n of cfg.nodes) assert(plan.includes(`# fase foundation — ${n.id} `), `foundation ${n.id}`); assert(!/fase lsp — (dc1|dc2|SR1)/.test(plan), 'LSP solo sui PE');
     assert(/flex-algo\[flex-algo-name=Flex-Algo-128\]\/metric-type = delay/.test(plan) && /exclude\/admin-group\[group-name=high-jitter\]/.test(plan) && /ipv4-node-sid\/label = 21010/.test(plan));
@@ -685,6 +685,29 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
     assert(c.cause.kind === 'change' && /CHG-001 \(agent\): SDP → lsp LSP-TP \(secondary\)/.test(c.cause.text), c.cause.text); assert.deepStrictEqual(c.to.lsp.map((x) => x.role), ['secondary', 'secondary']); assert.deepStrictEqual(c.to.nodes, ['ACCESS1-1', 'SR1-ACC1', 'SR1-ACC2', 'ACCESS1-3']);
     lab.sim.applyChange({ type: 'rollback_change', change_id: 'CHG-001' }, 'op'); c = lab.sim.view().pathChanges[0]; assert(c.cause.kind === 'change' && /rollback di CHG-001/.test(c.cause.text) && c.to.lsp[0].role === 'primary');
     const lab2 = new Lab(cfg); lab2.sim.applyChange(sdpAct(undefined, 'sr-isis'), 'op'); const d = lab2.sim.view().pathChanges[0]; assert(d && d.from.transport === 'lsp' && d.to.transport === 'sr-isis'); assert.deepStrictEqual(d.from.nodes, d.to.nodes);
+  });
+  await t('accesso ai router (macOS/OrbStack): auto sceglie l\'host se risponde, docker exec se solo il container risponde, host se nessuno; la modalità si può forzare', async () => {
+    const NA = require('../lib/netaccess'), mk = (m, env) => NA.create({ gnmic: '/usr/local/bin/gnmic', pass: 'pw', env: env || {}, mode: m }), probe = ['get', '--path', '/x'];
+    const fake = (hostOk, dockOk) => async (cmd) => ({ ok: cmd === 'docker' ? dockOk : hostOk, out: '', err: '' });
+    assert.strictEqual(await mk().detect(fake(true, true), probe), 'host'); assert.strictEqual(await mk().detect(fake(false, true), probe), 'docker');
+    assert.strictEqual(await mk().detect(fake(false, false), probe), 'host'); assert.strictEqual(await mk('docker').detect(fake(true, true), probe), 'docker'); assert.strictEqual(await mk('host').detect(fake(false, true), probe), 'host');
+    assert.strictEqual(await mk(undefined, { NET_ACCESS: 'docker' }).detect(fake(true, true), probe), 'docker', 'NET_ACCESS=docker');
+    const h = mk('host'); assert.deepStrictEqual(h.translate('/usr/local/bin/gnmic', ['get'], 'i'), ['/usr/local/bin/gnmic', ['get'], 'i']);
+    const d = mk('docker'), g = d.translate('/usr/local/bin/gnmic', ['-a', '1.2.3.4:57400', 'get'], undefined); assert.deepStrictEqual(g.slice(0, 2), ['docker', ['exec', '-i', 'gnmic', '/app/gnmic', '-a', '1.2.3.4:57400', 'get']]);
+    const sx = d.translate('sshpass', ['-p', 'pw', 'ssh', '-tt', '-o', 'X=1', 'admin@1.2.3.4'], 'cmd\n'); assert.strictEqual(sx[0], 'docker'); assert.strictEqual(sx[2], 'cmd\n');
+    assert(sx[1].includes('SSH_ASKPASS_REQUIRE=force') && sx[1].includes('SSHPW=pw') && sx[1].includes('RTU1') && !sx[1].includes('sshpass') && sx[1].slice(-5).join(' ') === 'ssh -tt -o X=1 admin@1.2.3.4' && !sx[1].includes('-p'), sx[1].join(' '));
+    assert.deepStrictEqual(d.translate('docker', ['exec', 'x'], undefined).slice(0, 2), ['docker', ['exec', 'x']], 'i comandi docker restano com\'erano');
+    assert.throws(() => NA.create({ gnmic: 'g', pass: 'p', env: { NET_CONTAINER: 'a; rm -rf /' } }), /non valido/);
+  });
+  await t('driver reale in modalità docker: gnmic nel container, netem con «docker exec <router> tc» (niente sudo/nsenter/PID), ricalcolo LSP con ssh e SSH_ASKPASS', async () => {
+    const inputs = [], m = mkDrv({ net: 'docker', inputs }); await m.drv.init(); assert.strictEqual(m.drv.status().access, 'docker');
+    m.lab.inject('latency_up', 'L3', { ms: 3000 }); await m.drv.idle(); const c = m.calls;
+    assert(c.some((x) => x[0] === 'docker' && x[1] === 'exec' && x[3] === 'gnmic' && x[4] === '/app/gnmic' && x.includes('set')), 'gnmic via docker exec');
+    assert(!c.some((x) => x[0] === 'sudo' || x.includes('nsenter') || (x[0] === 'docker' && x[1] === 'inspect')), 'niente sudo/nsenter/docker inspect');
+    m.lab.inject('link_degrade', 'L3'); for (let i = 0; i < 12; i++) { m.lab.tick(); await m.drv.idle(); }
+    assert(c.some((x) => x[0] === 'docker' && x[1] === 'exec' && /^(dc1|dc2|SR1-ACC1|SR1-ACC2|ACCESS1-\d)$/.test(x[2]) && x[3] === 'tc' && x[4] === 'qdisc' && x.includes('netem')), 'netem nel container del router: ' + c.filter((x) => x.includes('tc')).map((x) => x.join(' ')).join(' | '));
+    const rs = inputs.filter((x) => /resignal sr-te-lsp/.test(x.input)); assert(rs.length >= 2 && rs.every((x) => x.cmd === 'docker' && x.args.includes('SSH_ASKPASS_REQUIRE=force')), JSON.stringify(rs[0]));
+    assert(c.some((x) => x[0] === 'docker' && x.includes('sh') && x.join(' ').includes('/tmp/.askpass')), 'lo script askpass viene preparato nel container ssh');
   });
   await t('design Smart Grid e Home: pagine, librerie locali e rimandi dall\'intestazione; niente window.__resources (romperebbe le tabelle)', async () => {
     const { spawn } = require('child_process'), port = 3300 + (process.pid % 50), base = `http://127.0.0.1:${port}`;

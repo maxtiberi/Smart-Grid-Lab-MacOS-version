@@ -94,7 +94,10 @@ const args = process.argv.slice(2), cmd = args[0] || 'plan', opt = (k) => { cons
 const only = opt('--only'), yes = args.includes('--yes'), phaseArg = opt('--phase');
 const routers = () => cfg.nodes.map((n) => n.id).filter((id) => !only || id === only);
 const G = (n, ...rest) => ['-a', `${node(n).mgmt}:57400`, '-u', user, '-p', pass, '--insecure', '-e', 'json_ietf', ...rest];
-const run = (cmd2, a) => new Promise((ok) => execFile(cmd2, a, { timeout: 30000, maxBuffer: 1 << 20 }, (e, out, err) => ok({ ok: !e, out: String(out || ''), err: e ? String(err || e.message).trim() : '' })));
+// Accesso ai router: dall'host o con docker exec (macOS/OrbStack) — vedi lib/netaccess.js
+const NET = require('../lib/netaccess').create({ gnmic, pass, env, conf: (cfg.lab || {}).networkAccess || {} });
+const rawExec = (cmd2, a) => new Promise((ok) => execFile(cmd2, a, { timeout: 30000, maxBuffer: 1 << 20 }, (e, out, err) => ok({ ok: !e, out: String(out || ''), err: e ? String(err || e.message).trim() : '' })));
+const run = (cmd2, a) => { const t = NET.translate(cmd2, a); return rawExec(t[0], t[1]); };
 // In JSON IETF i tipi int64/uint64 viaggiano come STRINGA (es. l'etichetta del SID, int64): { j: '"21001"' } la invia tra virgolette; gli altri numeri restano numeri.
 const J = (x) => ({ j: JSON.stringify(String(x)) });
 const val = (v) => (v && v.j ? v.j : typeof v === 'string' ? v : JSON.stringify(v));
@@ -105,6 +108,7 @@ const md = (path, v) => '/configure ' + path.replace(/^\/configure\//, '').split
 const phaseList = () => (phaseArg ? [phaseArg] : Object.keys(PHASES));
 
 async function main() {
+  if (['check', 'apply', 'rollback'].includes(cmd)) await NET.detect(rawExec, G(cfg.nodes[0].id, 'get', '--path', '/state/system/oper-name', '--format', 'flat'));
   if (!['plan', 'mdcli', 'check', 'apply', 'rollback'].includes(cmd)) { console.error('uso: plan | mdcli | check | apply --phase … --yes | rollback --phase … --yes'); process.exit(2); }
   if ((cmd === 'apply' || cmd === 'rollback') && !PHASES[phaseArg]) { console.error('indica --phase foundation|lsp|sdp'); process.exit(2); }
   if (cmd === 'plan' || cmd === 'mdcli') {
