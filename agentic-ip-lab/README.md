@@ -8,7 +8,7 @@ Zero dipendenze: serve solo Node.js ≥ 18.
 ## Avvio rapido
 ```bash
 cp .env.example .env     # una volta: indirizzo, porta, proxy, chiavi (il file .env non è versionato)
-node server.js            # http://127.0.0.1:3100 di default; HOST=<ip> (o 0.0.0.0) per esporlo in rete, PORT per la porta (3100 è usata anche dal backend NRSII: PORT=3110)
+node server.js            # http://127.0.0.1:3100 di default = Home del progetto (l'Agentic IP Lab è su /lab); HOST=<ip> (o 0.0.0.0) per esporlo in rete, PORT per la porta (3100 è usata anche dal backend NRSII: PORT=3110)
 node bin/lab.js status    # CLI (altro terminale)
 node bin/headless.js degrade auto   # senza server né browser (scenari: degrade, latency, jitter, cut, bad_change, burst, node)
 npm test                  # 84 test: scenari, coerenza con il lab, driver reale (esecutore finto), endpoint
@@ -111,7 +111,7 @@ Una sola pagina (`public/index.html`, nessuna dipendenza), **nello stile della d
 - **Accessibilità:** testi ≥ 12 px effettivi, controlli ≥ 40 px, tastiera completa (il focus resta al suo posto a ogni aggiornamento), annunci per lettori di schermo, `prefers-reduced-motion`, mobile senza scroll orizzontale della pagina. Colori dei servizi e degli stati validati su carta e fasce con `validate_palette.py` di dataviz (ΔE ≥ 28, segni ≥ 3:1); `axe-core` WCAG 2.1 AA: 0 violazioni.
 
 ## Home del progetto e design della rete Smart Grid (progetto unico)
-**`/home`** (`public/home.html`) è la pagina d'ingresso: tre schede con spiegazione e pulsante per il design didattico (Teleprotezioni e Architettura), la **Smart Grid Dashboard** (porta 3000, stesso host; mostra se è raggiungibile) e l'**Agentic IP Lab**, più un percorso consigliato. Vi si torna dal link «Home del progetto» nell'intestazione e da «⌂ Home» nelle pagine del design.
+**`/`** (`public/home.html`; `/home` reindirizza qui) è la pagina d'ingresso sulla porta 3100: tre schede con spiegazione e pulsante per il design didattico (Teleprotezioni e Architettura), la **Smart Grid Dashboard** (porta 3000, stesso host; mostra se è raggiungibile) e l'**Agentic IP Lab**, più un percorso consigliato. L'Agentic IP Lab è su **`/lab`** (`http://<host>:3100/lab`). Vi si torna dal link «Home del progetto» nell'intestazione e da «⌂ Home» nelle pagine del design.
 
 Nell'intestazione, accanto allo stato del lab, il blocco **Design Smart Grid** apre le due pagine del design sviluppato a parte, che spiega come funziona una rete Smart Grid:
 - **Teleprotezioni** (`/design/teleprotezioni.dc.html`): evoluzione della rete in 4 fasi, schemi POTT/PUTT/DCB/GOOSE, effetto di ritardo e jitter dell'IP/MPLS, simulatore passo-passo e glossario.

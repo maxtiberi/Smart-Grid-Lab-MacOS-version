@@ -38,7 +38,7 @@ Definizione del lab: [`SMART-GRID-DEMO/network.yaml`](SMART-GRID-DEMO/network.ya
 | Cosa | Indirizzo | Note |
 |---|---|---|
 | Dashboard Smart Grid | http://<IP-SERVER>:3000/smart-grid.html | `node ping-service.js` (cartella `SmartGrid-Nokia-Dashboard`) |
-| Agentic IP Lab | http://<IP-SERVER>:3100 | `node server.js` in `agentic-ip-lab/`; `PORT=3110` per usare un'altra porta |
+| Home del progetto · Agentic IP Lab | http://<IP-SERVER>:3100 (Home) · http://<IP-SERVER>:3100/lab (Agentic IP Lab) | `node server.js` in `agentic-ip-lab/`; `PORT=3110` per usare un'altra porta |
 | Grafana | http://<IP-SERVER>:3001 | utente `admin` / `NokiaSros1!`; accesso anonimo in sola lettura; home: *SmartGrid Nokia SR-OS — MPLS Telemetry* |
 | Prometheus | http://<IP-SERVER>:9090 | retention 7 giorni |
 | gnmic (metriche) | http://<IP-SERVER>:9804/metrics | esportatore Prometheus |
@@ -251,7 +251,7 @@ bash start-lab.sh --redeploy      # prima distrugge il lab (clab destroy --clean
 Poi, a mano:
 ```bash
 cd ../SmartGrid-Nokia-Dashboard && ./scripts/traffic-load.sh profile high    # traffico di fondo (§8)
-cd agentic-ip-lab && node server.js                         # Agentic IP Lab sulla 3100
+cd agentic-ip-lab && node server.js                         # porta 3100: Home del progetto su /, Agentic IP Lab su /lab
 ```
 Gli IP sono fissi e i daemon degli RTU partono da soli (`exec` in `network.yaml`); i router impiegano alcuni minuti ad avviarsi.
 

@@ -396,7 +396,7 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
       assert(c.agentTrigger.rxDropDb > 0 && c.agentTrigger.errPerSec > 0 && c.frrMs === cfg.frrMs);
       const h = await j('/api/history/L3'); assert(h.length >= 2, `campioni=${h.length}`); assert(['t', 'up', 'rx', 'err', 'util'].every((k) => k in h[0]));
       assert.deepStrictEqual(await j('/api/history/NOPE'), []);
-      const html = await fetch(base + '/').then((r) => r.text());
+      const html = await fetch(base + '/lab').then((r) => r.text());
       assert(html.includes('/api/config') && html.includes('/api/history') && !/\bL13\b|S-VIDEO|CORE-A|AGG-N\b|SUB-1\b/.test(html), 'la pagina contiene ID della vecchia topologia');
     } finally { srv.kill(); }
   });
@@ -760,8 +760,12 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
         const r = await get(p); assert.strictEqual(r.status, 200, p); assert(r.headers.get('content-type').startsWith(ct), p + ' ' + r.headers.get('content-type'));
       }
       assert.strictEqual((await get('/design/non-esiste.html')).status, 404);
-      const home = await get('/home'); assert.strictEqual(home.status, 200); const ht = await home.text();
-      for (const h of ['/design/teleprotezioni.dc.html', '/design/architettura.dc.html', 'href="/"', 'id="dash-link"']) assert(ht.includes(h), 'home: ' + h);
+      const home = await get('/'); assert.strictEqual(home.status, 200); const ht = await home.text(); assert(/<title>Smart Grid su IP\/MPLS · Ingresso/.test(ht), '«/» è la Home');
+      for (const h of ['/design/teleprotezioni.dc.html', '/design/architettura.dc.html', 'href="/lab"', 'id="dash-link"']) assert(ht.includes(h), 'home: ' + h);
+      const lab = await get('/lab'); assert.strictEqual(lab.status, 200); assert(/id="askq"/.test(await lab.text()), '«/lab» è l\'Agentic IP Lab');
+      const old = await fetch(base + '/home', { redirect: 'manual' }); assert(old.status === 301 && old.headers.get('location') === '/', '/home reindirizza a /');
+      const l2 = await fetch(base + '/lab/', { redirect: 'manual' }); assert(l2.status === 301 && l2.headers.get('location') === '/lab');
+      for (const f of ['teleprotezioni', 'architettura']) { const d = await (await get(`/design/${f}.dc.html`)).text(); assert(d.includes('href="/"') && d.includes('href="/lab"'), f + ': rimandi a Home e Lab'); }
       assert(/:3000|port = 3000/.test(ht), 'home: link alla dashboard');
       const tr = await new Promise((ok) => require('http').get({ host: '127.0.0.1', port, path: '/design/../server.js' }, (res) => { res.resume(); ok(res.statusCode); }));
       assert(tr === 403 || tr === 404 || tr === 400, 'traversal: ' + tr);

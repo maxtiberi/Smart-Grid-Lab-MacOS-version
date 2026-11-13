@@ -64,7 +64,10 @@ http.createServer(async (req, res) => {
       if (p === '/api/mcp' || p === '/mcp') return json(res, 200, lab.mcp(b));
     }
     if (req.method === 'GET') {
-      const f = path.join(__dirname, 'public', p === '/' ? 'index.html' : p === '/home' ? 'home.html' : p);
+      // «/» = Home del progetto (pagina d'ingresso); l'Agentic IP Lab sta su «/lab»; «/home» resta come vecchio indirizzo della Home.
+      if (p === '/home') { res.writeHead(301, { location: '/' }); return res.end(); }
+      if (p === '/lab/') { res.writeHead(301, { location: '/lab' }); return res.end(); }
+      const f = path.join(__dirname, 'public', p === '/' ? 'home.html' : p === '/lab' ? 'index.html' : p);
       if (!f.startsWith(path.join(__dirname, 'public'))) { res.writeHead(403); return res.end(); }
       fs.readFile(f, (e, d) => { if (e) { res.writeHead(404); return res.end('non trovato'); } res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', ...(p.startsWith('/design/') ? { 'cache-control': 'public, max-age=3600' } : {}) }); res.end(d); });
       return;
