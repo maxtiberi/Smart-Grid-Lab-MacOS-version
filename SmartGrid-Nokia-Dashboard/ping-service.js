@@ -1813,9 +1813,10 @@ const server = http.createServer(async (req, res) => {
             '.ico':  'image/x-icon',
         };
 
-        // Rewrite bare "/" to the main dashboard
+        // Rewrite bare "/" to the main dashboard (the mimic-board page;
+        // the previous one is still served at /smart-grid.html)
         const filePath = parsedUrl.pathname === '/'
-            ? path.join(__dirname, 'smart-grid.html')
+            ? path.join(__dirname, 'sinottico.html')
             : path.join(__dirname, parsedUrl.pathname);
 
         // Block path traversal outside the project directory

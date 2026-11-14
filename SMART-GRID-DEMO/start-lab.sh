@@ -66,7 +66,7 @@ fi
 echo ""
 echo -e "${GREEN}${BOLD}✓ Lab is up!${RESET}"
 echo ""
-echo -e "  ${BOLD}• Dashboard:${RESET}     http://localhost:3000/smart-grid.html"
+echo -e "  ${BOLD}• Dashboard:${RESET}     http://localhost:3000/"
 echo -e "  ${BOLD}• Telemetry:${RESET}     http://localhost:3000/telemetry.html"
 echo -e "  ${BOLD}• ping-service:${RESET}  http://localhost:3000/health"
 echo -e "  ${BOLD}• Log:${RESET}           tail -f $LOG"

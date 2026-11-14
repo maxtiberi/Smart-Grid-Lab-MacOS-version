@@ -1,0 +1,1370 @@
+/* sinottico.css — the identity of the Smart Grid control board ("quadro sinottico").
+ *
+ * Loaded after sinottico-base.css, which holds the original component rules with every
+ * colour turned into one of the tokens below. Change the look here:
+ *
+ *   1. Tokens       board greens, lamp colours, type
+ *   2. Board        page, head, annunciator, bays
+ *   3. Controls     buttons, sliders, readouts
+ *   4. Bays         power grid, turbine, teleprotection, MPLS, GOOSE, SCADA
+ *   5. Overlays     telemetry popups, frame log, trip dialog, alerts
+ *
+ * Rules of the board: the surface is one quiet green; black plates name things; colour is a
+ * lamp and only lights for a state (red alarm, amber warning, green healthy) or to tell the two
+ * services apart on the network map (violet teleprotection, blue SCADA).
+ */
+
+/* ═════════════════════════════ 1. TOKENS ═════════════════════════════ */
+:root {
+    /* board: a sage-tinted ramp, light to dark */
+    --n-0: #f5f8f2;
+    --n-1: #e8eee4;
+    --n-2: #dce4d8;
+    --n-3: #ced8c9;
+    --n-4: #bac6b6;
+    --n-5: #9dab9a;
+    --n-6: #7d8c7c;
+    --n-7: #5f6e61;
+    --n-8: #445148;
+    --n-9: #2c3731;
+    --n-10: #1a221d;
+    --n-11: #101612;
+
+    /* lamps and signal colours: deep (text on the board), base, bright (on dark faces), muted */
+    --red-deep: #8f1d14;     --red: #c5281c;     --red-bright: #f26a55;     --red-muted: #a8635a;     --red-muted-deep: #73403a;
+    --orange-deep: #8a3f0b;  --orange: #c9620f;  --orange-bright: #f59b45;  --orange-muted: #a87a55;  --orange-muted-deep: #73512f;
+    --amber-deep: #775400;   --amber: #d99a00;   --amber-bright: #f6c544;   --amber-muted: #94824f;   --amber-muted-deep: #665a37;
+    --green-deep: #0d5c36;   --green: #16894d;   --green-bright: #48d98b;   --green-muted: #58836a;   --green-muted-deep: #3b5c4a;
+    --teal-deep: #0a5f5a;    --teal: #0d8f86;    --teal-bright: #3fd6c3;    --teal-muted: #4f8582;    --teal-muted-deep: #365c5a;
+    --blue-deep: #1d4a7c;    --blue: #2b6cb0;    --blue-bright: #70b2f0;    --blue-muted: #55789c;    --blue-muted-deep: #3b536e;
+    --violet-deep: #4a2fa8;  --violet: #6b4fd0;  --violet-bright: #a892f5;  --violet-muted: #77699f;  --violet-muted-deep: #514770;
+    --red-tint: color-mix(in srgb, var(--red) 16%, var(--n-1));
+    --orange-tint: color-mix(in srgb, var(--orange) 16%, var(--n-1));
+    --amber-tint: color-mix(in srgb, var(--amber) 16%, var(--n-1));
+    --green-tint: color-mix(in srgb, var(--green) 16%, var(--n-1));
+    --teal-tint: color-mix(in srgb, var(--teal) 16%, var(--n-1));
+    --blue-tint: color-mix(in srgb, var(--blue) 16%, var(--n-1));
+    --violet-tint: color-mix(in srgb, var(--violet) 16%, var(--n-1));
+
+    /* router and RTU faces keep their navy: the scripts repaint them with these exact values */
+    --device: #141c26;
+    --device-2: #161f2a;
+    --device-3: #243140;
+
+    /* roles */
+    --board: var(--n-3);
+    --seam: var(--n-4);
+    --tile: var(--n-1);
+    --well: var(--n-0);
+    --rule: var(--n-5);
+    --ink: var(--n-10);
+    --ink-2: var(--n-9);
+    --ink-3: var(--n-8);
+    --plate: var(--n-10);
+    --on-plate: var(--n-0);
+    --alarm: var(--red);
+    --warning: var(--amber);
+    --healthy: var(--green);
+
+    /* names the generated base still uses */
+    --bg-dark: var(--tile);
+    --bg-card: var(--n-2);
+    --bg-elevated: var(--well);
+    --text-primary: var(--ink);
+    --text-secondary: var(--ink-2);
+    --text-tertiary: var(--ink-3);
+    --accent-danger: var(--red);
+    --accent-error: var(--red);
+    --accent-success: var(--green);
+    --accent-success-alt: var(--green);
+    --accent-ok: var(--green);
+    --accent-warning: var(--amber-deep);
+    --accent-bar: var(--ink);
+    --accent-primary: var(--ink);
+    --color-border-dark: var(--n-9);
+    --nuclear-primary: var(--ink-2);
+    --solar-primary: var(--ink-2);
+    --wind-primary: var(--ink-2);
+    --network-primary: var(--ink-2);
+    --nuclear-glow: var(--n-6);
+    --solar-glow: var(--n-6);
+    --wind-glow: var(--n-6);
+    --network-glow: var(--n-6);
+
+    /* type: one superfamily in three widths, and a mono for raw frames only */
+    --font-ui: 'Sofia Sans', 'Segoe UI', system-ui, sans-serif;
+    --font-data: 'Sofia Sans Semi Condensed', 'Sofia Sans', 'Arial Narrow', system-ui, sans-serif;
+    --font-display: 'Sofia Sans Extra Condensed', 'Sofia Sans Semi Condensed', 'Arial Narrow', sans-serif;
+    --font-mono: 'Martian Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+    --r: 2px;
+    --gutter: clamp(12px, 2vw, 28px);
+    --head-h: 84px;
+}
+
+/* ═════════════════════════════ 2. BOARD ═════════════════════════════ */
+html {
+    scroll-behavior: smooth;
+    scroll-padding-top: calc(var(--head-h) + 14px);
+    -webkit-text-size-adjust: 100%;
+}
+
+body.board {
+    margin: 0;
+    padding: 0;
+    font-family: var(--font-ui);
+    font-size: 15px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--ink);
+    /* mosaic tiles of a mimic board: seams every 24px */
+    background-color: var(--board);
+    background-image:
+        linear-gradient(to right, color-mix(in srgb, var(--seam) 55%, transparent) 1px, transparent 1px),
+        linear-gradient(to bottom, color-mix(in srgb, var(--seam) 55%, transparent) 1px, transparent 1px);
+    background-size: 24px 24px;
+}
+
+.board :focus-visible {
+    outline: 3px solid var(--violet);
+    outline-offset: 2px;
+}
+
+.sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.skip-link {
+    position: absolute;
+    left: var(--gutter);
+    top: -60px;
+    z-index: 200;
+    padding: 10px 16px;
+    background: var(--well);
+    color: var(--ink);
+    font: 600 15px var(--font-data);
+}
+.skip-link:focus { top: 8px; }
+
+/* ── head: nameplate and annunciator on one black panel ── */
+.board-head {
+    position: sticky;
+    top: 0;
+    z-index: 60;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: stretch;
+    gap: 14px;
+    padding: 8px var(--gutter);
+    background: var(--plate);
+    color: var(--on-plate);
+}
+
+.board-plate {
+    display: grid;
+    align-content: center;
+    padding-right: 6px;
+}
+
+.board-title {
+    margin: 0;
+    font: 700 27px/1 var(--font-display);
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+}
+
+.board-sub {
+    margin: 3px 0 0;
+    font: 400 13px/1.2 var(--font-data);
+    color: var(--n-5);
+}
+
+.annunciator {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 3px;
+}
+
+/* a window: dark when healthy, lit when not */
+.ann {
+    appearance: none;
+    display: grid;
+    align-content: center;
+    gap: 3px;
+    min-width: 0;
+    min-height: 52px;
+    margin: 0;
+    padding: 7px 12px 8px;
+    border: 0;
+    border-radius: var(--r);
+    background: var(--n-9);
+    color: var(--n-1);
+    font: inherit;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+}
+.ann:hover { background: var(--n-8); }
+.ann:focus-visible { outline-color: var(--n-0); }
+
+.ann-legend {
+    font: 600 11.5px/1.1 var(--font-data);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;   /* the one place with capitals: engraved window legends */
+    color: var(--n-5);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ann-state {
+    font: 500 15px/1.15 var(--font-data);
+    overflow-wrap: anywhere;   /* a long alarm wraps; it is never cut off */
+}
+
+.ann[data-level="idle"] .ann-state { color: var(--n-5); }
+
+.ann[data-level="warn"] { background: var(--amber); color: var(--n-11); }
+.ann[data-level="warn"] .ann-legend { color: var(--n-10); }
+.ann[data-level="warn"]:hover { background: var(--amber-bright); }
+
+.ann[data-level="alarm"] { background: var(--red); color: #fff; }
+.ann[data-level="alarm"] .ann-legend { color: #fff; }
+.ann[data-level="alarm"]:hover { background: var(--red); }
+.ann[data-level="alarm"] .ann-state::before { content: '▲ '; font-size: 0.72em; vertical-align: 0.12em; }
+
+/* new alarm: flashes once a second until the window is selected */
+.ann[data-level="alarm"][data-ack="false"] { animation: ann-flash 1s steps(1, end) infinite; }
+@keyframes ann-flash {
+    0%   { background: var(--red); }
+    50%  { background: var(--red-deep); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .ann[data-level="alarm"][data-ack="false"] {
+        animation: none;
+        box-shadow: inset 0 0 0 3px #fff;
+    }
+}
+
+/* ── bays: a tile with a black nameplate on its top-left corner ── */
+.board-main {
+    max-width: 1720px;
+    margin: 0 auto;
+    padding: 18px var(--gutter) 72px;
+}
+
+.board .grid-container {
+    max-width: none;
+    margin: 0;
+    animation: none;
+}
+
+.board .mpls-section,
+.board .mpls-section.mpls-comm-loss {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    outline: 0;
+    animation: none;
+}
+
+.bay {
+    margin: 0 0 18px;
+    padding: 0 22px 22px;
+    background: var(--tile);
+    border: 1px solid var(--rule);
+    border-radius: var(--r);
+}
+
+.bay-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 18px;
+    margin: 0 -22px 20px;
+    padding-right: 22px;
+    border-bottom: 1px solid var(--seam);
+}
+
+.board .bay-title {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 10px 20px 9px 22px;
+    background: var(--plate);
+    color: var(--on-plate);
+    font: 600 19px/1.1 var(--font-data);
+    letter-spacing: 0;
+}
+
+.bay-note {
+    flex: 1 1 320px;
+    max-width: 82ch;
+    margin: 0;
+    padding: 8px 0;
+    color: var(--ink-2);
+    font-size: 14.5px;
+}
+
+.bay-link {
+    margin-left: auto;
+    padding: 6px 0;
+    color: var(--ink);
+    font: 600 14.5px var(--font-data);
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+}
+.bay-link:hover { color: var(--violet-deep); }
+
+/* narrower than seven comfortable windows: the nameplate moves above them */
+@media (max-width: 1239px) {
+    .board-head {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 6px;
+    }
+    .board-plate {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 2px 12px;
+        padding: 2px 0 0;
+    }
+    .board-title { font-size: 23px; }
+    .board-sub { margin: 0; }
+}
+
+@media (max-width: 959px) {
+    .board-head { position: static; }
+    .annunciator { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    html { scroll-padding-top: 12px; }
+}
+
+@media (max-width: 560px) {
+    .annunciator { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .bay { padding: 0 14px 16px; }
+    .bay-head { margin: 0 -14px 16px; padding-right: 14px; }
+    .board .bay-title { padding-left: 14px; }
+    .bay-note { flex-basis: 100%; padding: 4px 0 4px 14px; }
+    .bay-link { margin-left: 14px; }
+}
+
+/* ═════════════════════════════ 3. CONTROLS ═════════════════════════════ */
+
+/* push-buttons: a black plate starts something, an open plate stops it, a red plate trips */
+.board .toggle-btn,
+.board .turbine-toggle-button,
+.board .tpt-btn,
+.board .mpls-sim-clear-btn,
+.board .scada-iec-log-btn,
+.board .dc1-popup-refresh-btn {
+    min-height: 36px;
+    padding: 7px 16px;
+    border: 1.5px solid var(--plate);
+    border-radius: var(--r);
+    background: var(--plate);
+    color: var(--on-plate);
+    font: 600 14.5px/1.1 var(--font-data);
+    letter-spacing: 0;
+    box-shadow: none;
+    cursor: pointer;
+    transition: background-color 0.12s, color 0.12s, border-color 0.12s;
+}
+.board .toggle-btn:hover,
+.board .turbine-toggle-button:hover,
+.board .tpt-btn:hover,
+.board .mpls-sim-clear-btn:hover,
+.board .scada-iec-log-btn:hover,
+.board .dc1-popup-refresh-btn:hover {
+    background: var(--n-8);
+    border-color: var(--n-8);
+    color: var(--on-plate);
+}
+.board .toggle-btn:active,
+.board .turbine-toggle-button:active,
+.board .tpt-btn:active { transform: translateY(1px); }
+
+.board .toggle-btn .btn-text { text-transform: capitalize; }
+
+/* running: the same button now stops, so it steps back */
+.board .toggle-btn.active,
+.board .turbine-toggle-button.running,
+.board .tpt-btn-stop,
+.board .tpt-btn-clear,
+.board .tpt-btn-scenario-reset,
+.board .scada-iec-log-btn,
+.board .dc1-popup-refresh-btn {
+    background: var(--well);
+    color: var(--ink);
+}
+.board .toggle-btn.active:hover,
+.board .turbine-toggle-button.running:hover,
+.board .tpt-btn-stop:hover,
+.board .tpt-btn-clear:hover,
+.board .tpt-btn-scenario-reset:hover,
+.board .scada-iec-log-btn:hover,
+.board .dc1-popup-refresh-btn:hover {
+    background: var(--n-2);
+    border-color: var(--plate);
+    color: var(--ink);
+}
+
+.board .tpt-btn-trip {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+}
+.board .tpt-btn-trip:hover { background: var(--red-deep); border-color: var(--red-deep); }
+
+.board button:disabled,
+.board .tpt-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+/* faders: the track fills up to the cap (sinottico.js keeps --pct in step with the value) */
+.board input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    width: 100%;
+    height: 6px;
+    margin: 9px 0;
+    border-radius: 0;
+    opacity: 1;
+    background: linear-gradient(to right, var(--ink) var(--pct, 0%), var(--n-4) var(--pct, 0%)) !important;
+    cursor: pointer;
+}
+.board input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 24px;
+    border: 2px solid var(--well);
+    border-radius: var(--r);
+    background: var(--plate);
+    cursor: grab;
+}
+.board input[type="range"]::-moz-range-thumb {
+    width: 10px;
+    height: 20px;
+    border: 2px solid var(--well);
+    border-radius: var(--r);
+    background: var(--plate);
+    cursor: grab;
+}
+
+/* ═════════════════════════════ 4. BAYS ═════════════════════════════ */
+
+/* ── power grid: the mimic, then one control module per plant ── */
+.board .topology-section {
+    margin: 0 0 18px;
+    padding: 0;
+    border: 0;
+    animation: none;
+}
+.board .topology-diagram { display: block; min-height: 0; }
+
+.board .main-grid {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 10px;
+    align-items: stretch;
+}
+.board .power-plants,
+.board .network-section,
+.board .city-section { display: contents; }
+
+.board .plant-card,
+.board .network-card,
+.board .city-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    height: auto;
+    padding: 12px 14px 14px;
+    border: 1px solid var(--seam);
+    border-top: 4px solid var(--n-5);
+    border-radius: var(--r);
+    background: var(--well);
+    overflow: visible;
+    animation: none;
+    text-align: left;
+}
+/* the strip along the top is the module's lamp */
+.board .plant-card.active,
+.board .network-card.active,
+.board .city-card.powered { border-top-color: var(--green); border-left-color: var(--seam); }
+.board .plant-card.plant-alarmed,
+.board .network-card.mpls-forced-offline { border-top-color: var(--red); border-left-color: var(--seam) !important; }
+.board .city-card.power-high { border-top-color: var(--green); }
+.board .city-card.power-low { border-top-color: var(--amber); }
+.board .city-card.power-none { border-top-color: var(--n-5); }
+
+.board .plant-header,
+.board .network-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+.board .plant-icon,
+.board .network-icon { width: 28px; height: 28px; flex: none; }
+.board .plant-header h3,
+.board .network-header h3,
+.board .city-card h3 {
+    margin: 0;
+    font: 600 15.5px/1.15 var(--font-data);
+    letter-spacing: 0;
+}
+
+.board .plant-output {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin: 0;
+}
+.board .output-value,
+.board .city-value {
+    font: 600 34px/0.95 var(--font-display);
+    color: var(--ink);
+}
+.board .output-capacity {
+    font: 500 13.5px/1 var(--font-data);
+    color: var(--ink-3);
+}
+.board .output-capacity::after,
+.board .city-value:not(#transmissionReductionValue)::after {
+    content: ' MW';
+    font: 500 13.5px/1 var(--font-data);
+    color: var(--ink-3);
+}
+
+.board .power-level-control {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0 10px;
+    margin: 0;
+}
+.board .power-label {
+    grid-column: 1 / -1;
+    min-width: 0;
+    font: 500 13px/1.2 var(--font-data);
+    color: var(--ink-3);
+}
+.board .power-percentage {
+    min-width: 38px;
+    font: 600 14.5px/1 var(--font-data);
+    color: var(--ink);
+}
+
+/* the fifteen level lamps become one bargraph */
+.board .power-indicators {
+    display: grid;
+    grid-template-columns: repeat(15, minmax(0, 1fr));
+    gap: 2px;
+    max-width: none;
+    margin: 0;
+}
+.board .indicator-circle {
+    width: auto;
+    height: 10px;
+    border: 0;
+    border-radius: 0;
+    background: var(--n-4);
+    box-shadow: none;
+}
+.board .indicator-circle.active {
+    background: var(--ink);
+    border: 0;
+    box-shadow: none;
+}
+
+.board .plant-card .toggle-btn,
+.board .network-card .toggle-btn {
+    align-self: flex-start;
+    margin-top: auto;
+}
+
+.board .network-status {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0;
+}
+.board .status-indicator {
+    width: 12px;
+    height: 12px;
+    background: var(--n-5);
+}
+.board .network-card.active .status-indicator { background: var(--green); }
+.board .network-card.mpls-forced-offline .status-indicator { background: var(--red); }
+.board .network-card.mpls-forced-offline { opacity: 1; }
+.board .status-text {
+    font: 600 20px/1 var(--font-display);
+    letter-spacing: 0.01em;
+    color: var(--ink-3);
+    text-transform: capitalize;
+}
+.board .network-card.active .status-text { color: var(--ink); }
+
+.board .city-card {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 8px 10px;
+    align-items: center;
+}
+.board .city-icon { width: 44px; height: 44px; margin: 0; }
+.board .city-stats {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-content: start;
+    gap: 10px;
+}
+.board .city-stat { gap: 2px; }
+.board .city-label {
+    font: 500 13px/1.2 var(--font-data);
+    color: var(--ink-3);
+}
+.board .city-value { font-size: 28px; }
+.board #transmissionReduction { grid-column: 1 / -1; }
+.board #transmissionReduction .city-label,
+.board #transmissionReductionValue { color: var(--red-deep) !important; }
+
+@media (max-width: 1239px) {
+    .board .main-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+    .board .main-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 440px) {
+    .board .main-grid { grid-template-columns: 1fr; }
+}
+
+/* ── turbine: the machine, its desk, its scope ── */
+.board .turbine-section {
+    margin: 0;
+    padding: 0;
+}
+
+.turbine-cluster {
+    display: grid;
+    grid-template-columns: 256px minmax(0, 1fr) 256px;
+    gap: 24px;
+    align-items: start;
+}
+
+.turbine-machine {
+    display: grid;
+    gap: 14px;
+}
+.board .turbine-container,
+.board .turbine-waveform-container {
+    margin: 0;
+    border: 1px solid var(--seam);
+    border-radius: var(--r);
+    background: var(--well);
+}
+.board .turbine-inner-ring,
+.board .turbine-hub-center { background-color: var(--well); }
+
+/* four pilot lamps */
+.board .turbine-status-indicators {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 6px;
+    margin: 0;
+}
+.board .turbine-indicator { gap: 5px; }
+.board .turbine-indicator-circle {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--n-9);
+    font-size: 0;
+}
+.board .turbine-indicator-circle.active { background: var(--green); }
+.board .turbine-indicator-circle.inactive { background: var(--n-4); }
+.board .turbine-indicator-label {
+    font: 500 13px/1.1 var(--font-data);
+    color: var(--ink-2);
+}
+
+.turbine-desk {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 24px;
+    align-content: start;
+}
+.board .turbine-controls {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: flex-end;
+    gap: 20px;
+    margin: 0;
+    padding: 12px 14px 14px;
+    border: 1px solid var(--seam);
+    border-radius: var(--r);
+    background: var(--well);
+}
+.board .turbine-speed-control { flex: 1; max-width: none; }
+.board .turbine-speed-label {
+    margin: 0 0 2px;
+    font: 500 13.5px/1.2 var(--font-data);
+    color: var(--ink-2);
+}
+.board .turbine-speed-label span:last-child { font-weight: 600; color: var(--ink); }
+.board .turbine-toggle-button { flex: none; text-transform: none; }
+
+.board .turbine-stats { margin: 0; }
+.board .turbine-stat-item { margin: 0 0 8px; }
+.board .turbine-stat-box {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 500 13.5px/1.25 var(--font-data);
+    color: var(--ink-3);
+}
+.board .turbine-stat-box p { display: inline; }
+.board .turbine-stat-box .turbine-stat-value {
+    display: block;
+    margin: 4px 0 0;
+    font: 600 44px/0.95 var(--font-display);
+    color: var(--ink);
+}
+.board .turbine-legend { margin: 0; align-self: end; }
+.board .turbine-legend-item { margin: 0; }
+.board .turbine-legend-text,
+.board .turbine-bars-label {
+    font: 500 13.5px/1.2 var(--font-data);
+    color: var(--ink-2);
+}
+
+.board .turbine-power-bars { margin: 0; align-self: end; }
+.board .turbine-power-bar-item { margin: 0 0 8px; }
+.board .turbine-power-label {
+    width: 76px;
+    font: 500 13.5px/1.2 var(--font-data);
+    color: var(--ink-2);
+}
+.board .turbine-power-value {
+    width: 52px;
+    font: 600 20px/1 var(--font-display);
+    color: var(--ink);
+}
+.board .turbine-power-bar-bg {
+    height: 14px;
+    border-left: 2px solid var(--ink);
+    background: var(--n-3);
+}
+.board .turbine-power-bar-fill { background: var(--ink-2); }
+
+.board .turbine-installation {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+}
+.board .turbine-installation-title {
+    margin: 0 0 6px;
+    font: 500 13.5px/1.2 var(--font-data);
+    color: var(--ink-3);
+    text-decoration: none;
+}
+.board .turbine-bars-container { height: 48px; }
+
+.board .turbine-waveform-title,
+.board .turbine-waveform-info {
+    font: 500 12.5px/1.25 var(--font-data);
+    color: var(--ink-2);
+}
+/* the scripts paint the trace on warm paper; multiplying puts it on the board's own white */
+.board .turbine-waveform-canvas { display: block; mix-blend-mode: multiply; }
+
+@media (max-width: 1099px) {
+    .turbine-cluster { grid-template-columns: 256px minmax(0, 1fr); }
+    .turbine-scope { grid-column: 1 / -1; }
+}
+@media (max-width: 700px) {
+    .turbine-cluster { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+    .turbine-desk { grid-template-columns: minmax(0, 1fr); justify-self: stretch; }
+    .board .turbine-controls { flex-wrap: wrap; }
+}
+
+/* ── teleprotection: the scheme and the breaker it commands ── */
+.board .teleprotection-system-section {
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+.tp-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 340px);
+    gap: 24px;
+    align-items: center;
+}
+.board .teleprotection-diagram { display: block; width: 100%; height: auto; }
+
+.board .teleprotection-section {
+    margin: 0;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--seam);
+    background: var(--well);
+}
+.board .teleprotection-title {
+    margin: 0 0 12px;
+    font: 600 15.5px/1.2 var(--font-data);
+    text-align: left;
+}
+.board .teleprotection-status { gap: 12px; }
+.board .teleprotection-item {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 10px;
+    padding: 10px 12px;
+    border: 1px solid var(--seam);
+    background: var(--tile);
+}
+.board .teleprotection-label { font: 600 22px/1 var(--font-display); }
+.board .teleprotection-icon-container { margin: 0; justify-content: flex-end; }
+.board .teleprotection-icon { width: 120px; height: 72px; }
+.board .teleprotection-state {
+    grid-column: 1 / -1;
+    padding: 6px 10px;
+    border: 0;
+    font: 600 14.5px/1.1 var(--font-data);
+    text-align: center;
+}
+.board .teleprotection-state.closed { background: var(--green); color: #fff; }
+.board .teleprotection-state.open { background: var(--red); color: #fff; }
+.board .teleprotection-info { padding: 0; gap: 6px; background: none; }
+.board .info-text { font: 500 13.5px/1.25 var(--font-data); color: var(--ink-2); }
+.board .status-dot { width: 10px; height: 10px; }
+
+@media (max-width: 999px) {
+    .tp-stage { grid-template-columns: minmax(0, 1fr); }
+    .board .teleprotection-section { max-width: 420px; }
+}
+
+/* ── alert slips: under the head, not over the annunciator ── */
+.board .transmission-alert {
+    top: calc(var(--head-h) + 12px);
+    right: var(--gutter);
+    z-index: 55;
+    border: 0;
+    border-left: 6px solid var(--red);
+    border-radius: var(--r);
+    background: var(--well);
+    box-shadow: 0 10px 28px color-mix(in srgb, var(--n-11) 28%, transparent);
+}
+.board .transmission-alert.recovery { border-left-color: var(--green); }
+.board .alert-text strong { font: 600 15px/1.2 var(--font-data); }
+.board .alert-text span { font: 500 13.5px/1.25 var(--font-data); }
+.board .teleprotection-state:not(.open) { background: var(--green); color: #fff; }
+
+/* ── MPLS network: the map, and beside it the path and the fault switch ── */
+.mpls-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+}
+@media (min-width: 1360px) {
+    .mpls-stage { grid-template-columns: minmax(0, 2.3fr) minmax(350px, 1fr); }
+}
+
+.mpls-map {
+    padding: 8px 12px 12px;
+    border: 1px solid var(--seam);
+    border-radius: var(--r);
+    background: var(--well);
+}
+.board .mpls-diagram {
+    max-width: none;
+    min-height: 0;
+    margin: 0;
+}
+.board .mpls-lsp-legend {
+    max-width: none;
+    margin: 8px 0 0;
+    font: 500 13.5px/1.2 var(--font-data);
+    color: var(--ink-2);
+}
+
+.mpls-side {
+    display: grid;
+    gap: 14px;
+    align-content: start;
+}
+.board .mpls-lspbar { max-width: none; margin: 0; }
+.board .mpls-lspbar:empty { display: none; }
+.board .lspbar {
+    padding: 12px 14px;
+    border: 1px solid var(--seam);
+    border-left: 6px solid var(--violet);
+    background: var(--well);
+    box-shadow: none;
+    font-family: var(--font-data);
+}
+.board .lspbar.new { border-left-color: var(--amber); box-shadow: none; }
+.board .lspbar.down { border-left-color: var(--red); }
+.board .lspbar .hd { gap: 6px 10px; font: 500 14.5px/1.2 var(--font-data); }
+.board .lspbar .hd b.t { font: 600 15.5px/1.2 var(--font-data); }
+.board .lspbar .hops { font: 600 15px/1.2 var(--font-data); }
+.board .lspbar .hops i { font: 700 12.5px/1 var(--font-data); }
+.board .lspbar .row2,
+.board .lspbar .hint { font: 500 13.5px/1.3 var(--font-data); color: var(--ink-3); }
+
+.board .mpls-sim-panel,
+.board .tpt-scenario-panel {
+    margin: 0;
+    padding: 12px 14px 14px;
+    border: 1px solid var(--seam);
+    background: var(--well);
+    gap: 10px;
+}
+.board .mpls-sim-header { flex-wrap: wrap; gap: 4px 10px; }
+.board .mpls-sim-label {
+    font: 600 15.5px/1.2 var(--font-data);
+    color: var(--ink);
+}
+.board .mpls-sim-hint {
+    flex-basis: 100%;
+    margin: 0;
+    opacity: 1;
+    font: 500 13.5px/1.3 var(--font-data);
+    color: var(--ink-3);
+}
+.board .mpls-sim-badge {
+    padding: 3px 8px;
+    border: 0;
+    font: 600 12.5px/1.1 var(--font-data);
+    animation: none;
+}
+.board .mpls-sim-badge-inactive { background: var(--n-3); color: var(--ink-2); }
+.board .mpls-sim-badge-active { background: var(--red); color: #fff; }
+.board .mpls-sim-badge-success { background: var(--green); color: #fff; }
+
+/* the fault switch: a wide rocker with its position at the right */
+.board .mpls-sim-btn {
+    padding: 10px 12px;
+    border: 1.5px solid var(--plate);
+    background: var(--tile);
+    box-shadow: none;
+}
+.board .mpls-sim-btn:hover { background: var(--n-2); border-color: var(--plate); }
+.board .mpls-sim-btn.active {
+    border-color: var(--red);
+    background: var(--red-tint);
+    box-shadow: none;
+}
+.board .mpls-sim-btn-icon { color: var(--ink); }
+.board .mpls-sim-btn-name { font: 600 15.5px/1.2 var(--font-data); }
+.board .mpls-sim-btn-desc {
+    opacity: 1;
+    font: 500 13.5px/1.3 var(--font-data);
+    color: var(--ink-3);
+}
+.board .mpls-sim-btn-state {
+    min-width: 44px;
+    padding: 6px 10px;
+    border: 0;
+    background: var(--n-4);
+    color: var(--ink);
+    font: 700 13.5px/1 var(--font-data);
+    text-align: center;
+}
+.board .mpls-sim-btn.active .mpls-sim-btn-state { background: var(--red); color: #fff; }
+.board .mpls-sim-status {
+    padding: 8px 12px;
+    border: 0;
+    border-left: 6px solid var(--red);
+    background: var(--red-tint);
+    font: 500 14px/1.3 var(--font-data);
+    color: var(--ink);
+}
+.board .mpls-sim-clear-btn { margin-left: auto; min-height: 32px; padding: 5px 12px; flex: none; }
+
+/* the four layers of the map, as its key */
+.board .mpls-info-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 18px;
+    margin: 4px 0 0;
+}
+.board .mpls-info-card {
+    padding: 0 0 0 12px;
+    border-left-width: 4px;
+    background: none;
+    gap: 2px;
+}
+.board .mpls-info-label { font: 600 14.5px/1.2 var(--font-data); color: var(--ink); }
+.board .mpls-info-desc { font: 400 13.5px/1.35 var(--font-data); color: var(--ink-3); }
+@media (max-width: 1359px) {
+    .board .mpls-info-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@media (max-width: 800px) {
+    .board .mpls-info-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ── GOOSE and SCADA: the panel header is the bay's nameplate ── */
+.board .tpt-panel,
+.board .scada-iec-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    overflow: visible;
+}
+.board .tpt-panel-header,
+.board .scada-iec-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 16px;
+    margin: 0 -22px;
+    padding: 0 22px 0 0;
+    border-bottom: 1px solid var(--seam);
+    background: none;
+}
+.board .tpt-panel-title,
+.board .scada-iec-title {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    margin: 0;
+    padding: 10px 20px 9px 22px;
+    background: var(--plate);
+    color: var(--on-plate);
+    font: 600 19px/1.1 var(--font-data);
+    letter-spacing: 0;
+}
+.board .tpt-panel-icon,
+.board .scada-iec-icon { display: none; }
+.board .tpt-panel-std,
+.board .scada-iec-std {
+    padding: 8px 0;
+    border: 0;
+    background: none;
+    font: 500 14.5px/1.2 var(--font-ui);
+    color: var(--ink-2);
+}
+.board .tpt-controls {
+    margin-left: auto;
+    padding: 7px 0;
+    gap: 6px;
+}
+.board .tpt-btn { filter: none; }
+.board .scada-iec-log-btn { margin-left: auto; opacity: 1; }
+
+/* session lamp */
+.board .scada-iec-session-badge {
+    margin-left: 0;
+    padding: 9px 12px;
+    border: 0;
+    background: var(--n-4);
+    color: var(--ink);
+    font: 700 13.5px/1 var(--font-data);
+}
+.board .scada-iec-session-badge.up { background: var(--green); color: #fff; }
+.board .scada-iec-session-badge.failover { background: var(--amber); color: var(--n-11); }
+
+/* RTU and SCADA modules: same construction as the plant modules */
+.board .tpt-body { gap: 14px; }
+.board .tpt-node-card,
+.board .scada-iec-node-card {
+    padding: 12px 14px 14px;
+    border: 1px solid var(--seam);
+    border-top: 4px solid var(--n-5);
+    background: var(--well);
+    opacity: 1;
+    animation: none;
+}
+.board .tpt-node-card:has(.tpt-node-dot.running),
+.board .scada-iec-node-card.session-up { border-color: var(--seam); border-top-color: var(--green); }
+.board .tpt-node-card.tpt-comm-loss { border-color: var(--seam); border-top-color: var(--amber); background: var(--amber-tint); }
+.board .tpt-node-card.tpt-tripped,
+.board .scada-iec-node-card.session-down { border-color: var(--seam); border-top-color: var(--red); background: var(--red-tint); }
+.board .tpt-node-card.tpt-offline > :not(.tpt-node-header) { opacity: 0.55; }
+
+.board .tpt-node-name,
+.board .scada-iec-node-name { font: 600 17px/1.1 var(--font-data); color: var(--ink); }
+.board .tpt-node-ip,
+.board .scada-iec-node-ip,
+.board .scada-iec-iface-sub { font: 500 13.5px/1.2 var(--font-data); color: var(--ink-3); }
+.board .tpt-stat-val,
+.board .scada-iec-stat-val { font: 600 26px/1 var(--font-display); }
+.board .tpt-stat-lbl,
+.board .scada-iec-stat-lbl,
+.board .tpt-hb-label { font: 500 12.5px/1.2 var(--font-data); color: var(--ink-3); }
+.board .tpt-hb-sub { font: 600 14px/1.2 var(--font-data); }
+.board .tpt-trip-indicator { font: 700 13.5px/1 var(--font-data); }
+.board .tpt-channel-label,
+.board .scada-iec-ch-label { font: 500 12.5px/1.25 var(--font-data); color: var(--ink-3); }
+
+.board .tpt-log-wrap,
+.board .tpt-recorder-wrap {
+    border: 1px solid var(--seam);
+    background: var(--well);
+}
+.board .tpt-log-header,
+.board .tpt-recorder-hdr,
+.board .tpt-burst-hdr {
+    font: 600 14.5px/1.2 var(--font-data);
+    color: var(--ink);
+}
+.board .tpt-log-hint,
+.board .tpt-burst-legend,
+.board .tpt-recorder-idle,
+.board .tpt-spark-pill-lbl { font: 500 12.5px/1.2 var(--font-data); color: var(--ink-3); }
+.board .tpt-recorder-title { font: 600 14.5px/1.2 var(--font-data); color: var(--ink); }
+.board .tpt-recorder-label { font: 600 13px/1.2 var(--font-data); }
+
+/* raw frames are the one place for a monospace */
+.board .tpt-log,
+.board .tpt-log *,
+.board .scada-iec-log,
+.board .scada-iec-log *,
+.board .tpt-pdu-popover,
+.board .tpt-pdu-popover *,
+.board code {
+    font-family: var(--font-mono);
+    font-stretch: 75%;
+    font-size: 11.5px;
+    letter-spacing: 0;
+}
+.board code {
+    padding: 1px 4px;
+    background: var(--n-2);
+    border-radius: var(--r);
+}
+.board .tpt-log-idle,
+.board .scada-iec-log-idle {
+    font: 500 14px/1.4 var(--font-data);
+    color: var(--ink-3);
+}
+
+/* the explanations read as text, in columns of a comfortable measure */
+.board .tpt-description,
+.board .scada-iec-description {
+    display: block;
+    columns: 34em auto;
+    column-gap: 40px;
+    padding: 16px 0 0;
+    border: 0;
+    border-top: 1px solid var(--seam);
+}
+.board .tpt-description p,
+.board .scada-iec-description p {
+    margin: 0 0 10px;
+    font: 400 14.5px/1.55 var(--font-ui);
+    color: var(--ink-2);
+    break-inside: avoid;
+}
+.board .tpt-description strong,
+.board .scada-iec-description strong { font-weight: 700; color: var(--ink); }
+.board .tpt-description em,
+.board .scada-iec-description em { font-style: normal; font-weight: 600; color: var(--ink); opacity: 1; }
+
+.board .tpt-scenario-panel { margin-top: 18px; }
+.board .tpt-scenario-btns { flex-wrap: wrap; }
+
+.board .scada-iec-body { padding: 0; gap: 0; }
+.board .scada-iec-failover-bar {
+    padding: 8px 12px;
+    border: 0;
+    border-left: 6px solid var(--amber);
+    background: var(--amber-tint);
+    font: 500 14px/1.3 var(--font-data);
+    color: var(--ink);
+}
+
+@media (max-width: 1099px) {
+    .board .tpt-body { flex-wrap: wrap; }
+}
+@media (max-width: 560px) {
+    .board .tpt-panel-header,
+    .board .scada-iec-header { margin: 0 -14px; padding-right: 14px; }
+    .board .tpt-panel-title,
+    .board .scada-iec-title { padding-left: 14px; }
+    .board .tpt-panel-std,
+    .board .scada-iec-std { padding-left: 14px; flex-basis: 100%; }
+    .board .tpt-controls { margin-left: 14px; }
+    .board .scada-iec-body { grid-template-columns: 1fr; gap: 10px; }
+}
+
+/* ═════════════════════════════ 5. OVERLAYS ═════════════════════════════ */
+/* Dialogs sit above the board, so they are the only things with a shadow. */
+.board .dc1-popup-card,
+.board .scada-log-modal,
+.board .trip-modal,
+.board .tpt-pdu-popover {
+    border: 1px solid var(--n-9);
+    border-radius: var(--r);
+    background: var(--tile);
+    box-shadow: 0 18px 48px color-mix(in srgb, var(--n-11) 38%, transparent);
+}
+.board .dc1-popup-overlay,
+.board .scada-log-overlay,
+.board .trip-modal-backdrop {
+    background: color-mix(in srgb, var(--n-11) 62%, transparent);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+/* every dialog opens with a black nameplate, like a bay */
+.board .dc1-popup-header,
+.board .scada-log-modal-hdr,
+.board .trip-modal-header {
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 0;
+    background: var(--plate);
+    color: var(--on-plate);
+}
+.board .trip-modal-header { background: var(--red); }
+.board .dc1-popup-node-name,
+.board .scada-log-modal-title,
+.board .trip-modal-title {
+    font: 600 19px/1.1 var(--font-data);
+    color: var(--on-plate);
+}
+.board .dc1-popup-node-sub,
+.board .scada-iec-log-hint,
+.board .trip-modal-std {
+    font: 500 13.5px/1.2 var(--font-data);
+    color: var(--n-4);
+}
+.board .trip-modal-std { color: #fff; opacity: 0.85; }
+.board .trip-modal-icon,
+.board .dc1-popup-nokia-logo,
+.board .scada-log-modal-hdr > svg { display: none; }
+.board .dc1-popup-close-btn,
+.board .scada-log-modal-close,
+.board .trip-modal-close {
+    min-width: 32px;
+    min-height: 32px;
+    border: 0;
+    background: none;
+    color: var(--on-plate);
+    font-size: 18px;
+    cursor: pointer;
+}
+.board .dc1-popup-close-btn:hover,
+.board .scada-log-modal-close:hover,
+.board .trip-modal-close:hover { background: color-mix(in srgb, var(--n-0) 18%, transparent); color: var(--on-plate); }
+.board .dc1-popup-refresh-btn { min-height: 32px; padding: 5px 12px; }
+.board .dc1-popup-ts-badge { font: 500 13px/1 var(--font-data); color: var(--n-4); background: none; border: 0; }
+
+.board .dc1-popup-section-title,
+.board .trip-modal-section-label {
+    font: 600 15.5px/1.2 var(--font-data);
+    color: var(--ink);
+}
+.board .dc1-popup-section-count { font: 500 13.5px/1.2 var(--font-data); color: var(--ink-3); }
+.board .dc1-popup-table { font: 500 14px/1.3 var(--font-data); }
+.board .dc1-popup-table th {
+    font: 600 13px/1.2 var(--font-data);
+    color: var(--ink-3);
+    border-bottom: 1.5px solid var(--n-9);
+}
+.board .dc1-popup-table td { color: var(--ink); border-bottom-color: var(--seam); }
+.board .dc1-popup-table tr:hover td { background: var(--n-2); }
+.board .dc1-popup-loading,
+.board .dc1-popup-error { font: 500 15px/1.4 var(--font-data); }
+
+/* trip confirmation */
+.board .trip-modal-intro {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: 400 15px/1.55 var(--font-ui);
+    color: var(--ink);
+}
+.board .trip-modal-intro code { background: var(--n-2); font-size: 12px; }
+.board .trip-tl-time { font: 700 13.5px/1.2 var(--font-data); color: var(--ink); }
+.board .trip-tl-event { font: 500 14.5px/1.3 var(--font-data); color: var(--ink); }
+.board .trip-tl-detail { font: 500 13px/1.3 var(--font-data); color: var(--ink-3); }
+.board .trip-effect-icon { display: none; }
+.board .trip-effect-card {
+    padding: 10px 12px 12px;
+    border: 1px solid var(--seam);
+    border-top: 4px solid var(--n-5);
+    background: var(--well);
+}
+.board .trip-effect-title { font: 600 14.5px/1.2 var(--font-data); color: var(--ink); }
+.board .trip-effect-desc { font: 400 13.5px/1.45 var(--font-data); color: var(--ink-2); }
+.board .trip-modal-note {
+    padding: 0;
+    background: none;
+    font: 400 13.5px/1.5 var(--font-ui);
+    color: var(--ink-3);
+}
+.board .trip-modal-footer { border-top: 1px solid var(--seam); }
+.board .trip-modal-btn {
+    min-height: 38px;
+    padding: 8px 20px;
+    border: 1.5px solid var(--plate);
+    font: 600 15px/1.1 var(--font-data);
+}
+.board .trip-modal-btn--cancel { background: var(--well); color: var(--ink); }
+.board .trip-modal-btn--cancel:hover { background: var(--n-2); }
+.board .trip-modal-btn--confirm { background: var(--red); border-color: var(--red); color: #fff; }
+.board .trip-modal-btn--confirm:hover { background: var(--red-deep); border-color: var(--red-deep); filter: none; }
+
+/* frame log */
+.board .scada-log-modal .scada-iec-log {
+    background: var(--well);
+    font-size: 11.5px;
+    line-height: 1.8;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .board *,
+    .board *::before,
+    .board *::after {
+        animation-duration: 0.001ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important;
+    }
+}
+
+/* ═════════════════════════════ FAULT STATES ═════════════════════════════ */
+/* The original dims the whole network section and pulses several cards when the path is lost.
+   Here the annunciator carries the urgency; the bay only turns its nameplate red. */
+.board .mpls-section.mpls-comm-loss { opacity: 1; }
+.board .mpls-section.mpls-comm-loss .mpls-title {
+    background: var(--red);
+    color: #fff;
+}
+.board .mpls-section.mpls-comm-loss .mpls-title::after {
+    content: ': path lost';
+    font: inherit;
+    white-space: pre;
+    animation: none;
+}
+.board .mpls-section.mpls-comm-loss #bay-mpls { border-color: var(--red); }
+
+.board .plant-card.plant-alarmed { animation: none !important; }
+.board .plant-card.plant-alarmed h3 { color: var(--ink); }
+.board .plant-card.plant-alarmed .output-value { color: var(--red-deep); }
+.board .tpt-node-card.tpt-comm-loss,
+.board .tpt-node-card.tpt-tripped { animation: none; }
+.board .scada-iec-node-card.session-down { background: var(--well); }
+.board #gridStatus.stat-value-fault { animation: none; }

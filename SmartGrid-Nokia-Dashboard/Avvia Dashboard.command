@@ -61,7 +61,7 @@ fi
 
 # Apri la dashboard nel browser — sempre via HTTP (stesso origine del servizio,
 # evita che il proxy aziendale intercetti le richieste a localhost:3000).
-DASHBOARD_URL="http://localhost:3000/smart-grid.html"
+DASHBOARD_URL="http://localhost:3000/"
 echo ""
 echo -e "${CYAN}🌐 Apertura dashboard nel browser...${RESET}"
 echo -e "   ${DASHBOARD_URL}"
