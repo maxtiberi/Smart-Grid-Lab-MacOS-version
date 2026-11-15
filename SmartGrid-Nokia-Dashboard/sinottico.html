@@ -1511,574 +1511,224 @@
     <!-- ================================================================ -->
     <div class="mpls-section">
 
-        <section class="bay" id="bay-mpls" aria-labelledby="h-mpls">
+        <section class="bay" id="bay-mpls" aria-labelledby="h-mpls" data-lsp="on" data-traffic="on" data-details="off">
             <div class="bay-head">
                 <h2 class="bay-title mpls-title" id="h-mpls">MPLS network</h2>
                 <p class="bay-note">Seven Nokia SR OS routers carry the protection and SCADA traffic. Select dc1, dc2 or ACCESS1-1 for live telemetry.</p>
                 <a class="bay-link" href="telemetry.html" target="_blank" rel="noopener">Open telemetry detail</a>
             </div>
             <div class="mpls-stage">
-                <div class="mpls-map">
-        <svg class="mpls-diagram" viewBox="0 0 1100 590" preserveAspectRatio="xMidYMid meet">
-            <defs>
-                <!-- MPLS link gradient (blue-ish for core) -->
-                <linearGradient id="mpls-core-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%"   style="stop-color:#1d4a7c;stop-opacity:0.4"/>
-                    <stop offset="50%"  style="stop-color:#1d4a7c;stop-opacity:1"/>
-                    <stop offset="100%" style="stop-color:#1d4a7c;stop-opacity:0.4"/>
-                </linearGradient>
-                <linearGradient id="mpls-agg-grad" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%"   style="stop-color:#1d4a7c;stop-opacity:0.6"/>
-                    <stop offset="100%" style="stop-color:#55789c;stop-opacity:0.6"/>
-                </linearGradient>
-                <linearGradient id="mpls-access-grad" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%"   style="stop-color:#58836a;stop-opacity:0.5"/>
-                    <stop offset="50%"  style="stop-color:#58836a;stop-opacity:1"/>
-                    <stop offset="100%" style="stop-color:#58836a;stop-opacity:0.5"/>
-                </linearGradient>
-                <!-- Zone fill gradients -->
-                <linearGradient id="mpls-zone-core" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%"   style="stop-color:#1d4a7c;stop-opacity:0.06"/>
-                    <stop offset="100%" style="stop-color:#1d4a7c;stop-opacity:0.02"/>
-                </linearGradient>
-                <linearGradient id="mpls-zone-agg" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%"   style="stop-color:#77699f;stop-opacity:0.05"/>
-                    <stop offset="100%" style="stop-color:#77699f;stop-opacity:0.02"/>
-                </linearGradient>
-                <linearGradient id="mpls-zone-access" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%"   style="stop-color:#4f8582;stop-opacity:0.05"/>
-                    <stop offset="100%" style="stop-color:#4f8582;stop-opacity:0.02"/>
-                </linearGradient>
-                <linearGradient id="mpls-zone-rtu" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%"   style="stop-color:#94824f;stop-opacity:0.04"/>
-                    <stop offset="100%" style="stop-color:#94824f;stop-opacity:0.01"/>
-                </linearGradient>
+                <div class="net">
+                    <!-- Strip above the map: where the GOOSE traffic runs, and what to show. Filled by sinottico.js. -->
+                    <div class="net-bar">
+                        <p class="net-path" id="net-path" data-level="idle">
+                            <span class="net-path-lamp" aria-hidden="true"></span>
+                            <b>GOOSE path</b>
+                            <span id="net-path-text">reading</span>
+                            <span class="net-path-note" id="net-path-note"></span>
+                        </p>
+                        <div class="net-show" role="group" aria-label="Show on the map">
+                            <span class="net-show-label">Show</span>
+                            <button type="button" class="net-chip" data-layer="lsp" aria-pressed="true">LSP</button>
+                            <button type="button" class="net-chip" data-layer="traffic" aria-pressed="true">Traffic</button>
+                            <button type="button" class="net-chip" data-layer="details" aria-pressed="false">Ports and addresses</button>
+                        </div>
+                    </div>
+                <div class="net-scroll">
+                <svg class="mpls-diagram net-map" viewBox="0 0 1000 548" data-link-geometry="drawing" role="group"
+                     aria-label="MPLS topology: SCADA on top, two core routers, two aggregation routers, three access routers in a ring, and the two RTUs">
+                    <defs>
+                        <pattern id="net-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                            <rect class="net-hatch-bg" width="6" height="6"/>
+                            <line class="net-hatch-line" x1="0" y1="0" x2="0" y2="6"/>
+                        </pattern>
+                        <!-- one line symbol per kind of device -->
+                        <g id="net-g-router">
+                            <path class="net-glyph" d="M-17 0H-6M-10-4l4 4-4 4M17 0H6M10-4l-4 4 4 4M0-6V-17M-4-13l4-4 4 4M0 6V17M-4 13l4 4 4-4"/>
+                        </g>
+                        <g id="net-g-rtu">
+                            <circle class="net-glyph-dot" cx="-10" cy="-9" r="1.7"/>
+                            <circle class="net-glyph-dot" cx="-4.5" cy="-9" r="1.7"/>
+                            <path class="net-glyph" d="M-11-2H11M-11 4H11M-11 10H4"/>
+                        </g>
+                        <g id="net-g-scada">
+                            <rect class="net-glyph" x="-12" y="-10" width="24" height="15" rx="1.5"/>
+                            <path class="net-glyph" d="M0 5v5M-7 10H7"/>
+                        </g>
+                    </defs>
 
-                <!-- Packet animation marker -->
-                <marker id="mpls-arrow" viewBox="0 0 8 8" refX="7" refY="4"
-                        markerWidth="4" markerHeight="4" orient="auto">
-                    <path d="M 0 1 L 7 4 L 0 7 z" fill="#1d4a7c" opacity="0.7"/>
-                </marker>
-                <marker id="mpls-arrow-agg" viewBox="0 0 8 8" refX="7" refY="4"
-                        markerWidth="4" markerHeight="4" orient="auto">
-                    <path d="M 0 1 L 7 4 L 0 7 z" fill="#77699f" opacity="0.7"/>
-                </marker>
-                <marker id="mpls-arrow-access" viewBox="0 0 8 8" refX="7" refY="4"
-                        markerWidth="4" markerHeight="4" orient="auto">
-                    <path d="M 0 1 L 7 4 L 0 7 z" fill="#58836a" opacity="0.7"/>
-                </marker>
-                <!-- Glow filter -->
-                <filter id="mpls-glow">
-                    <feGaussianBlur stdDeviation="3" result="blur"/>
-                    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-                </filter>
-                <filter id="mpls-glow-soft">
-                    <feGaussianBlur stdDeviation="5" result="blur"/>
-                    <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-                </filter>
-            </defs>
+                    <!-- ROWS: the four layers of the network, plus supervision -->
+                    <g aria-hidden="true">
+                        <rect class="net-row" x="8" y="8"   width="984" height="78"  rx="4"/>
+                        <rect class="net-row" x="8" y="94"  width="984" height="104" rx="4"/>
+                        <rect class="net-row" x="8" y="206" width="984" height="104" rx="4"/>
+                        <rect class="net-row" x="8" y="318" width="984" height="114" rx="4"/>
+                        <rect class="net-row" x="8" y="440" width="984" height="100" rx="4"/>
+                        <text class="net-row-title" x="26" y="37">Supervision</text>
+                        <text class="net-row-sub"   x="26" y="54">SCADA master, IEC 104</text>
+                        <text class="net-row-title" x="26" y="123">Core</text>
+                        <text class="net-row-sub"   x="26" y="140">SR-1, 100 GbE backbone</text>
+                        <text class="net-row-sub"   x="26" y="155">IS-IS SR-MPLS, BGP reflector</text>
+                        <text class="net-row-title" x="26" y="235">Aggregation</text>
+                        <text class="net-row-sub"   x="26" y="252">SR-1, PE and P routers</text>
+                        <text class="net-row-sub"   x="26" y="267">SR-TE LSPs, IS-IS level 1/2</text>
+                        <text class="net-row-title" x="26" y="347">Access</text>
+                        <text class="net-row-sub"   x="26" y="364">SAR-Hmc ring</text>
+                        <text class="net-row-sub"   x="26" y="379">IEC 61850, SyncE and PTP</text>
+                        <text class="net-row-title" x="26" y="469">Field</text>
+                        <text class="net-row-sub"   x="26" y="486">Remote terminal units</text>
+                        <text class="net-row-sub"   x="26" y="501">GOOSE, MMS, Modbus TCP</text>
+                    </g>
 
-            <!-- ========================================================== -->
-            <!-- LAYER ZONE BANDS (horizontal stripes)                       -->
-            <!-- ========================================================== -->
-            <!-- Core band: y 40-170 -->
-            <rect class="mpls-zone-band mpls-zone-core-bg" x="20" y="40" width="1060" height="130" rx="6"/>
-            <text class="mpls-zone-label" x="38" y="65">CORE</text>
-            <text class="mpls-zone-sublabel" x="38" y="80">IP/MPLS backbone · 100 GbE</text>
+                    <!-- LINKS. Each link-<a>-<b> is drawn from a to b: the scripts read path geometry from these lines.
+                         The scripts add .mpls-link-fault to a failed link; the cross right after it then shows. -->
+                    <line class="mpls-link net-link" id="link-dc1-dc2" x1="386" y1="146" x2="794" y2="146"/>
+                    <g class="net-x" aria-hidden="true"><circle cx="590" cy="146" r="9"/><path d="M585 141l10 10M595 141l-10 10"/></g>
+                    <line class="mpls-link net-link" id="link-dc1-acc1" x1="360" y1="172" x2="360" y2="232"/>
+                    <g class="net-x" aria-hidden="true"><circle cx="360" cy="202" r="9"/><path d="M355 197l10 10M365 197l-10 10"/></g>
+                    <line class="mpls-link net-link" id="link-dc2-acc2" x1="820" y1="172" x2="820" y2="232"/>
+                    <g class="net-x" aria-hidden="true"><circle cx="820" cy="202" r="9"/><path d="M815 197l10 10M825 197l-10 10"/></g>
+                    <line class="mpls-link net-link" id="link-acc1-acc2" x1="386" y1="258" x2="794" y2="258"/>
+                    <g class="net-x" aria-hidden="true"><circle cx="590" cy="258" r="9"/><path d="M585 253l10 10M595 253l-10 10"/></g>
+                    <line class="mpls-link net-link" id="link-acc1-a1-1" x1="360" y1="284" x2="360" y2="340"/>
+                    <g class="net-x" aria-hidden="true"><circle cx="360" cy="312" r="9"/><path d="M355 307l10 10M365 307l-10 10"/></g>
+                    <line class="mpls-link net-link" id="link-acc2-a1-3" x1="820" y1="284" x2="820" y2="340"/>
+                    <g class="net-x" aria-hidden="true"><circle cx="820" cy="312" r="9"/><path d="M815 307l10 10M825 307l-10 10"/></g>
+                    <line class="mpls-link net-link" id="link-a1-1-a1-2" x1="386" y1="366" x2="564" y2="366"/>
+                    <g class="net-x" aria-hidden="true"><circle cx="475" cy="366" r="9"/><path d="M470 361l10 10M480 361l-10 10"/></g>
+                    <line class="mpls-link net-link" id="link-a1-2-a1-3" x1="616" y1="366" x2="794" y2="366"/>
+                    <g class="net-x" aria-hidden="true"><circle cx="705" cy="366" r="9"/><path d="M700 361l10 10M710 361l-10 10"/></g>
+                    <line class="mpls-link net-link" id="link-a1-1-rtu1" x1="360" y1="392" x2="360" y2="466"/>
+                    <g class="net-x" aria-hidden="true"><circle cx="360" cy="429" r="9"/><path d="M355 424l10 10M365 424l-10 10"/></g>
+                    <line class="mpls-link net-link" id="link-a1-3-rtu2" x1="820" y1="392" x2="820" y2="466"/>
+                    <g class="net-x" aria-hidden="true"><circle cx="820" cy="429" r="9"/><path d="M815 424l10 10M825 424l-10 10"/></g>
 
-            <!-- Aggregation band: y 170-300 -->
-            <rect class="mpls-zone-band mpls-zone-agg-bg" x="20" y="170" width="1060" height="130" rx="6"/>
-            <text class="mpls-zone-label" x="38" y="196">AGGREGATION</text>
-            <text class="mpls-zone-sublabel" x="38" y="211">PE/P routers · SR-TE</text>
+                    <!-- SCADA uplinks: eth2 is the primary, eth1 the backup. The scripts set their classes. -->
+                    <path class="scada-link scada-link-backup"  id="scada-eth1-link" d="M542 47H360V120"/>
+                    <path class="scada-link scada-link-primary" id="scada-eth2-link" d="M638 47H820V120"/>
+                    <text class="net-uplink-tag" id="net-eth1-tag" x="530" y="39" text-anchor="end">eth1, standby</text>
+                    <text class="net-uplink-tag is-active" id="net-eth2-tag" x="650" y="39">eth2, in use</text>
 
-            <!-- Access band: y 300-430 -->
-            <rect class="mpls-zone-band mpls-zone-access-bg" x="20" y="300" width="1060" height="130" rx="6"/>
-            <text class="mpls-zone-label" x="38" y="326">ACCESS</text>
-            <text class="mpls-zone-sublabel" x="38" y="341">SAR-Hmc · IEC 61850 / MPLS-TP</text>
+                    <!-- GOOSE logical channel between the two RTUs -->
+                    <line class="net-goose" x1="384" y1="486" x2="796" y2="486"/>
+                    <rect class="net-goose-tag-bg" x="508" y="476" width="164" height="20"/>
+                    <text class="net-goose-tag net-goose-ok"   x="590" y="490" text-anchor="middle">GOOSE, RTU1 to RTU2</text>
+                    <text class="net-goose-tag net-goose-lost" x="590" y="490" text-anchor="middle">GOOSE comm loss</text>
 
-            <!-- RTU band: y 430-520 -->
-            <rect class="mpls-zone-band mpls-zone-rtu-bg" x="20" y="430" width="1060" height="90" rx="6"/>
-            <text class="mpls-zone-label" x="38" y="456">RTU</text>
-            <text class="mpls-zone-sublabel" x="38" y="471">Remote Terminal Units</text>
+                    <!-- GOOSE TRAFFIC. smart-grid.js draws one line per hop in #mpls-path-highlight;
+                         sinottico.js redraws them as one row of dots beside the links (#net-traffic). -->
+                    <g id="mpls-path-highlight"></g>
+                    <g id="mpls-traffic-packets"></g>
+                    <path id="net-traffic" class="net-traffic" d="" aria-hidden="true"/>
 
-            <!-- Horizontal zone separators -->
-            <line class="mpls-zone-sep" x1="20" y1="170" x2="1080" y2="170"/>
-            <line class="mpls-zone-sep" x1="20" y1="300" x2="1080" y2="300"/>
-            <line class="mpls-zone-sep" x1="20" y1="430" x2="1080" y2="430"/>
+                    <!-- SR-TE LSP overlay: drawn by initSrteLspOverlay() in smart-grid.js -->
+                    <g id="mpls-srte-overlay" aria-hidden="true"></g>
 
-            <!-- ========================================================== -->
-            <!-- LINKS                                                        -->
-            <!-- ========================================================== -->
+                    <!-- Kept for the scripts: fault overlay switch and path status text (shown in the strip above the map) -->
+                    <g id="mpls-sim-overlay" display="none"></g>
+                    <g id="mpls-path-status-group" visibility="hidden"><rect id="mpls-path-status-bg"/><text id="mpls-path-status-text"></text></g>
 
-            <!-- Core interconnect: dc1(360,105) ↔ dc2(740,105) -->
-            <line id="link-dc1-dc2" class="mpls-link mpls-link-core"
-                  x1="392" y1="105" x2="708" y2="105"
-                  marker-end="url(#mpls-arrow)" marker-start="url(#mpls-arrow)"/>
-            <!-- Core link label -->
-            <rect class="mpls-link-label-bg" x="486" y="92" width="128" height="15" rx="7"/>
-            <text class="mpls-link-label" x="550" y="103" text-anchor="middle">1/1/c2/1 ↔ 1/1/c2/1</text>
+                    <!-- DEVICES. Same ids and the same transform="translate(x, y)" the scripts read. -->
+                    <g class="mpls-node net-node net-node-scada" id="mpls-node-scada" data-node="scada" transform="translate(590, 47)">
+                        <rect class="net-node-body" x="-48" y="-19" width="96" height="38" rx="5"/>
+                        <use href="#net-g-scada" x="-26" y="1"/>
+                        <text class="net-name" x="-6" y="5">SCADA</text>
+                        <circle class="mpls-status-led mpls-led-idle" id="scada-svg-led" cx="46" cy="-17" r="5.5"/>
+                        <text class="net-detail" x="0" y="34" text-anchor="middle">192.168.30.50, IEC 104 on 192.168.200.1/29</text>
+                    </g>
+                    <g class="mpls-node net-node mpls-node-clickable" id="mpls-node-mpls-dc1" data-node="dc1" transform="translate(360, 146)" role="button" tabindex="0" aria-label="dc1, open live telemetry">
+                        <circle class="net-node-body" r="26"/>
+                        <use href="#net-g-router"/>
+                        <text class="net-name" x="-36" y="5" text-anchor="end">dc1</text>
+                        <text class="net-detail" x="-36" y="20" text-anchor="end">192.168.30.2</text>
+                    </g>
+                    <g class="mpls-node net-node mpls-node-clickable" id="mpls-node-mpls-dc2" data-node="dc2" transform="translate(820, 146)" role="button" tabindex="0" aria-label="dc2, open live telemetry">
+                        <circle class="net-node-body" r="26"/>
+                        <use href="#net-g-router"/>
+                        <text class="net-name" x="36" y="5">dc2</text>
+                        <text class="net-detail" x="36" y="20">192.168.30.3</text>
+                    </g>
+                    <g class="mpls-node net-node" id="mpls-node-mpls-acc1" data-node="acc1" transform="translate(360, 258)">
+                        <circle class="net-node-body" r="26"/>
+                        <use href="#net-g-router"/>
+                        <text class="net-name" x="-36" y="5" text-anchor="end">SR1-ACC1</text>
+                        <text class="net-detail" x="-36" y="20" text-anchor="end">192.168.30.4</text>
+                    </g>
+                    <g class="mpls-node net-node" id="mpls-node-mpls-acc2" data-node="acc2" transform="translate(820, 258)">
+                        <circle class="net-node-body" r="26"/>
+                        <use href="#net-g-router"/>
+                        <text class="net-name" x="36" y="5">SR1-ACC2</text>
+                        <text class="net-detail" x="36" y="20">192.168.30.5</text>
+                    </g>
+                    <g class="mpls-node net-node mpls-node-clickable" id="mpls-node-mpls-a1-1" data-node="a1-1" transform="translate(360, 366)" role="button" tabindex="0" aria-label="ACCESS1-1, open live telemetry">
+                        <circle class="net-node-body" r="26"/>
+                        <use href="#net-g-router"/>
+                        <circle class="mpls-status-led mpls-led-ok" id="a11-svg-status-led" cx="19" cy="-19" r="5.5"/>
+                        <text class="net-name" x="-36" y="5" text-anchor="end">ACCESS1-1</text>
+                        <text class="net-detail" x="-36" y="20" text-anchor="end">192.168.30.11</text>
+                    </g>
+                    <g class="mpls-node net-node" id="mpls-node-mpls-a1-2" data-node="a1-2" transform="translate(590, 366)">
+                        <circle class="net-node-body" r="26"/>
+                        <use href="#net-g-router"/>
+                        <text class="net-name" x="0" y="45" text-anchor="middle">ACCESS1-2</text>
+                        <text class="net-detail" x="0" y="59" text-anchor="middle">192.168.30.12</text>
+                    </g>
+                    <g class="mpls-node net-node" id="mpls-node-mpls-a1-3" data-node="a1-3" transform="translate(820, 366)">
+                        <circle class="net-node-body" r="26"/>
+                        <use href="#net-g-router"/>
+                        <text class="net-name" x="36" y="5">ACCESS1-3</text>
+                        <text class="net-detail" x="36" y="20">192.168.30.13</text>
+                    </g>
+                    <g class="net-node net-node-rtu" id="mpls-node-rtu1" data-node="rtu1" transform="translate(360, 486)">
+                        <rect class="net-node-body" x="-20" y="-20" width="40" height="40" rx="5"/>
+                        <use href="#net-g-rtu"/>
+                        <circle class="net-lamp" cx="19" cy="-19" r="5.5"/>
+                        <text class="net-name" x="-30" y="5" text-anchor="end">RTU1</text>
+                        <text class="net-detail" x="-30" y="20" text-anchor="end">192.168.30.6</text>
+                    </g>
+                    <g class="net-node net-node-rtu" id="mpls-node-rtu2" data-node="rtu2" transform="translate(820, 486)">
+                        <rect class="net-node-body" x="-20" y="-20" width="40" height="40" rx="5"/>
+                        <use href="#net-g-rtu"/>
+                        <circle class="net-lamp" cx="19" cy="-19" r="5.5"/>
+                        <text class="net-name" x="30" y="5">RTU2</text>
+                        <text class="net-detail" x="30" y="20">192.168.30.7</text>
+                    </g>
 
-            <!-- dc1 → SR1-ACC1 vertical: dc1(360,105)→ACC1(360,235) -->
-            <line id="link-dc1-acc1" class="mpls-link mpls-link-agg"
-                  x1="360" y1="138" x2="360" y2="202"
-                  marker-end="url(#mpls-arrow-agg)"/>
-
-            <!-- dc2 → SR1-ACC2 vertical: dc2(740,105)→ACC2(740,235) -->
-            <line id="link-dc2-acc2" class="mpls-link mpls-link-agg"
-                  x1="740" y1="138" x2="740" y2="202"
-                  marker-end="url(#mpls-arrow-agg)"/>
-
-            <!-- Aggregation interconnect: ACC1(360,235) ↔ ACC2(740,235) -->
-            <line id="link-acc1-acc2" class="mpls-link mpls-link-agg"
-                  x1="392" y1="235" x2="708" y2="235"
-                  marker-end="url(#mpls-arrow-agg)" marker-start="url(#mpls-arrow-agg)"/>
-            <rect class="mpls-link-label-bg" x="486" y="222" width="128" height="15" rx="7"/>
-            <text class="mpls-link-label" x="550" y="233" text-anchor="middle">1/1/c3/1 ↔ 1/1/c3/1</text>
-
-            <!-- SR1-ACC1 → ACCESS1-1: ACC1(360,268)→A1-1(250,367) -->
-            <line id="link-acc1-a1-1" class="mpls-link mpls-link-agg"
-                  x1="350" y1="268" x2="280" y2="335"
-                  marker-end="url(#mpls-arrow-agg)"/>
-
-            <!-- SR1-ACC2 → ACCESS1-3: ACC2(740,268)→A1-3(820,367) -->
-            <line id="link-acc2-a1-3" class="mpls-link mpls-link-agg"
-                  x1="750" y1="268" x2="820" y2="335"
-                  marker-end="url(#mpls-arrow-agg)"/>
-
-            <!-- ACCESS ring: A1-1(250,367) ↔ A1-2(550,367) -->
-            <line id="link-a1-1-a1-2" class="mpls-link mpls-link-access"
-                  x1="282" y1="367" x2="518" y2="367"
-                  marker-end="url(#mpls-arrow-access)" marker-start="url(#mpls-arrow-access)"/>
-
-            <!-- ACCESS ring: A1-2(550,367) ↔ A1-3(820,367) -->
-            <line id="link-a1-2-a1-3" class="mpls-link mpls-link-access"
-                  x1="582" y1="367" x2="788" y2="367"
-                  marker-end="url(#mpls-arrow-access)" marker-start="url(#mpls-arrow-access)"/>
-
-            <!-- A1-2 port labels -->
-            <rect class="mpls-link-label-bg" x="350" y="354" width="100" height="14" rx="6"/>
-            <text class="mpls-link-label" x="400" y="364" text-anchor="middle">c1/1 ↔ c1/1</text>
-            <rect class="mpls-link-label-bg" x="635" y="354" width="100" height="14" rx="6"/>
-            <text class="mpls-link-label" x="685" y="364" text-anchor="middle">c2/1 ↔ c1/1</text>
-
-            <!-- A1-1 → RTU1: A1-1(250,392)→RTU1(250,459) -->
-            <line id="link-a1-1-rtu1" class="mpls-link mpls-link-rtu"
-                  x1="250" y1="400" x2="250" y2="453"
-                  marker-end="url(#mpls-arrow-access)"/>
-
-            <!-- A1-3 → RTU2: A1-3(820,392)→RTU2(820,459) -->
-            <line id="link-a1-3-rtu2" class="mpls-link mpls-link-rtu"
-                  x1="820" y1="400" x2="820" y2="453"
-                  marker-end="url(#mpls-arrow-access)"/>
-
-            <!-- ========================================================== -->
-            <!-- TRAFFIC FLOW — managed by initMplsTrafficFlow() in JS     -->
-            <!-- Path highlight segments drawn on top of link lines         -->
-            <!-- ========================================================== -->
-            <g id="mpls-path-highlight" pointer-events="none"></g>
-            <!-- Animated IGP-path packets (created / destroyed by JS) -->
-            <g id="mpls-traffic-packets" pointer-events="none"></g>
-            <!-- SR-TE LSP overlay — drawn by initSrteLspOverlay() in smart-grid.js -->
-            <g id="mpls-srte-overlay" pointer-events="none"></g>
-
-            <!-- Fault simulation overlay — shown/hidden by initFaultSimulation() -->
-            <g id="mpls-sim-overlay" display="none" pointer-events="none">
-                <!-- pulsing halo around ACCESS1-1 (250,367) -->
-                <circle cx="250" cy="367" r="46" fill="rgba(197,40,28,0.05)">
-                    <animate attributeName="r"            values="44;50;44" dur="1.6s" repeatCount="indefinite"/>
-                    <animate attributeName="fill-opacity" values=".05;.12;.05" dur="1.6s" repeatCount="indefinite"/>
-                </circle>
-                <circle cx="250" cy="367" r="46" fill="none" stroke="#c5281c" stroke-width="1.2" stroke-dasharray="5 3" opacity="0.55">
-                    <animateTransform attributeName="transform" type="rotate"
-                                      from="0 250 367" to="360 250 367" dur="10s" repeatCount="indefinite"/>
-                </circle>
-                <!-- SIM FAULT badge above node -->
-                <rect x="196" y="326" width="108" height="17" rx="4" fill="#c5281c" fill-opacity="0.88"/>
-                <text x="250" y="338" text-anchor="middle"
-                      font-family="IBM Plex Mono,monospace" font-size="8.5" font-weight="700"
-                      fill="#f5f8f2" letter-spacing="1.2">SIM FAULT ACTIVE</text>
-                <!-- ✕ markers at midpoint of each faulted link -->
-                <!-- link-acc1-a1-1 midpoint ≈ (315, 301) -->
-                <circle cx="315" cy="301" r="7" fill="#c5281c" fill-opacity="0.15"/>
-                <text x="315" y="305" text-anchor="middle"
-                      font-family="IBM Plex Mono,monospace" font-size="11" font-weight="900"
-                      fill="#c5281c" opacity="0.85">✕</text>
-                <!-- link-a1-1-a1-2 midpoint ≈ (400, 367) -->
-                <circle cx="400" cy="367" r="7" fill="#c5281c" fill-opacity="0.15"/>
-                <text x="400" y="371" text-anchor="middle"
-                      font-family="IBM Plex Mono,monospace" font-size="11" font-weight="900"
-                      fill="#c5281c" opacity="0.85">✕</text>
-                <!-- link-a1-1-rtu1 midpoint ≈ (250, 427) -->
-                <circle cx="250" cy="427" r="7" fill="#c5281c" fill-opacity="0.15"/>
-                <text x="250" y="431" text-anchor="middle"
-                      font-family="IBM Plex Mono,monospace" font-size="11" font-weight="900"
-                      fill="#c5281c" opacity="0.85">✕</text>
-            </g>
-            <!-- Status label (bottom of diagram) -->
-            <g id="mpls-path-status-group" visibility="hidden" pointer-events="none">
-                <rect id="mpls-path-status-bg" x="270" y="553" width="560" height="20" rx="6"/>
-                <text id="mpls-path-status-text" x="550" y="567"
-                      text-anchor="middle" font-family="IBM Plex Mono,monospace" font-size="9">
-                </text>
-            </g>
-
-            <!-- ========================================================== -->
-            <!-- NODES — CORE LAYER                                          -->
-            <!-- ========================================================== -->
-            <!-- dc1 at (360,105) — clickable -->
-            <g id="mpls-node-mpls-dc1" class="mpls-node mpls-node-core mpls-node-clickable"
-               transform="translate(360, 105)" role="button" tabindex="0"
-               aria-label="dc1 — click to view live telemetry">
-                <rect class="mpls-hit-area" x="-30" y="-28" width="60" height="60" rx="6" fill="transparent"/>
-                <rect class="mpls-chassis" x="-28" y="-25" width="56" height="50" rx="3"/>
-                <rect x="-27" y="-24" width="54" height="1.2" rx=".4" fill="#f5f8f2" fill-opacity="0.07"/>
-                <rect x="-25" y="-21.5" width="42" height="1.3" rx=".4" fill="#3fd6c3" fill-opacity="0.14"/>
-                <circle cx="-21"   cy="-20.8" r="1.1" fill="#3fd6c3" fill-opacity="0.9"/>
-                <circle cx="-17.5" cy="-20.8" r="1.1" fill="#3fd6c3" fill-opacity="0.45"/>
-                <circle cx="-14"   cy="-20.8" r="1.1" fill="#3fd6c3" fill-opacity="0.2"/>
-                <rect class="mpls-port" id="dc1-svg-port-c1" x="-26" y="-16" width="9" height="4.5" rx=".5" fill="#16894d"/>
-                <rect class="mpls-port" id="dc1-svg-port-c2" x="-15" y="-16" width="9" height="4.5" rx=".5" fill="#16894d"/>
-                <rect class="mpls-port" id="dc1-svg-port-c3" x="-4"  y="-16" width="9" height="4.5" rx=".5" fill="#161f2a"/>
-                <rect class="mpls-port" id="dc1-svg-port-c4" x="7"   y="-16" width="9" height="4.5" rx=".5" fill="#161f2a"/>
-                <rect x="17.5" y="-17" width="8.5" height="6.5" rx=".8" fill="none" stroke="#3fd6c3" stroke-width="0.7" stroke-opacity="0.5"/>
-                <line x1="21.7" y1="-17" x2="21.7" y2="-10.5" stroke="#3fd6c3" stroke-width="0.4" stroke-opacity="0.3"/>
-                <rect class="mpls-port" id="dc1-svg-port-c5" x="-26" y="-9"  width="6" height="2.5" rx=".3" fill="#161f2a"/>
-                <rect x="-19"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-12"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-5"   y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="2"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="9"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="17.5" y="-7"  width="8.5" height="3.5" rx=".4" fill="none" stroke="#3fd6c3" stroke-width="0.5" stroke-opacity="0.35"/>
-                <rect x="-28" y="-23" width="1.5" height="4" rx=".3" fill="#3fd6c3" fill-opacity="0.22"/>
-                <rect x="26.5" y="-23" width="1.5" height="4" rx=".3" fill="#3fd6c3" fill-opacity="0.22"/>
-                <circle class="mpls-status-led mpls-led-ok" id="dc1-svg-status-led" cx="22" cy="-20.8" r="2.5"/>
-                <rect x="-28" y="21.5" width="56" height="3" rx="1.5" fill="#3fd6c3" fill-opacity="0.18"/>
-                <text class="mpls-node-label" x="-32" y="4" text-anchor="end">dc1</text>
-                <text class="mpls-node-ip"   x="-32" y="17" text-anchor="end">192.168.30.2</text>
-                <g class="mpls-click-hint" transform="translate(0, 58)">
-                    <text x="0" text-anchor="middle" font-family="IBM Plex Mono,monospace"
-                          font-size="7" fill="currentColor" opacity="0.5">▼ telemetry</text>
-                </g>
-            </g>
-
-            <!-- dc2 at (740,105) — clickable -->
-            <g id="mpls-node-mpls-dc2" class="mpls-node mpls-node-core mpls-node-clickable"
-               transform="translate(740, 105)" role="button" tabindex="0"
-               aria-label="dc2 — click to view live telemetry">
-                <rect class="mpls-hit-area" x="-30" y="-28" width="60" height="60" rx="6" fill="transparent"/>
-                <rect class="mpls-chassis" x="-28" y="-25" width="56" height="50" rx="3"/>
-                <rect x="-27" y="-24" width="54" height="1.2" rx=".4" fill="#f5f8f2" fill-opacity="0.07"/>
-                <rect x="-25" y="-21.5" width="42" height="1.3" rx=".4" fill="#3fd6c3" fill-opacity="0.14"/>
-                <circle cx="-21"   cy="-20.8" r="1.1" fill="#3fd6c3" fill-opacity="0.9"/>
-                <circle cx="-17.5" cy="-20.8" r="1.1" fill="#3fd6c3" fill-opacity="0.45"/>
-                <circle cx="-14"   cy="-20.8" r="1.1" fill="#3fd6c3" fill-opacity="0.2"/>
-                <rect class="mpls-port" id="dc2-svg-port-c1" x="-26" y="-16" width="9" height="4.5" rx=".5" fill="#16894d"/>
-                <rect class="mpls-port" id="dc2-svg-port-c2" x="-15" y="-16" width="9" height="4.5" rx=".5" fill="#16894d"/>
-                <rect class="mpls-port" id="dc2-svg-port-c3" x="-4"  y="-16" width="9" height="4.5" rx=".5" fill="#161f2a"/>
-                <rect class="mpls-port" id="dc2-svg-port-c4" x="7"   y="-16" width="9" height="4.5" rx=".5" fill="#161f2a"/>
-                <rect x="17.5" y="-17" width="8.5" height="6.5" rx=".8" fill="none" stroke="#3fd6c3" stroke-width="0.7" stroke-opacity="0.5"/>
-                <line x1="21.7" y1="-17" x2="21.7" y2="-10.5" stroke="#3fd6c3" stroke-width="0.4" stroke-opacity="0.3"/>
-                <rect class="mpls-port" id="dc2-svg-port-c5" x="-26" y="-9"  width="6" height="2.5" rx=".3" fill="#161f2a"/>
-                <rect x="-19"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-12"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-5"   y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="2"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="9"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="17.5" y="-7"  width="8.5" height="3.5" rx=".4" fill="none" stroke="#3fd6c3" stroke-width="0.5" stroke-opacity="0.35"/>
-                <rect x="-28" y="-23" width="1.5" height="4" rx=".3" fill="#3fd6c3" fill-opacity="0.22"/>
-                <rect x="26.5" y="-23" width="1.5" height="4" rx=".3" fill="#3fd6c3" fill-opacity="0.22"/>
-                <circle class="mpls-status-led mpls-led-ok" id="dc2-svg-status-led" cx="22" cy="-20.8" r="2.5"/>
-                <rect x="-28" y="21.5" width="56" height="3" rx="1.5" fill="#3fd6c3" fill-opacity="0.18"/>
-                <text class="mpls-node-label" x="32" y="4" text-anchor="start">dc2</text>
-                <text class="mpls-node-ip"   x="32" y="17" text-anchor="start">192.168.30.3</text>
-                <g class="mpls-click-hint" transform="translate(0, 58)">
-                    <text x="0" text-anchor="middle" font-family="IBM Plex Mono,monospace"
-                          font-size="7" fill="currentColor" opacity="0.5">▼ telemetry</text>
-                </g>
-            </g>
-
-            <!-- ========================================================== -->
-            <!-- NODES — AGGREGATION LAYER                                   -->
-            <!-- ========================================================== -->
-            <!-- SR1-ACC1 at (360, 235) -->
-            <g id="mpls-node-mpls-acc1" class="mpls-node mpls-node-agg" transform="translate(360, 235)">
-                <rect class="mpls-chassis" x="-28" y="-25" width="56" height="50" rx="3"/>
-                <rect x="-27" y="-24" width="54" height="1.2" rx=".4" fill="#f5f8f2" fill-opacity="0.07"/>
-                <rect x="-25" y="-21.5" width="42" height="1.3" rx=".4" fill="#6b4fd0" fill-opacity="0.14"/>
-                <circle cx="-21"   cy="-20.8" r="1.1" fill="#6b4fd0" fill-opacity="0.9"/>
-                <circle cx="-17.5" cy="-20.8" r="1.1" fill="#6b4fd0" fill-opacity="0.45"/>
-                <circle cx="-14"   cy="-20.8" r="1.1" fill="#6b4fd0" fill-opacity="0.2"/>
-                <rect class="mpls-port mpls-port-active" x="-26" y="-16" width="9" height="4.5" rx=".5"/>
-                <rect class="mpls-port mpls-port-active" x="-15" y="-16" width="9" height="4.5" rx=".5"/>
-                <rect class="mpls-port mpls-port-active" x="-4"  y="-16" width="9" height="4.5" rx=".5"/>
-                <rect class="mpls-port mpls-port-idle"   x="7"   y="-16" width="9" height="4.5" rx=".5"/>
-                <rect x="17.5" y="-17" width="8.5" height="6.5" rx=".8" fill="none" stroke="#6b4fd0" stroke-width="0.7" stroke-opacity="0.5"/>
-                <line x1="21.7" y1="-17" x2="21.7" y2="-10.5" stroke="#6b4fd0" stroke-width="0.4" stroke-opacity="0.3"/>
-                <rect x="-26"  y="-9"  width="6" height="2.5" rx=".3" fill="#161f2a" fill-opacity="0.9"/>
-                <rect x="-19"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-12"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-5"   y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="2"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="9"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="17.5" y="-7"  width="8.5" height="3.5" rx=".4" fill="none" stroke="#6b4fd0" stroke-width="0.5" stroke-opacity="0.35"/>
-                <rect x="-28" y="-23" width="1.5" height="4" rx=".3" fill="#6b4fd0" fill-opacity="0.22"/>
-                <rect x="26.5" y="-23" width="1.5" height="4" rx=".3" fill="#6b4fd0" fill-opacity="0.22"/>
-                <circle class="mpls-status-led mpls-led-ok" cx="22" cy="-20.8" r="2.5"/>
-                <rect x="-28" y="21.5" width="56" height="3" rx="1.5" fill="#6b4fd0" fill-opacity="0.18"/>
-                <text class="mpls-node-label" x="-32" y="4" text-anchor="end">SR1-ACC1</text>
-                <text class="mpls-node-ip"   x="-32" y="17" text-anchor="end">192.168.30.4</text>
-            </g>
-
-            <!-- SR1-ACC2 at (740, 235) -->
-            <g id="mpls-node-mpls-acc2" class="mpls-node mpls-node-agg" transform="translate(740, 235)">
-                <rect class="mpls-chassis" x="-28" y="-25" width="56" height="50" rx="3"/>
-                <rect x="-27" y="-24" width="54" height="1.2" rx=".4" fill="#f5f8f2" fill-opacity="0.07"/>
-                <rect x="-25" y="-21.5" width="42" height="1.3" rx=".4" fill="#6b4fd0" fill-opacity="0.14"/>
-                <circle cx="-21"   cy="-20.8" r="1.1" fill="#6b4fd0" fill-opacity="0.9"/>
-                <circle cx="-17.5" cy="-20.8" r="1.1" fill="#6b4fd0" fill-opacity="0.45"/>
-                <circle cx="-14"   cy="-20.8" r="1.1" fill="#6b4fd0" fill-opacity="0.2"/>
-                <rect class="mpls-port mpls-port-active" x="-26" y="-16" width="9" height="4.5" rx=".5"/>
-                <rect class="mpls-port mpls-port-active" x="-15" y="-16" width="9" height="4.5" rx=".5"/>
-                <rect class="mpls-port mpls-port-active" x="-4"  y="-16" width="9" height="4.5" rx=".5"/>
-                <rect class="mpls-port mpls-port-idle"   x="7"   y="-16" width="9" height="4.5" rx=".5"/>
-                <rect x="17.5" y="-17" width="8.5" height="6.5" rx=".8" fill="none" stroke="#6b4fd0" stroke-width="0.7" stroke-opacity="0.5"/>
-                <line x1="21.7" y1="-17" x2="21.7" y2="-10.5" stroke="#6b4fd0" stroke-width="0.4" stroke-opacity="0.3"/>
-                <rect x="-26"  y="-9"  width="6" height="2.5" rx=".3" fill="#161f2a" fill-opacity="0.9"/>
-                <rect x="-19"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-12"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-5"   y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="2"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="9"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="17.5" y="-7"  width="8.5" height="3.5" rx=".4" fill="none" stroke="#6b4fd0" stroke-width="0.5" stroke-opacity="0.35"/>
-                <rect x="-28" y="-23" width="1.5" height="4" rx=".3" fill="#6b4fd0" fill-opacity="0.22"/>
-                <rect x="26.5" y="-23" width="1.5" height="4" rx=".3" fill="#6b4fd0" fill-opacity="0.22"/>
-                <circle class="mpls-status-led mpls-led-ok" cx="22" cy="-20.8" r="2.5"/>
-                <rect x="-28" y="21.5" width="56" height="3" rx="1.5" fill="#6b4fd0" fill-opacity="0.18"/>
-                <text class="mpls-node-label" x="32" y="4" text-anchor="start">SR1-ACC2</text>
-                <text class="mpls-node-ip"   x="32" y="17" text-anchor="start">192.168.30.5</text>
-            </g>
-
-            <!-- ========================================================== -->
-            <!-- NODES — ACCESS LAYER                                        -->
-            <!-- ========================================================== -->
-            <!-- ACCESS1-1 at (250, 367) — clickable -->
-            <g id="mpls-node-mpls-a1-1" class="mpls-node mpls-node-access mpls-node-clickable"
-               transform="translate(250, 367)" role="button" tabindex="0"
-               aria-label="ACCESS1-1 — click to view live telemetry">
-                <rect class="mpls-hit-area" x="-30" y="-28" width="60" height="60" rx="6" fill="transparent"/>
-                <rect class="mpls-chassis" x="-28" y="-25" width="56" height="50" rx="3"/>
-                <rect x="-27" y="-24" width="54" height="1.2" rx=".4" fill="#f5f8f2" fill-opacity="0.07"/>
-                <rect x="-25" y="-21.5" width="42" height="1.3" rx=".4" fill="#16894d" fill-opacity="0.14"/>
-                <circle cx="-21"   cy="-20.8" r="1.1" fill="#16894d" fill-opacity="0.9"/>
-                <circle cx="-17.5" cy="-20.8" r="1.1" fill="#16894d" fill-opacity="0.45"/>
-                <circle cx="-14"   cy="-20.8" r="1.1" fill="#16894d" fill-opacity="0.2"/>
-                <rect class="mpls-port" id="a11-svg-port-c1" x="-26" y="-16" width="9" height="4.5" rx=".5" fill="#16894d"/>
-                <rect class="mpls-port" id="a11-svg-port-c2" x="-15" y="-16" width="9" height="4.5" rx=".5" fill="#16894d"/>
-                <rect class="mpls-port" id="a11-svg-port-c3" x="-4"  y="-16" width="9" height="4.5" rx=".5" fill="#16894d"/>
-                <rect class="mpls-port" id="a11-svg-port-c4" x="7"   y="-16" width="9" height="4.5" rx=".5" fill="#c9620f"/>
-                <rect x="17.5" y="-17" width="8.5" height="6.5" rx=".8" fill="none" stroke="#16894d" stroke-width="0.7" stroke-opacity="0.5"/>
-                <line x1="21.7" y1="-17" x2="21.7" y2="-10.5" stroke="#16894d" stroke-width="0.4" stroke-opacity="0.3"/>
-                <rect class="mpls-port" id="a11-svg-port-c5" x="-26" y="-9"  width="6" height="2.5" rx=".3" fill="#161f2a"/>
-                <rect x="-19"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-12"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-5"   y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="2"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="9"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="17.5" y="-7"  width="8.5" height="3.5" rx=".4" fill="none" stroke="#16894d" stroke-width="0.5" stroke-opacity="0.35"/>
-                <rect x="-28" y="-23" width="1.5" height="4" rx=".3" fill="#16894d" fill-opacity="0.22"/>
-                <rect x="26.5" y="-23" width="1.5" height="4" rx=".3" fill="#16894d" fill-opacity="0.22"/>
-                <circle class="mpls-status-led mpls-led-ok" id="a11-svg-status-led" cx="22" cy="-20.8" r="2.5"/>
-                <rect x="-28" y="21.5" width="56" height="3" rx="1.5" fill="#16894d" fill-opacity="0.18"/>
-                <text class="mpls-node-label" x="-32" y="4" text-anchor="end">ACCESS1-1</text>
-                <text class="mpls-node-ip"   x="-32" y="17" text-anchor="end">192.168.30.11</text>
-                <g class="mpls-click-hint" transform="translate(0, 58)">
-                    <text x="0" text-anchor="middle" font-family="IBM Plex Mono,monospace"
-                          font-size="7" fill="currentColor" opacity="0.5">▼ telemetry</text>
-                </g>
-            </g>
-
-            <!-- ACCESS1-2 at (550, 367) -->
-            <g id="mpls-node-mpls-a1-2" class="mpls-node mpls-node-access" transform="translate(550, 367)">
-                <rect class="mpls-chassis" x="-28" y="-25" width="56" height="50" rx="3"/>
-                <rect x="-27" y="-24" width="54" height="1.2" rx=".4" fill="#f5f8f2" fill-opacity="0.07"/>
-                <rect x="-25" y="-21.5" width="42" height="1.3" rx=".4" fill="#16894d" fill-opacity="0.14"/>
-                <circle cx="-21"   cy="-20.8" r="1.1" fill="#16894d" fill-opacity="0.9"/>
-                <circle cx="-17.5" cy="-20.8" r="1.1" fill="#16894d" fill-opacity="0.45"/>
-                <circle cx="-14"   cy="-20.8" r="1.1" fill="#16894d" fill-opacity="0.2"/>
-                <rect class="mpls-port mpls-port-active" x="-26" y="-16" width="9" height="4.5" rx=".5"/>
-                <rect class="mpls-port mpls-port-active" x="-15" y="-16" width="9" height="4.5" rx=".5"/>
-                <rect class="mpls-port mpls-port-idle"   x="-4"  y="-16" width="9" height="4.5" rx=".5"/>
-                <rect class="mpls-port mpls-port-idle"   x="7"   y="-16" width="9" height="4.5" rx=".5"/>
-                <rect x="17.5" y="-17" width="8.5" height="6.5" rx=".8" fill="none" stroke="#16894d" stroke-width="0.7" stroke-opacity="0.5"/>
-                <line x1="21.7" y1="-17" x2="21.7" y2="-10.5" stroke="#16894d" stroke-width="0.4" stroke-opacity="0.3"/>
-                <rect x="-26"  y="-9"  width="6" height="2.5" rx=".3" fill="#161f2a" fill-opacity="0.9"/>
-                <rect x="-19"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-12"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-5"   y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="2"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="9"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="17.5" y="-7"  width="8.5" height="3.5" rx=".4" fill="none" stroke="#16894d" stroke-width="0.5" stroke-opacity="0.35"/>
-                <rect x="-28" y="-23" width="1.5" height="4" rx=".3" fill="#16894d" fill-opacity="0.22"/>
-                <rect x="26.5" y="-23" width="1.5" height="4" rx=".3" fill="#16894d" fill-opacity="0.22"/>
-                <circle class="mpls-status-led mpls-led-ok" cx="22" cy="-20.8" r="2.5"/>
-                <rect x="-28" y="21.5" width="56" height="3" rx="1.5" fill="#16894d" fill-opacity="0.18"/>
-                <text class="mpls-node-label" x="0" y="38" text-anchor="middle">ACCESS1-2</text>
-                <text class="mpls-node-ip"   x="0" y="49" text-anchor="middle">192.168.30.12</text>
-            </g>
-
-            <!-- ACCESS1-3 at (820, 367) -->
-            <g id="mpls-node-mpls-a1-3" class="mpls-node mpls-node-access" transform="translate(820, 367)">
-                <rect class="mpls-chassis" x="-28" y="-25" width="56" height="50" rx="3"/>
-                <rect x="-27" y="-24" width="54" height="1.2" rx=".4" fill="#f5f8f2" fill-opacity="0.07"/>
-                <rect x="-25" y="-21.5" width="42" height="1.3" rx=".4" fill="#16894d" fill-opacity="0.14"/>
-                <circle cx="-21"   cy="-20.8" r="1.1" fill="#16894d" fill-opacity="0.9"/>
-                <circle cx="-17.5" cy="-20.8" r="1.1" fill="#16894d" fill-opacity="0.45"/>
-                <circle cx="-14"   cy="-20.8" r="1.1" fill="#16894d" fill-opacity="0.2"/>
-                <rect class="mpls-port mpls-port-active" x="-26" y="-16" width="9" height="4.5" rx=".5"/>
-                <rect class="mpls-port mpls-port-active" x="-15" y="-16" width="9" height="4.5" rx=".5"/>
-                <rect class="mpls-port mpls-port-active" x="-4"  y="-16" width="9" height="4.5" rx=".5"/>
-                <rect class="mpls-port mpls-port-rtu"    x="7"   y="-16" width="9" height="4.5" rx=".5"/>
-                <rect x="17.5" y="-17" width="8.5" height="6.5" rx=".8" fill="none" stroke="#16894d" stroke-width="0.7" stroke-opacity="0.5"/>
-                <line x1="21.7" y1="-17" x2="21.7" y2="-10.5" stroke="#16894d" stroke-width="0.4" stroke-opacity="0.3"/>
-                <rect x="-26"  y="-9"  width="6" height="2.5" rx=".3" fill="#161f2a" fill-opacity="0.9"/>
-                <rect x="-19"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-12"  y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="-5"   y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="2"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="9"    y="-9"  width="6" height="2.5" rx=".3" fill="#141c26" fill-opacity="0.9"/>
-                <rect x="17.5" y="-7"  width="8.5" height="3.5" rx=".4" fill="none" stroke="#16894d" stroke-width="0.5" stroke-opacity="0.35"/>
-                <rect x="-28" y="-23" width="1.5" height="4" rx=".3" fill="#16894d" fill-opacity="0.22"/>
-                <rect x="26.5" y="-23" width="1.5" height="4" rx=".3" fill="#16894d" fill-opacity="0.22"/>
-                <circle class="mpls-status-led mpls-led-ok" cx="22" cy="-20.8" r="2.5"/>
-                <rect x="-28" y="21.5" width="56" height="3" rx="1.5" fill="#16894d" fill-opacity="0.18"/>
-                <text class="mpls-node-label" x="32" y="4" text-anchor="start">ACCESS1-3</text>
-                <text class="mpls-node-ip"   x="32" y="17" text-anchor="start">192.168.30.13</text>
-            </g>
-
-            <!-- ========================================================== -->
-            <!-- NODES — RTU LAYER                                           -->
-            <!-- ========================================================== -->
-            <!-- RTU1 at (250, 475) -->
-            <g class="mpls-node mpls-node-rtu" transform="translate(250, 475)">
-                <rect class="mpls-chassis mpls-rtu-chassis" x="-26" y="-16" width="52" height="32" rx="3"/>
-                <rect x="-25" y="-15" width="50" height="1" rx=".3" fill="#f5f8f2" fill-opacity="0.07"/>
-                <rect x="-23" y="-12.5" width="30" height="1.1" rx=".3" fill="#f6c544" fill-opacity="0.14"/>
-                <circle cx="-19"   cy="-11.8" r="1" fill="#f6c544" fill-opacity="0.9"/>
-                <circle cx="-15.5" cy="-11.8" r="1" fill="#f6c544" fill-opacity="0.45"/>
-                <circle cx="-12"   cy="-11.8" r="1" fill="#f6c544" fill-opacity="0.2"/>
-                <circle class="mpls-status-led mpls-led-ok"   cx="-10" cy="-2" r="3.5"/>
-                <circle class="mpls-status-led mpls-led-ok"   cx="2"   cy="-2" r="3.5"/>
-                <circle class="mpls-status-led mpls-led-idle" cx="14"  cy="-2" r="3.5"/>
-                <rect x="-23" y="5"  width="12" height="7" rx=".8" fill="none" stroke="#f6c544" stroke-width="0.7" stroke-opacity="0.5"/>
-                <line x1="-17" y1="5" x2="-17" y2="12" stroke="#f6c544" stroke-width="0.4" stroke-opacity="0.3"/>
-                <rect x="-26" y="-14" width="1.5" height="4" rx=".3" fill="#f6c544" fill-opacity="0.22"/>
-                <rect x="24.5" y="-14" width="1.5" height="4" rx=".3" fill="#f6c544" fill-opacity="0.22"/>
-                <rect x="-26" y="12" width="52" height="2.5" rx="1.2" fill="#f6c544" fill-opacity="0.18"/>
-                <text class="mpls-node-label" x="-30" y="4" text-anchor="end">RTU1</text>
-                <text class="mpls-node-ip"   x="-30" y="17" text-anchor="end">192.168.30.7</text>
-            </g>
-
-            <!-- RTU2 at (820, 475) -->
-            <g class="mpls-node mpls-node-rtu" transform="translate(820, 475)">
-                <rect class="mpls-chassis mpls-rtu-chassis" x="-26" y="-16" width="52" height="32" rx="3"/>
-                <rect x="-25" y="-15" width="50" height="1" rx=".3" fill="#f5f8f2" fill-opacity="0.07"/>
-                <rect x="-23" y="-12.5" width="30" height="1.1" rx=".3" fill="#f6c544" fill-opacity="0.14"/>
-                <circle cx="-19"   cy="-11.8" r="1" fill="#f6c544" fill-opacity="0.9"/>
-                <circle cx="-15.5" cy="-11.8" r="1" fill="#f6c544" fill-opacity="0.45"/>
-                <circle cx="-12"   cy="-11.8" r="1" fill="#f6c544" fill-opacity="0.2"/>
-                <circle class="mpls-status-led mpls-led-ok"   cx="-10" cy="-2" r="3.5"/>
-                <circle class="mpls-status-led mpls-led-ok"   cx="2"   cy="-2" r="3.5"/>
-                <circle class="mpls-status-led mpls-led-idle" cx="14"  cy="-2" r="3.5"/>
-                <rect x="-23" y="5"  width="12" height="7" rx=".8" fill="none" stroke="#f6c544" stroke-width="0.7" stroke-opacity="0.5"/>
-                <line x1="-17" y1="5" x2="-17" y2="12" stroke="#f6c544" stroke-width="0.4" stroke-opacity="0.3"/>
-                <rect x="-26" y="-14" width="1.5" height="4" rx=".3" fill="#f6c544" fill-opacity="0.22"/>
-                <rect x="24.5" y="-14" width="1.5" height="4" rx=".3" fill="#f6c544" fill-opacity="0.22"/>
-                <rect x="-26" y="12" width="52" height="2.5" rx="1.2" fill="#f6c544" fill-opacity="0.18"/>
-                <text class="mpls-node-label" x="30" y="4" text-anchor="start">RTU2</text>
-                <text class="mpls-node-ip"   x="30" y="17" text-anchor="start">192.168.30.6</text>
-            </g>
-
-            <!-- ========================================================== -->
-            <!-- RTU GOOSE CHANNEL: RTU1(250,475) ↔ RTU2(820,475)          -->
-            <!-- ========================================================== -->
-            <line class="rtu-goose-link" x1="278" y1="475" x2="792" y2="475"/>
-
-            <!-- GOOSE PDU packets removed — flow driven by initMplsTrafficFlow() -->
-
-            <!-- ========================================================== -->
-            <!-- SCADA CLIENT NODE — CORE zone (550, 40)                    -->
-            <!-- eth2 primary → dc2:c3/1  |  eth1 backup → dc1:c3/1        -->
-            <!-- SCADA chassis bottom: y=52  dc1/dc2 chassis top: y=80      -->
-            <!-- ========================================================== -->
-
-            <!-- eth1 backup link: SCADA eth1-port bottom (525,52) → dc1 chassis top (360,80) -->
-            <line id="scada-eth1-link" class="scada-link scada-link-backup"
-                  x1="525" y1="52" x2="360" y2="80"/>
-            <!-- eth2 primary link: SCADA eth2-port bottom (540,52) → dc2 chassis top (740,80) -->
-            <line id="scada-eth2-link" class="scada-link scada-link-primary"
-                  x1="540" y1="52" x2="740" y2="80"/>
-
-            <!-- Port labels — positioned at line midpoints, in the gap between nodes -->
-            <text class="mpls-port-lbl" x="443" y="67"  text-anchor="middle">eth1 · c3/1</text>
-            <text class="mpls-port-lbl" x="640" y="67"  text-anchor="middle">eth2 · c3/1</text>
-
-            <!-- SCADA node -->
-            <g id="mpls-node-scada" class="mpls-node mpls-node-scada" transform="translate(550, 40)">
-                <rect class="scada-chassis" x="-36" y="-14" width="72" height="26" rx="4"/>
-                <rect class="scada-panel-cell" x="-28" y="-9" width="14" height="9" rx="2"/>
-                <rect class="scada-panel-cell" x="-11" y="-9" width="14" height="9" rx="2"/>
-                <rect class="scada-panel-cell" x="6"   y="-9" width="14" height="9" rx="2"/>
-                <circle id="scada-svg-led" class="mpls-status-led mpls-led-ok" cx="28" cy="-9" r="4"/>
-                <!-- eth1 / eth2 port rectangles — JS toggles opacity to show active NIC -->
-                <rect id="scada-eth1-port" class="scada-port scada-port-backup"  x="-32" y="6" width="13" height="5" rx="1"/>
-                <rect id="scada-eth2-port" class="scada-port scada-port-primary" x="-17" y="6" width="13" height="5" rx="1"/>
-                <!-- Active interface text badge -->
-                <text id="scada-svg-iface" class="scada-iface-badge" x="1" y="18" text-anchor="middle">eth2 PRIMARY</text>
-                <!-- Node labels (right-of-node) -->
-                <text class="mpls-node-label" x="40" y="-4"  text-anchor="start">SCADA</text>
-                <text class="mpls-node-ip"    x="40" y="8"   text-anchor="start">192.168.30.50</text>
-                <text class="mpls-node-ip"    x="40" y="19"  text-anchor="start">IEC 104 · .200.1/29</text>
-            </g>
-
-            <!-- ========================================================== -->
-            <!-- PORT LABELS on inter-layer links                            -->
-            <!-- ========================================================== -->
-            <!-- dc1 → ACC1 port label -->
-            <text class="mpls-port-lbl" x="348" y="174" text-anchor="end">c1/1</text>
-            <text class="mpls-port-lbl" x="348" y="184" text-anchor="end">c1/1</text>
-            <!-- dc2 → ACC2 port label -->
-            <text class="mpls-port-lbl" x="754" y="174" text-anchor="start">c1/1</text>
-            <text class="mpls-port-lbl" x="754" y="184" text-anchor="start">c1/1</text>
-            <!-- ACC1 → A1-1 port label -->
-            <text class="mpls-port-lbl" x="322" y="298" text-anchor="middle">c2/1→c2/1</text>
-            <!-- ACC2 → A1-3 port label -->
-            <text class="mpls-port-lbl" x="778" y="298" text-anchor="middle">c2/1→c2/1</text>
-            <!-- A1-1 → RTU1 -->
-            <text class="mpls-port-lbl" x="238" y="422" text-anchor="end">c3/1</text>
-            <text class="mpls-port-lbl" x="238" y="432" text-anchor="end">eth1</text>
-            <!-- A1-3 → RTU2 -->
-            <text class="mpls-port-lbl" x="834" y="422" text-anchor="start">c3/1</text>
-            <text class="mpls-port-lbl" x="834" y="432" text-anchor="start">eth1</text>
-
-            <!-- ========================================================== -->
-            <!-- LEGEND                                                       -->
-            <!-- ========================================================== -->
-            <g transform="translate(870, 48)">
-                <line class="mpls-link mpls-link-core" x1="0" y1="8" x2="34" y2="8" style="marker-end:none"/>
-                <text class="mpls-legend-text" x="40" y="12">Core backbone</text>
-                <line class="mpls-link mpls-link-agg" x1="0" y1="28" x2="34" y2="28" style="marker-end:none"/>
-                <text class="mpls-legend-text" x="40" y="32">Aggregation</text>
-                <line class="mpls-link mpls-link-access" x1="0" y1="48" x2="34" y2="48" style="marker-end:none"/>
-                <text class="mpls-legend-text" x="40" y="52">Access / RTU</text>
-            </g>
-
-            <!-- ========================================================== -->
-        </svg>
-        <ul class="mpls-lsp-legend" aria-label="Legenda LSP">
-            <li class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="#6b4fd0" stroke-width="11" opacity=".24" stroke-linecap="round"/><line x1="3" y1="7" x2="31" y2="7" stroke="#6b4fd0" stroke-width="3" stroke-dasharray="9 8"/></svg>LSP attivo (frecce = verso, numeri = hop)</li>
-            <li class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="#6b4fd0" stroke-width="2.2" stroke-dasharray="5 6"/></svg>ritorno</li>
-            <li class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="#c5281c" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/></svg>percorso precedente (30 s dopo un cambio)</li>
-        </ul>
+                    <!-- PORTS: shown only with "Ports and addresses" -->
+                    <g aria-hidden="true">
+                        <text class="net-detail" x="394" y="138">1/1/c2/1</text>
+                        <text class="net-detail" x="786" y="138" text-anchor="end">1/1/c2/1</text>
+                        <text class="net-detail" x="394" y="250">1/1/c3/1</text>
+                        <text class="net-detail" x="786" y="250" text-anchor="end">1/1/c3/1</text>
+                        <text class="net-detail" x="368" y="188">c1/1</text>
+                        <text class="net-detail" x="368" y="226">c1/1</text>
+                        <text class="net-detail" x="812" y="188" text-anchor="end">c1/1</text>
+                        <text class="net-detail" x="812" y="226" text-anchor="end">c1/1</text>
+                        <text class="net-detail" x="368" y="300">c2/1</text>
+                        <text class="net-detail" x="368" y="334">c2/1</text>
+                        <text class="net-detail" x="812" y="300" text-anchor="end">c2/1</text>
+                        <text class="net-detail" x="812" y="334" text-anchor="end">c2/1</text>
+                        <text class="net-detail" x="394" y="393">c1/1</text>
+                        <text class="net-detail" x="556" y="393" text-anchor="end">c1/1</text>
+                        <text class="net-detail" x="624" y="393">c2/1</text>
+                        <text class="net-detail" x="786" y="393" text-anchor="end">c1/1</text>
+                        <text class="net-detail" x="352" y="410" text-anchor="end">c3/1</text>
+                        <text class="net-detail" x="352" y="460" text-anchor="end">eth1</text>
+                        <text class="net-detail" x="828" y="410">c3/1</text>
+                        <text class="net-detail" x="828" y="460">eth1</text>
+                        <text class="net-detail" x="352" y="114" text-anchor="end">c3/1</text>
+                        <text class="net-detail" x="828" y="114">c3/1</text>
+                    </g>
+                </svg>
+                    </div>
+                    <ul class="net-legend" aria-label="Map key">
+                    <li><svg viewBox="0 0 34 14" aria-hidden="true"><line class="k-lsp-halo" x1="2" y1="7" x2="32" y2="7"/><line class="k-lsp" x1="3" y1="7" x2="31" y2="7"/></svg>teleprotection LSP, numbers are hops</li>
+                    <li><svg viewBox="0 0 34 14" aria-hidden="true"><line class="k-ret" x1="2" y1="7" x2="32" y2="7"/></svg>return LSP</li>
+                    <li><svg viewBox="0 0 34 14" aria-hidden="true"><line class="k-ghost" x1="3" y1="7" x2="31" y2="7"/></svg>previous path, for 30 s after a change</li>
+                    <li><svg viewBox="0 0 34 14" aria-hidden="true"><line class="k-traffic" x1="4" y1="7" x2="32" y2="7"/></svg>GOOSE traffic</li>
+                    <li><svg viewBox="0 0 34 14" aria-hidden="true"><line class="k-scada" x1="2" y1="7" x2="32" y2="7"/></svg>SCADA uplink in use, amber when on backup</li>
+                    <li><svg viewBox="0 0 34 14" aria-hidden="true"><line class="k-down" x1="2" y1="7" x2="32" y2="7"/><path class="k-down-x" d="M13 3l8 8M21 3l-8 8"/></svg>link down</li>
+                    </ul>
                 </div>
                 <div class="mpls-side">
         <div id="mpls-lspbar" class="mpls-lspbar" aria-live="off"></div>
@@ -2102,24 +1752,6 @@
                 <button class="mpls-sim-clear-btn" id="mpls-sim-clear-btn" type="button">Clear fault</button>
             </div>
             <div class="mpls-sim-net-row" id="mpls-sim-net-row" style="display:none"></div>
-        </div>
-        <div class="mpls-info-bar">
-            <div class="mpls-info-card mpls-info-core">
-                <span class="mpls-info-label">Core, SR-1</span>
-                <span class="mpls-info-desc">100 GbE backbone, IS-IS SR-MPLS, BGP route reflector</span>
-            </div>
-            <div class="mpls-info-card mpls-info-agg">
-                <span class="mpls-info-label">Aggregation, SR-1</span>
-                <span class="mpls-info-desc">SR-TE LSPs, VPN PE/P, IS-IS level 1/2</span>
-            </div>
-            <div class="mpls-info-card mpls-info-access">
-                <span class="mpls-info-label">Access, SAR-Hmc</span>
-                <span class="mpls-info-desc">MPLS-TP pseudowires, IEC 61850, timing (SyncE / PTP)</span>
-            </div>
-            <div class="mpls-info-card mpls-info-rtu">
-                <span class="mpls-info-label">RTU, Linux</span>
-                <span class="mpls-info-desc">IEC 61850 GOOSE/MMS, Modbus TCP, field device</span>
-            </div>
         </div>
                 </div>
             </div>

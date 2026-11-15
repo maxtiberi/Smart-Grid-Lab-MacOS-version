@@ -3242,6 +3242,19 @@ document.addEventListener('DOMContentLoaded', () => {
               pts: [{x:392,y:235},{x:708,y:235}] },
         ];
 
+        // A page that redraws the map (sinottico.html) declares data-link-geometry="drawing"
+        // on the diagram: the hop geometry is then read from its link lines instead of the
+        // coordinates above. By convention the line link-<a>-<b> runs from a to b, like `from`/`to`.
+        const mapSvg = document.querySelector('.mpls-diagram');
+        if (mapSvg && mapSvg.dataset.linkGeometry === 'drawing') {
+            for (const e of EDGES) {
+                const el = document.getElementById(e.linkId);
+                if (!el || !el.hasAttribute('x1')) continue;
+                e.pts = [{ x: +el.getAttribute('x1'), y: +el.getAttribute('y1') },
+                         { x: +el.getAttribute('x2'), y: +el.getAttribute('y2') }];
+            }
+        }
+
         const NODES = ['rtu1','rtu2','a1-1','a1-2','a1-3','acc1','acc2','dc1','dc2'];
 
         // ── Dijkstra ──────────────────────────────────────────────────────

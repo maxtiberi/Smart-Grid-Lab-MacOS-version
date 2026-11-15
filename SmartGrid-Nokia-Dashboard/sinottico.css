@@ -886,23 +886,225 @@ body.board {
     .mpls-stage { grid-template-columns: minmax(0, 2.3fr) minmax(350px, 1fr); }
 }
 
-.mpls-map {
-    padding: 8px 12px 12px;
+/* ── the map: line symbols on a light ground, like the power-grid mimic ── */
+.net {
     border: 1px solid var(--seam);
     border-radius: var(--r);
     background: var(--well);
 }
-.board .mpls-diagram {
+
+/* strip above the map: where the GOOSE traffic runs, and what to show */
+.net-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 18px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--seam);
+}
+.net-path {
+    flex: 1 1 340px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 0;
+    font: 500 14.5px/1.25 var(--font-data);
+    color: var(--ink);
+}
+.net-path b { font-weight: 600; }
+.net-path-lamp {
+    flex: none;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    background: var(--n-5);
+}
+.net-path[data-level="normal"] .net-path-lamp { background: var(--green); }
+.net-path[data-level="warn"] .net-path-lamp { background: var(--amber); }
+.net-path[data-level="alarm"] .net-path-lamp { background: var(--red); }
+.net-path-note { color: var(--ink-3); }
+
+.net-show {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+.net-show-label {
+    margin-right: 2px;
+    font: 500 13.5px/1 var(--font-data);
+    color: var(--ink-3);
+}
+/* two-position switches: filled is on, open is off */
+.net-chip {
+    min-height: 32px;
+    padding: 5px 12px;
+    border: 1.5px solid var(--plate);
+    border-radius: var(--r);
+    background: var(--well);
+    color: var(--ink);
+    font: 600 13.5px/1.1 var(--font-data);
+    cursor: pointer;
+}
+.net-chip:hover { background: var(--n-2); }
+.net-chip[aria-pressed="true"] { background: var(--plate); color: var(--on-plate); }
+.net-chip[aria-pressed="true"]:hover { background: var(--n-8); }
+.net-chip[aria-pressed="true"]::before { content: '✓ '; }
+
+.board .mpls-diagram.net-map {
+    --net-ground: color-mix(in srgb, var(--n-10) 4.5%, var(--well));
+    display: block;
+    width: 100%;
     max-width: none;
+    height: auto;
     min-height: 0;
     margin: 0;
 }
-.board .mpls-lsp-legend {
-    max-width: none;
-    margin: 8px 0 0;
+
+/* on a narrow screen the map keeps a readable size and scrolls sideways */
+.net-scroll { overflow-x: auto; }
+.net-scroll .net-map { min-width: 700px; }
+
+/* rows: the layers of the network */
+.net-row { fill: color-mix(in srgb, var(--n-10) 4.5%, transparent); }
+.net-row-title { font: 600 15px var(--font-data); fill: var(--ink); }
+.net-row-sub { font: 400 12.5px var(--font-data); fill: var(--ink-3); }
+
+/* physical links: one grey line, always horizontal or vertical */
+.board .net-link {
+    fill: none;
+    stroke: var(--n-7);
+    stroke-width: 2;
+    stroke-linecap: butt;
+    opacity: 1;
+}
+/* a failed link is red, dashed and crossed: never colour alone */
+.board .net-link.mpls-link-fault {
+    stroke: var(--red) !important;
+    stroke-dasharray: 7 5;
+    animation: none;
+}
+.net-x { display: none; }
+.net-x circle { fill: var(--net-ground); }
+.net-x path { fill: none; stroke: var(--red); stroke-width: 2.2; stroke-linecap: round; }
+.mpls-link-fault + .net-x { display: block; }
+
+/* SCADA uplinks: grey and dashed until one carries the session (sinottico.js sets data-scada) */
+.board .net-map .scada-link {
+    fill: none;
+    stroke: var(--n-6);
+    stroke-width: 2;
+    stroke-dasharray: 5 5;
+    stroke-linejoin: round;
+    marker-end: none;
+    opacity: 1;
+}
+.board .net-map[data-scada="primary"] #scada-eth2-link { stroke: var(--blue); stroke-width: 2.6; stroke-dasharray: none; }
+.board .net-map[data-scada="backup"] #scada-eth1-link { stroke: var(--amber); stroke-width: 2.6; stroke-dasharray: none; }
+.net-uplink-tag { font: 500 12.5px var(--font-data); fill: var(--ink-3); }
+.net-uplink-tag.is-active { fill: var(--blue-deep); font-weight: 600; }
+.net-uplink-tag.is-backup { fill: var(--amber-deep); font-weight: 600; }
+
+/* GOOSE logical channel between the RTUs */
+.net-goose { fill: none; stroke: var(--violet); stroke-width: 1.6; stroke-dasharray: 1.5 7; stroke-linecap: round; }
+.net-goose-tag-bg { fill: var(--net-ground); }
+.net-goose-tag { font: 500 12.5px var(--font-data); fill: var(--violet-deep); }
+.net-goose-lost { display: none; fill: var(--red-deep); }
+.mpls-comm-loss .net-goose { stroke: var(--red); stroke-dasharray: 6 6; }
+.mpls-comm-loss .net-goose-ok { display: none; }
+.mpls-comm-loss .net-goose-lost { display: block; }
+
+/* devices: one line symbol per kind */
+.net-node-body { fill: var(--well); stroke: var(--ink-2); stroke-width: 1.75; }
+.net-glyph {
+    fill: none;
+    stroke: var(--net-glyph, var(--ink-3));
+    stroke-width: 1.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.net-glyph-dot { fill: var(--net-glyph, var(--ink-3)); stroke: none; }
+.net-name { font: 600 15px var(--font-data); fill: var(--ink); }
+
+/* dc1, dc2 and ACCESS1-1 open their telemetry: the name is underlined, like a link */
+.board .mpls-node-clickable { cursor: pointer; }
+.mpls-node-clickable .net-name {
+    text-decoration: underline;
+    text-decoration-thickness: 1.2px;
+    text-underline-offset: 2.5px;
+}
+.mpls-node-clickable:hover .net-node-body,
+.mpls-node-clickable:focus-visible .net-node-body { stroke-width: 3; }
+.board .net-node:focus { outline: none; }
+.board .net-node:focus-visible .net-node-body { stroke: var(--violet); }
+
+/* cut off from the network (every one of its links is down): red outline, hatched */
+.net-node.is-isolated { --net-glyph: var(--red-deep); }
+.net-node.is-isolated .net-node-body { stroke: var(--red); fill: url(#net-hatch); }
+.net-hatch-bg { fill: var(--well); }
+.net-hatch-line { stroke: var(--red); stroke-width: 2.4; opacity: 0.35; }
+
+/* lamps light only when something is not normal */
+.net-lamp,
+.board .net-map .mpls-status-led {
+    display: none;
+    stroke: var(--net-ground);
+    stroke-width: 2.5;
+    opacity: 1;
+    filter: none;
+    animation: none;
+}
+.net-node-rtu[data-state="off"] .net-lamp { display: block; fill: var(--n-5); }
+.net-node-rtu[data-state="loss"] .net-lamp { display: block; fill: var(--amber); }
+.net-node-rtu[data-state="trip"] .net-lamp { display: block; fill: var(--red); }
+.board .net-map[data-scada="idle"] #scada-svg-led { display: block; fill: var(--n-5); }
+
+/* ports and addresses: on request */
+.net-detail { display: none; font: 500 12px var(--font-data); fill: var(--ink-3); }
+[data-details="on"] .net-detail { display: block; }
+
+/* services: coloured routes over the grey network */
+[data-lsp="off"] #mpls-srte-overlay { display: none; }
+.board .lsp-arrow,
+.board .lsp-badge { stroke: var(--net-ground); }
+
+/* smart-grid.js draws the GOOSE path one line per hop; sinottico.js redraws it as dots beside the links */
+.board #mpls-path-highlight,
+.board #mpls-path-status-group { display: none; }
+.net-traffic {
+    fill: none;
+    stroke: var(--teal);
+    stroke-width: 5;
+    stroke-dasharray: 0.1 18;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    animation: net-dots 1.1s linear infinite;
+}
+@keyframes net-dots { to { stroke-dashoffset: -18.1; } }
+[data-traffic="off"] .net-traffic { display: none; }
+
+.net-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+    margin: 0;
+    padding: 9px 12px 10px;
+    border-top: 1px solid var(--seam);
+    list-style: none;
     font: 500 13.5px/1.2 var(--font-data);
     color: var(--ink-2);
 }
+.net-legend li { display: inline-flex; align-items: center; gap: 7px; }
+.net-legend svg { flex: none; width: 34px; height: 14px; }
+.k-lsp-halo { stroke: var(--violet); stroke-width: 11; stroke-linecap: round; opacity: 0.22; }
+.k-lsp { stroke: var(--violet); stroke-width: 3; stroke-dasharray: 7 5; }
+.k-ret { stroke: var(--violet); stroke-width: 2; stroke-dasharray: 4 6; }
+.k-ghost { stroke: var(--red); stroke-width: 3.5; stroke-dasharray: 2 8; stroke-linecap: round; }
+.k-traffic { stroke: var(--teal); stroke-width: 5; stroke-dasharray: 0.1 9; stroke-linecap: round; }
+.k-scada { stroke: var(--blue); stroke-width: 2.6; }
+.k-down { stroke: var(--red); stroke-width: 2; stroke-dasharray: 6 4; }
+.k-down-x { fill: none; stroke: var(--red); stroke-width: 2; stroke-linecap: round; }
 
 .mpls-side {
     display: grid;
@@ -997,27 +1199,6 @@ body.board {
     color: var(--ink);
 }
 .board .mpls-sim-clear-btn { margin-left: auto; min-height: 32px; padding: 5px 12px; flex: none; }
-
-/* the four layers of the map, as its key */
-.board .mpls-info-bar {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px 18px;
-    margin: 4px 0 0;
-}
-.board .mpls-info-card {
-    padding: 0 0 0 12px;
-    border-left-width: 4px;
-    background: none;
-    gap: 2px;
-}
-.board .mpls-info-label { font: 600 14.5px/1.2 var(--font-data); color: var(--ink); }
-.board .mpls-info-desc { font: 400 13.5px/1.35 var(--font-data); color: var(--ink-3); }
-@media (max-width: 1359px) {
-    .board .mpls-info-bar { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (max-width: 800px) {
-    .board .mpls-info-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 
 /* ── GOOSE and SCADA: the panel header is the bay's nameplate ── */
 .board .tpt-panel,
