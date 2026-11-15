@@ -248,11 +248,15 @@ cd SMART-GRID-LAB/SMART-GRID-DEMO
 bash start-lab.sh                 # clab deploy + avvio di ping-service.js (porta 3000, log /tmp/ping-service.log)
 bash start-lab.sh --redeploy      # prima distrugge il lab (clab destroy --cleanup), poi lo ricrea
 ```
-Poi, a mano:
+Poi:
 ```bash
-cd ../SmartGrid-Nokia-Dashboard && ./scripts/traffic-load.sh profile high    # traffico di fondo (§8)
-cd agentic-ip-lab && node server.js                         # porta 3100: Home del progetto su /, Agentic IP Lab su /lab
+cd ..                                       # radice del repository
+bash start-all.sh                           # Smart Grid Dashboard (3000) + Agentic IP Lab (3100) con un solo comando; Ctrl+C li ferma
+bash start-all.sh --sim                     # idem, ma l'Agentic IP Lab usa solo il simulatore e non tocca i router
+bash start-all.sh --no-open                 # non apre il browser
+cd SmartGrid-Nokia-Dashboard && ./scripts/traffic-load.sh profile high    # traffico di fondo (§8)
 ```
+`start-all.sh` apre nel browser, in quest'ordine, la Home del progetto (`http://localhost:3100/home`, da cui si raggiungono le dashboard), la Smart Grid Dashboard e l'Agentic IP Lab. Resta in primo piano e scrive i log in `/tmp/ping-service.log` e `/tmp/agentic-ip-lab.log`. Un servizio già in ascolto sulla sua porta (per esempio la dashboard avviata da `start-lab.sh`) non viene riavviato né fermato: all'uscita ferma solo quelli che ha avviato. L'Agentic IP Lab riceve `SIGTERM` e riporta il lab com'era prima di uscire (fino a mezzo minuto). Per avviarne uno solo: `cd agentic-ip-lab && node server.js` (porta 3100: Home del progetto su `/`, Agentic IP Lab su `/lab`).
 Gli IP sono fissi e i daemon degli RTU partono da soli (`exec` in `network.yaml`); i router impiegano alcuni minuti ad avviarsi.
 
 ### Verifica rapida
