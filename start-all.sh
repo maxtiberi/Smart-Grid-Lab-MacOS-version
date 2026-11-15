@@ -3,8 +3,8 @@
 #  start-all.sh — avvia insieme la Smart Grid Dashboard e l'Agentic IP Lab
 #
 #    Smart Grid Dashboard   http://localhost:3000       SmartGrid-Nokia-Dashboard/ping-service.js
-#    Agentic IP Lab         http://localhost:3100       agentic-ip-lab/server.js
-#    Home del progetto      http://localhost:3100/home  servita dall'Agentic IP Lab; da lì si raggiungono le dashboard
+#    Agentic IP Lab         http://localhost:3100/lab   agentic-ip-lab/server.js
+#    Home del progetto      http://localhost:3100/home  servita dallo stesso server; da lì si raggiungono le dashboard
 #
 #  Uso:  bash start-all.sh [--sim] [--no-open]
 #    --sim       l'Agentic IP Lab usa solo il simulatore e non tocca i router
@@ -184,8 +184,10 @@ LAB_URL=
 [ -n "$LAB_PID" ] && LAB_URL=$(grep -o 'http://[^ ]*' "$LAB_LOG" 2>/dev/null | head -1)
 [ -n "$LAB_URL" ] || LAB_URL="http://localhost:$LAB_PORT"
 LAB_URL=${LAB_URL/0.0.0.0/localhost}
+LAB_URL=${LAB_URL%/}
 
-HOME_URL="${LAB_URL%/}/home"
+HOME_URL="$LAB_URL/home"    # la Home: il server la serve su «/»; «/home» è il vecchio indirizzo e rimanda lì
+LAB_URL="$LAB_URL/lab"      # la pagina dell'Agentic IP Lab
 
 echo ""
 echo "  ${BOLD}• Home del progetto${RESET}     $HOME_URL"
