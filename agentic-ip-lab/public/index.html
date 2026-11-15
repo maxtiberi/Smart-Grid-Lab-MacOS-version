@@ -120,25 +120,25 @@ select{min-height:40px;border:1px solid var(--ctl);border-radius:2px;background:
 .fchip{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 6px 0 12px;border:1px solid var(--crit);border-radius:2px;background:var(--crit-tint);cursor:pointer;font:13px var(--sans)}
 .fchip span.x{min-height:28px;display:inline-flex;align-items:center;padding:0 10px;border-radius:2px;background:var(--surface);border:1px solid var(--ctl);font:500 12px var(--mono);letter-spacing:.06em;text-transform:uppercase}
 
-/* ---------- mappa: fasce per livello, apparati scuri con LED, collegamenti sottili (come la dashboard Smart Grid) ---------- */
+/* ---------- mappa: lo stesso disegno della mappa MPLS della dashboard Smart Grid. Simboli a tratto su fondo chiaro,
+   collegamenti solo orizzontali e verticali, colore riservato ai servizi e agli stati anomali. ---------- */
 .map-scroll{overflow-x:auto}
 .map{min-width:740px;color:var(--ink)}
 .map svg{display:block;width:100%;height:auto}
-.map text{font-family:var(--mono);fill:var(--ink);paint-order:stroke;stroke:var(--tier);stroke-width:4px;stroke-linejoin:round}
-.map .chipt{stroke:none}
+.map text{font-family:var(--sans);fill:var(--ink);paint-order:stroke;stroke:var(--tier);stroke-width:4px;stroke-linejoin:round}
+.map .chipt,.map .in{stroke:none}
 .band{fill:var(--tier)}
-.tl1{font-size:13px;font-weight:600;letter-spacing:.1em;fill:var(--ink-2)!important}.tl2{font-size:13px;fill:var(--ink-2)!important}
-.dev{fill:var(--device);stroke:#2b3a4d;stroke-width:1}
-.node.core .dev{stroke:#6a6a8a;stroke-width:1.5}
-.node.down .dev{stroke:var(--ledoff);stroke-width:2.5}
-.port{fill:var(--led);opacity:.85}.slot{fill:#222d3b}
-.led-on{fill:var(--led)}.node.down .led-on,.host.down .led-on{fill:var(--ledoff)}
-.xmark{stroke:var(--ledoff);stroke-width:3;stroke-linecap:round;fill:none}
-.nn{font-size:13.5px;font-weight:600;text-anchor:middle}.ns{font-size:13px;text-anchor:middle;fill:var(--ink-2)!important}
-.nd{font-size:13px;font-weight:600;text-anchor:middle;letter-spacing:.06em}
-.host .dev{fill:#1b2430}.hn{font-size:13.5px;font-weight:600;text-anchor:middle}
-.acc{stroke:var(--ink-3);stroke-width:1.3;stroke-dasharray:3 4;fill:none}
-.lk{fill:none;stroke-linecap:round}
+.tl1{font-size:15px;font-weight:600}.tl2{font-size:12.5px;fill:var(--ink-2)!important}
+.body{fill:var(--surface);stroke:var(--ctl);stroke-width:1.75}
+.gly{fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}.glyd{fill:var(--ink-3)}
+.node.down .body,.host.down .body{stroke:var(--crit);fill:url(#hatch)}           /* apparato giù o isolato: rosso e tratteggiato */
+.node.down .gly,.host.down .gly{stroke:var(--crit)}.node.down .glyd,.host.down .glyd{fill:var(--crit)}
+.hbg{fill:var(--surface)}.hln{stroke:var(--crit);stroke-width:2.4;opacity:.35}
+.nn,.hn{font-size:15px;font-weight:600}
+.ns,.pt,.at,.idt{font-size:12.5px;fill:var(--ink-2)!important}.idt{text-anchor:middle}
+.nd{font-size:13px;font-weight:600}
+.acc{stroke:var(--ink-3);stroke-width:2;fill:none;stroke-linejoin:round}.acc.bk{stroke-dasharray:5 5}
+.lk{fill:none;stroke:var(--ink-3)}.lk.warn{stroke:var(--warn)}.lk.serious{stroke:var(--serious)}.lk.crit{stroke:var(--crit)}
 .hit{stroke:transparent;stroke-width:22;fill:none}
 .el{cursor:pointer;outline:none}
 .ring{fill:none;stroke:var(--focus);stroke-width:3;opacity:0;pointer-events:none}
@@ -147,6 +147,13 @@ select{min-height:40px;border:1px solid var(--ctl);border-radius:2px;background:
 .ov{fill:none;stroke-linecap:round;pointer-events:none}
 .chipbg{fill:var(--surface);stroke-width:1.3}.chipt{font-size:13px;text-anchor:middle}
 .chip g{cursor:pointer}
+/* interruttori «Mostra»: pieno = acceso */
+.show{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;font-size:12px;color:var(--ink-2)}
+.show button{min-height:40px;padding:0 12px;border:1px solid var(--ctl);border-radius:2px;background:var(--surface);color:var(--ink);cursor:pointer;font:500 12px var(--mono)}
+.show button:hover{background:var(--surface-2)}
+.show button[aria-pressed="true"]{background:var(--ink);color:var(--page)}
+.show button[aria-pressed="true"]::before{content:'✓ '}
+.show button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:14px;font-size:12px;color:var(--ink-2)}
 .legend .lgi{display:inline-flex;align-items:center;gap:6px}
 .legend .lg{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;flex-basis:100%}.legend .lg b{font:500 12px var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--ink);min-width:74px}
@@ -331,8 +338,9 @@ select{min-height:40px;border:1px solid var(--ctl);border-radius:2px;background:
 
     <section class="card" style="order:3" aria-labelledby="h-map">
       <h2 id="h-map">Topologia e servizi <span class="hint" id="maphint">Clic o Invio su un nodo o un link per telemetria e ontologia</span></h2>
+      <div class="show" id="show" role="group" aria-label="Cosa mostrare sulla mappa"><span>Mostra</span><button type="button" data-l="lsp" aria-pressed="true">LSP</button><button type="button" data-l="svc" aria-pressed="true">Servizi</button><button type="button" data-l="det" aria-pressed="false">Porte e indirizzi</button></div>
       <div class="map-scroll" role="region" aria-label="Mappa della rete (scorri in orizzontale su schermi stretti)" tabindex="0">
-        <div class="map"><svg id="topo" viewBox="0 0 800 470" role="group" aria-label="Topologia della rete Smart-Grid"></svg></div>
+        <div class="map"><svg id="topo" viewBox="0 0 880 548" role="group" aria-label="Topologia della rete Smart-Grid"></svg></div>
       </div>
       <div id="lspbar"></div>
       <ul class="legend" id="legend"></ul>
@@ -471,10 +479,13 @@ function drawKpi(){
 /* ---------- mappa ---------- */
 const SERIES=['var(--tp)','var(--scada)'];   // S-TP viola (linea piena), S-SCADA ambra (puntinata): come nella mappa MPLS della dashboard Smart Grid
 function linkAria(l){const st=linkState(l);return `Link ${l.id}, ${l.a} verso ${l.b}: ${st.t}, utilizzo ${Math.round(l.util*100)}%, metrica ${l.metric}${l.metric!==l.baseMetric?` (modificata, base ${l.baseMetric})`:''}${l.rx<-12&&l.up?`, potenza RX ${nf(l.rx,1)} dBm`:''}. Invio per i dettagli.`}
-const TIERS=[['core','CORE','IP/MPLS'],['agg','AGGREGAZIONE','PE/P · SR-TE'],['sub','ACCESSO','IS-IS']];
-const LKIND=(a,b)=>a.role==='agg'&&b.role==='agg'?'agg':(a.role==='core'||b.role==='core')&&a.role!=='sub'&&b.role!=='sub'?'core':'acc';
-const KCOL={core:'var(--k-core)',agg:'var(--k-agg)',acc:'var(--k-acc)'};
-const anc=n=>({x:n.x,y:n.y-6});                       // il collegamento parte dal centro dell'apparato
+const TIERS=[['core','Core','IP/MPLS'],['agg','Aggregazione','PE/P, SR-TE'],['sub','Accesso','IS-IS']];
+const SHOW={lsp:true,svc:true,det:false};             // interruttori «Mostra» sopra la mappa
+const MW=880,MH=548,NR=26,HQ=20;                      // tela, raggio dei router, mezzo lato degli RTU
+const GLY_R='<path class="gly" d="M-17 0H-6M-10-4l4 4-4 4M17 0H6M10-4l-4 4 4 4M0-6V-17M-4-13l4-4 4 4M0 6V17M-4 13l4 4 4-4"/>';
+const GLY_RTU='<circle class="glyd" cx="-10" cy="-9" r="1.7"/><circle class="glyd" cx="-4.5" cy="-9" r="1.7"/><path class="gly" d="M-11-2H11M-11 4H11M-11 10H4"/>';
+const GLY_SCADA='<rect class="gly" x="-12" y="-10" width="24" height="15" rx="1.5"/><path class="gly" d="M0 5v5M-7 10H7"/>';
+const anc=n=>({x:n.x,y:n.y});                         // il collegamento parte dal centro del simbolo
 /* ---------- LSP sulla mappa: alone, flusso animato con frecce, hop numerati, percorso precedente e ricalcolo in corso ---------- */
 function lspLayers(N,geo){
   const out={under:'',over:'',badges:''};if(!S.pathChanges)return out;
@@ -507,49 +518,67 @@ function drawLspBar(){
       <div class="row2">${rv?`<span>ritorno: ${esc((r.nodes||[]).join(' › '))}</span>`:'<span>ritorno sullo stesso percorso (verso opposto)</span>'}${fresh&&last.from&&last.from.nodes?`<span>precedente: <s>${esc(last.from.nodes.join(' › '))}</s> — ${esc(last.cause.text)}</span>`:''}</div></div>`}).join('');
 }
 function drawTopo(){
-  const N=Object.fromEntries(S.nodes.map(n=>[n.id,n]));let h='';
+  const N=Object.fromEntries(S.nodes.map(n=>[n.id,n])),xs=S.nodes.map(n=>n.x),mid=(Math.min(...xs)+Math.max(...xs))/2;
+  const side=x=>x<mid-40?'l':x>mid+40?'r':'b';        // dove va il nome: a sinistra, a destra o sotto il simbolo
+  let h='<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hbg" width="6" height="6"/><line class="hln" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>';
+  const band=(y0,y1,t,sub)=>`<rect class="band" x="8" y="${y0}" width="${MW-16}" height="${y1-y0}" rx="4"/><text class="tl1" x="26" y="${y0+29}">${t}</text><text class="tl2" x="26" y="${y0+46}">${sub}</text>`;
+  const hs=S.hosts||[],top=hs.filter(x=>x.y<100),bot=hs.filter(x=>x.y>=100);
+  if(top.length)h+=band(8,86,'Supervisione','SCADA');
   for(const [role,name,sub] of TIERS){const ns=S.nodes.filter(n=>n.role===role);if(!ns.length)continue;
-    const y0=Math.min(...ns.map(n=>n.y))-46,y1=Math.max(...ns.map(n=>n.y))+54;
-    h+=`<rect class="band" x="10" y="${y0}" width="780" height="${y1-y0}" rx="4"/><text class="tl1" x="16" y="${y0+18}">${name}</text><text class="tl2" x="16" y="${y0+34}">${sub}</text>`}
-  const hs=S.hosts||[];if(hs.length){const y0=Math.min(...hs.filter(x=>x.y>300).map(x=>x.y))-24;h+=`<rect class="band" x="10" y="${y0}" width="780" height="${470-y0-2}" rx="4"/><text class="tl1" x="16" y="${y0+18}">APPARATI</text><text class="tl2" x="16" y="${y0+34}">RTU/SCADA</text>`}
-  for(const hh of hs)for(const at of hh.attach){const n=N[at.node];if(n){const a=anc(n);h+=`<line class="acc" x1="${hh.x}" y1="${hh.y-4}" x2="${a.x}" y2="${a.y}"/>`}}
+    h+=band(Math.min(...ns.map(n=>n.y))-52,Math.max(...ns.map(n=>n.y))+(ns.some(n=>side(n.x)==='b')?66:52),name,sub)}
+  if(bot.length)h+=band(Math.min(...bot.map(x=>x.y))-46,MH-8,'Apparati','RTU');
+  // attacchi degli apparati: lo SCADA (in alto) scende a gomito sui due router, gli RTU sono in linea con il proprio router
+  for(const hh of hs){const seen=new Set(),plate=hh.y<100;
+    for(const at of hh.attach){const n=N[at.node];if(!n||seen.has(n.id))continue;seen.add(n.id);
+      if(plate){const lft=n.x<hh.x,sx=hh.x+(lft?-48:48);
+        h+=`<path class="acc${at.role==='backup'?' bk':''}" d="M${sx} ${hh.y}H${n.x}V${n.y-NR}"/><text class="at" x="${sx+(lft?-12:12)}" y="${hh.y-8}" text-anchor="${lft?'end':'start'}">${esc(at.nic||'')}${at.role?', '+esc(at.role):''}</text>`
+        if(SHOW.det&&at.port)h+=`<text class="pt" x="${n.x+(lft?-8:8)}" y="${n.y-NR-6}" text-anchor="${lft?'end':'start'}">${esc(at.port.replace(/^1\/1\//,''))}</text>`}
+      else h+=`<line class="acc" x1="${hh.x}" y1="${hh.y-HQ}" x2="${n.x}" y2="${n.y+NR}"/>`}}
   const geo={};
-  for(const l of S.links){const na=N[l.a],nb=N[l.b],a=anc(na),b=anc(nb),st=linkState(l),kind=LKIND(na,nb),ok=st.k==='good',w=(l.bw>=10000?3:2)+(ok?0:1.5),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),px=-dy/len,py=dx/len;
-    geo[l.id]={a,b,w,px,py,st};const s=sel.type==='link'&&sel.id===l.id;
+  for(const l of S.links){const na=N[l.a],nb=N[l.b],a=anc(na),b=anc(nb),st=linkState(l),ok=st.k==='good',w=(l.bw>=10000?3:2)+(ok?0:1),dx=b.x-a.x,dy=b.y-a.y,len=Math.hypot(dx,dy),px=-dy/len,py=dx/len;
+    geo[l.id]={a,b,w,px,py,st,ux:dx/len,uy:dy/len};const s=sel.type==='link'&&sel.id===l.id;
     h+=`<g class="el" data-k="l${l.id}" data-type="link" data-id="${l.id}" tabindex="0" role="button" aria-label="${esc(linkAria(l))}">`
       +`<line class="ring" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="stroke-width:${w+10}" stroke-linecap="round"/>`
       +(s?`<line class="selring" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" style="stroke-width:${w+9}"/>`:'')
       +`<line class="hit" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"/>`
-      +`<line class="lk" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${ok?KCOL[kind]:st.c}" stroke-width="${w}"${l.up?'':' stroke-dasharray="7 6"'}/></g>`}
-  const LL=lspLayers(N,geo);h+=LL.under;
-  S.services.forEach((sv,i)=>{if(!sv.links)return;const dim=sel.type==='service'&&sel.id!==sv.id,emph=sel.type==='service'&&sel.id===sv.id;
+      +`<line class="lk${ok?'':' '+st.k}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${w}"${l.up?'':' stroke-dasharray="7 5"'}/></g>`}
+  const LL=SHOW.lsp?lspLayers(N,geo):{under:'',over:'',badges:''};h+=LL.under;
+  if(SHOW.svc)S.services.forEach((sv,i)=>{if(!sv.links)return;const dim=sel.type==='service'&&sel.id!==sv.id,emph=sel.type==='service'&&sel.id===sv.id;
     for(const id of sv.links){const g=geo[id];if(!g)continue;const o=(g.w/2+3.5)*(i%2?-1:1);
       h+=`<line class="ov" x1="${g.a.x+g.px*o}" y1="${g.a.y+g.py*o}" x2="${g.b.x+g.px*o}" y2="${g.b.y+g.py*o}" stroke="${SERIES[i%2]}" stroke-width="${emph?3.5:2.5}" ${i%2?'stroke-dasharray="0.1 5.5"':''} opacity="${dim?.25:1}"/>`}});
   h+=LL.over;
+  // sigla del link accanto alla linea; l'etichetta piena (icona, parola, utilizzo) compare solo se il link non è regolare,
+  // se l'agente ne ha cambiato la metrica o se si chiedono i dettagli
   h+='<g class="chip">';
-  for(const l of S.links){const g=geo[l.id],st=g.st,mx=(g.a.x+g.b.x)/2,my=(g.a.y+g.b.y)/2;
-    const txt=`${l.id} · ${l.up?Math.round(l.util*100)+'%':'giù'}${l.metric!==l.baseMetric?` · m${l.metric}↑`:''}`,w=Math.max(80,(txt.length+2)*7.9+10);
-    h+=`<g data-type="link" data-id="${l.id}" aria-hidden="true"><rect class="chipbg" x="${mx-w/2}" y="${my-12}" width="${w}" height="24" rx="12" stroke="${st.k==='good'?'var(--ink-3)':st.c}"/><text class="chipt" x="${mx}" y="${my+4}"><tspan fill="${st.c}">${st.i}</tspan> ${esc(txt)}</text></g>`}
+  for(const l of S.links){const g=geo[l.id],st=g.st,mx=(g.a.x+g.b.x)/2,my=(g.a.y+g.b.y)/2,hz=Math.abs(g.ux)>Math.abs(g.uy),mod=l.metric!==l.baseMetric;
+    if(SHOW.det||st.k!=='good'||mod){const txt=`${l.id} ${l.up?Math.round(l.util*100)+'%':'giù'}${mod?`, m${l.metric}↑`:''}`,w=Math.max(64,txt.length*6.9+34);
+      h+=`<g data-type="link" data-id="${l.id}" aria-hidden="true"><rect class="chipbg" x="${mx-w/2}" y="${my-12}" width="${w}" height="24" rx="3" stroke="${st.k==='good'?'var(--ink-3)':st.c}"/><text class="chipt" x="${mx}" y="${my+4.5}"><tspan fill="${st.c}">${st.i}</tspan> ${esc(txt)}</text></g>`}
+    else h+=`<g data-type="link" data-id="${l.id}" aria-hidden="true"><text class="idt" x="${hz?mx:mx+16}" y="${hz?my+20:my+4.5}">${esc(l.id)}</text></g>`;
+    if(SHOW.det){const d=NR+10,pa={x:g.a.x+g.ux*d,y:g.a.y+g.uy*d},pb={x:g.b.x-g.ux*d,y:g.b.y-g.uy*d},sh=x=>esc(String(x||'').replace(/^1\/1\//,''));
+      h+=hz?`<text class="pt" x="${pa.x}" y="${pa.y+20}" text-anchor="${g.ux>0?'start':'end'}">${sh(l.portA)}</text><text class="pt" x="${pb.x}" y="${pb.y+20}" text-anchor="${g.ux>0?'end':'start'}">${sh(l.portB)}</text>`
+           :`<text class="pt" x="${pa.x+9}" y="${pa.y+(g.uy>0?8:0)}">${sh(l.portA)}</text><text class="pt" x="${pb.x+9}" y="${pb.y+(g.uy>0?0:8)}">${sh(l.portB)}</text>`}}
   h+='</g>';
-  for(const n of S.nodes){const s=sel.type==='node'&&sel.id===n.id,r=ROLE[n.role]||['',''],x=n.x,y=n.y;
+  for(const n of S.nodes){const s=sel.type==='node'&&sel.id===n.id,r=ROLE[n.role]||['',''],x=n.x,y=n.y,sd=side(x),tx=sd==='l'?x-36:sd==='r'?x+36:x,ty=sd==='b'?y+45:y+5,ta=sd==='l'?'end':sd==='r'?'start':'middle';
     h+=`<g class="el node ${n.role} ${n.up?'':'down'}" data-k="n${esc(n.id)}" data-type="node" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="Nodo ${esc(n.id)}, ${r[1]}, ${esc(n.sys||'')}: ${n.up?'operativo':'non raggiungibile'}. Invio per i dettagli.">`
-      +`<rect class="ring" x="${x-36}" y="${y-34}" width="72" height="82" rx="6"/>`+(s?`<rect class="selring" x="${x-35}" y="${y-33}" width="70" height="80" rx="5" style="stroke-width:4"/>`:'')
-      +`<rect class="dev" x="${x-28}" y="${y-26}" width="56" height="40" rx="3"/><rect class="port" x="${x-22}" y="${y-21}" width="7" height="5"/><rect class="port" x="${x-13}" y="${y-21}" width="7" height="5"/><rect class="port" x="${x-4}" y="${y-21}" width="7" height="5"/><circle class="led-on" cx="${x+19}" cy="${y-18}" r="3.5"/><rect class="slot" x="${x-22}" y="${y-8}" width="44" height="16" rx="1"/>`
-      +(n.up?'':`<path class="xmark" d="M${x-24} ${y-22}L${x+24} ${y+10}M${x+24} ${y-22}L${x-24} ${y+10}"/>`)
-      +`<text class="nn" x="${x}" y="${y+30}">${esc(n.label)}</text><text class="ns" x="${x}" y="${y+44}">${esc(n.sys||'')}</text>`
-      +(n.up?'':`<text class="nd" x="${x}" y="${y-33}"><tspan style="fill:var(--crit)">✕</tspan> NODO GIÙ</text>`)+'</g>'}
+      +`<circle class="ring" cx="${x}" cy="${y}" r="${NR+7}"/>`+(s?`<circle class="selring" cx="${x}" cy="${y}" r="${NR+6}" style="stroke-width:4"/>`:'')
+      +`<circle class="body" cx="${x}" cy="${y}" r="${NR}"/><g transform="translate(${x} ${y})">${GLY_R}</g>`
+      +`<text class="nn" x="${tx}" y="${ty}" text-anchor="${ta}">${esc(n.label)}</text>`
+      +(n.up?(SHOW.det?`<text class="ns" x="${tx}" y="${ty+15}" text-anchor="${ta}">${esc(n.sys||'')}</text>`:''):`<text class="nd" x="${tx}" y="${ty+15}" text-anchor="${ta}"><tspan style="fill:var(--crit)">✕</tspan> giù</text>`)+'</g>'}
   h+=LL.badges;
-  for(const hh of hs){const s=sel.type==='host'&&sel.id===hh.id,x=hh.x,y=hh.y;
+  for(const hh of hs){const s=sel.type==='host'&&sel.id===hh.id,x=hh.x,y=hh.y,plate=y<100,lft=side(x)==='l';
     h+=`<g class="el host ${hh.up?'':'down'}" data-k="h${esc(hh.id)}" data-type="host" data-id="${esc(hh.id)}" tabindex="0" role="button" aria-label="Apparato ${esc(hh.id)}: ${hh.up?'raggiungibile':'isolato'}. Invio per i dettagli.">`
-      +`<rect class="ring" x="${x-32}" y="${y-26}" width="64" height="56" rx="6"/>`+(s?`<rect class="selring" x="${x-31}" y="${y-25}" width="62" height="54" rx="5" style="stroke-width:4"/>`:'')
-      +`<rect class="dev" x="${x-22}" y="${y-18}" width="44" height="28" rx="3"/><circle class="led-on" cx="${x-12}" cy="${y-8}" r="3"/><circle class="led-on" cx="${x}" cy="${y-8}" r="3"/><rect class="slot" x="${x-16}" y="${y-1}" width="32" height="7" rx="1"/>`
-      +`<text class="hn" x="${x}" y="${y+25}">${esc(hh.label)}</text></g>`}
+      +(plate?`<rect class="ring" x="${x-55}" y="${y-26}" width="110" height="52" rx="9"/>`+(s?`<rect class="selring" x="${x-54}" y="${y-25}" width="108" height="50" rx="8" style="stroke-width:4"/>`:'')
+               +`<rect class="body" x="${x-48}" y="${y-19}" width="96" height="38" rx="5"/><g transform="translate(${x-26} ${y+1})">${GLY_SCADA}</g><text class="hn in" x="${x-6}" y="${y+5}">${esc(hh.label)}</text>`
+               +(hh.up?'':`<text class="nd" x="${x}" y="${y+34}" text-anchor="middle"><tspan style="fill:var(--crit)">✕</tspan> isolato</text>`)
+             :`<rect class="ring" x="${x-HQ-7}" y="${y-HQ-7}" width="${2*HQ+14}" height="${2*HQ+14}" rx="9"/>`+(s?`<rect class="selring" x="${x-HQ-6}" y="${y-HQ-6}" width="${2*HQ+12}" height="${2*HQ+12}" rx="8" style="stroke-width:4"/>`:'')
+               +`<rect class="body" x="${x-HQ}" y="${y-HQ}" width="${2*HQ}" height="${2*HQ}" rx="5"/><g transform="translate(${x} ${y})">${GLY_RTU}</g><text class="hn" x="${lft?x-30:x+30}" y="${y+5}" text-anchor="${lft?'end':'start'}">${esc(hh.label)}</text>`
+               +(hh.up?'':`<text class="nd" x="${lft?x-30:x+30}" y="${y+20}" text-anchor="${lft?'end':'start'}"><tspan style="fill:var(--crit)">✕</tspan> isolato</text>`))+'</g>'}
   setHTML($('topo'),h);
 }
 function drawLegend(){
   const sv=S.services.map((s,i)=>`<span class="lgi"><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${SERIES[i%2]}" stroke-width="3" stroke-linecap="round" ${i%2?'stroke-dasharray="0.1 5.5"':''}/></svg>${esc(s.id)}${s.critical?' (critico)':''}</span>`).join('');
   const kl=(c,t)=>`<span class="lgi"><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${c}" stroke-width="3" stroke-linecap="round"/></svg>${t}</span>`;
-  setHTML($('legend'),`<li class="lg"><b>Dorsale</b>${kl('var(--k-core)','core')}${kl('var(--k-agg)','aggregazione')}${kl('var(--k-acc)','accesso')}<span>spessa = 10 Gbps, sottile = 1 Gbps</span></li>
+  setHTML($('legend'),`<li class="lg"><b>Rete</b>${kl('var(--ink-3)','collegamento')}<span>spesso = 10 Gbps, sottile = 1 Gbps</span><span class="lgi"><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="var(--ink-3)" stroke-width="2" stroke-dasharray="5 5"/></svg>uplink di backup dello SCADA</span></li>
   <li class="lg"><b>Stato</b>${pill('good','●','ok')}${pill('warn','▲','carico alto / segnale degradato')}${pill('serious','◆','saturo (oltre 90%)')}${pill('crit','✕','giù')}</li>
   <li class="lg"><b>Servizi</b>${sv}</li>
   <li class="lg"><b>LSP</b><span class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--tp)" stroke-width="11" opacity=".24" stroke-linecap="round"/><line x1="3" y1="7" x2="31" y2="7" stroke="var(--tp)" stroke-width="3" stroke-dasharray="9 8"/></svg>percorso attivo (frecce = verso, numeri = hop)</span><span class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--crit)" stroke-width="3" stroke-dasharray="2 8" stroke-linecap="round"/></svg>percorso precedente</span><span class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--tp)" stroke-width="6" stroke-dasharray="9 7"/></svg>ricalcolo in corso (percorso di destinazione)</span></li>`);
@@ -819,6 +848,7 @@ function redraw(){if(!S||!CFG)return;drawKpi();drawTopo();drawLegend();drawSvc()
 /* ---------- eventi ---------- */
 $('topo').addEventListener('click',e=>{const t=e.target.closest('[data-type]');if(t)select(t.dataset.id,true)});
 $('topo').addEventListener('keydown',e=>{if(e.key!=='Enter'&&e.key!==' ')return;const t=e.target.closest('[data-type]');if(t){e.preventDefault();select(t.dataset.id,true)}});
+$('show').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;SHOW[b.dataset.l]=!SHOW[b.dataset.l];b.setAttribute('aria-pressed',String(SHOW[b.dataset.l]));if(S)drawTopo()});
 $('svc').addEventListener('click',e=>{const b=e.target.closest('[data-type="service"]');if(b)select(b.dataset.id,true)});
 $('onto').addEventListener('click',e=>{const b=e.target.closest('[data-ent]');if(b)select(b.dataset.ent,true)});
 $('tview').addEventListener('click',()=>{tview=!tview;drawDetail()});
