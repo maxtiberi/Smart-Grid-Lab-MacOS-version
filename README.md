@@ -201,6 +201,18 @@ Il carico è **attivo ora a 10 Mbit/s** (profilo `high`). Nelle prove la perdita
 
 Test del generatore (solo loopback, non toccano il lab): `python3 scripts/test_load_generator.py`.
 
+### Generatore di traffico verso le interfacce dei router (RETROGEN)
+
+`Traffic-Gen-V1/retrogen/` contiene RETROGEN (generatore TCP/UDP, L2 e L3) e `lab_traffic.py`, che conosce router, interfacce, porte e MAC del lab e manda traffico a una singola interfaccia (`mgmt`, link, `system`, interfacce VPRN) lanciando retrogen nel container giusto (il router vicino per i link, un host per le VPRN). Default prudente: 100 pkt/s per 10 s, massimo 900 pkt/s per porta.
+
+```bash
+cd Traffic-Gen-V1/retrogen
+./lab_traffic.py list ACCESS1-1 --paths                      # interfacce e da dove si raggiungono
+./lab_traffic.py send ACCESS1-2:TO-ACCESS1-1 --rate 50 --duration 10
+./lab_traffic.py                                             # menu interattivo
+```
+Dettagli, opzioni e limiti nel `README.md` di quella cartella. Indipendente dal generatore di carico RTU1↔RTU2 descritto sopra.
+
 ### Rilasciare un nuovo `tpt-daemon.py`
 1. Copiare **in place** il file nella cartella montata: `cat SmartGrid-Nokia-Dashboard/scripts/tpt-daemon.py > SMART-GRID-DEMO/scripts/tpt-daemon.py` (stesso inode, così il bind mount lo vede).
 2. Verificare **dentro** il container: `docker exec RTU1 md5sum /app/tpt-daemon.py` (e `grep` di una stringa nuova). `install-tpt.sh` non basta: salta la copia se il file esiste già.
@@ -324,6 +336,7 @@ SMART-GRID-LAB/
 │   ├── scripts/tpt-daemon.py          daemon realmente eseguito dagli RTU (montato in /app)
 │   ├── clab-Smart-Grid/               stato del lab: config salvate, inventari ansible/nornir
 │   └── network.drawio, *.svg          diagrammi della topologia
+├── Traffic-Gen-V1/retrogen/           RETROGEN + lab_traffic.py: traffico verso le interfacce dei router (§8)
 └── SmartGrid-Nokia-Dashboard/         dashboard web e backend
     ├── ping-service.js                backend (porta 3000): ping, gNMI, TPT, simulazione guasti
     ├── smart-grid.html / smart-grid.js / turbine-*.{js,css}   pagina principale

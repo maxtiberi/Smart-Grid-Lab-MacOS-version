@@ -1,0 +1,30 @@
+{
+  "retrogen": "1.0",
+  "theme": 0,
+  "flows": [
+    {
+      "name": "voce-vlan100", "enabled": true, "mode": "L2-raw", "iface": "eth0",
+      "vlan": "100", "pcp": 5, "qinq": "0", "src_mac": "auto", "dst_mac": "auto",
+      "src_ip": "192.168.100.10", "dst_ip": "192.168.100.20",
+      "proto": "UDP", "sport": "16384-16390", "dport": "16384", "tcp_flags": "S",
+      "ttl": 64, "dscp": 46, "size": 160, "payload": "random",
+      "rate": 500, "count": 0, "duration": 0
+    },
+    {
+      "name": "syn-scan-vlan200", "enabled": true, "mode": "L2-raw", "iface": "eth0",
+      "vlan": "200-202", "pcp": 0, "qinq": "0", "src_mac": "auto", "dst_mac": "ff:ff:ff:ff:ff:ff",
+      "src_ip": "10.20.0.1-10", "dst_ip": "10.20.1.0/29",
+      "proto": "TCP", "sport": "40000", "dport": "22,80,443", "tcp_flags": "S",
+      "ttl": 64, "dscp": 0, "size": 0, "payload": "zero",
+      "rate": 100, "count": 0, "duration": 0
+    },
+    {
+      "name": "tcp-reale", "enabled": false, "mode": "L3-socket", "iface": "eth0.100",
+      "vlan": "0", "pcp": 0, "qinq": "0", "src_mac": "auto", "dst_mac": "auto",
+      "src_ip": "auto", "dst_ip": "192.168.100.20",
+      "proto": "TCP", "sport": "0", "dport": "5001", "tcp_flags": "S",
+      "ttl": 64, "dscp": 0, "size": 1400, "payload": "zero",
+      "rate": 0, "count": 0, "duration": 30
+    }
+  ]
+}

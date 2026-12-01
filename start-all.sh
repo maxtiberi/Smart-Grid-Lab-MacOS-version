@@ -6,9 +6,10 @@
 #    Agentic IP Lab         http://localhost:3100/lab   agentic-ip-lab/server.js
 #    Home del progetto      http://localhost:3100/home  servita dallo stesso server; da lì si raggiungono le dashboard
 #
-#  Uso:  bash start-all.sh [--sim] [--no-open]
+#  Uso:  bash start-all.sh [--sim] [--no-open] [--supervised]
 #    --sim       l'Agentic IP Lab usa solo il simulatore e non tocca i router
 #    --no-open   non apre il browser
+#    --supervised  se un servizio cade, ferma l'altro ed esce con errore (per systemd Restart=always)
 #
 #  Nel browser apre, in quest'ordine: la Home, la Smart Grid Dashboard, l'Agentic IP Lab.
 #
@@ -43,10 +44,12 @@ usage() {   # stampa il commento d'intestazione, fino alla riga di chiusura
 
 OPEN=1
 SIM=0
+SUPERVISED=0
 for arg in "$@"; do
     case "$arg" in
         --no-open) OPEN=0 ;;
         --sim)     SIM=1 ;;
+        --supervised) SUPERVISED=1 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "${RED}Opzione sconosciuta: $arg${RESET}"; usage; exit 2 ;;
     esac
@@ -236,6 +239,14 @@ while true; do
         fi
     fi
     [ $alive = 0 ] && break
+    # Se uno dei due servizi avviati da qui è caduto, fermo l'altro e esco con errore:
+    # un supervisore (es. systemd con Restart=always) può così riavviare tutto.
+    if [ $((DASH_LOST + LAB_LOST)) -gt 0 ] && [ "$SUPERVISED" = 1 ]; then
+        echo "${YELLOW}Un servizio è caduto: fermo l'altro ed esco, per il riavvio da parte del supervisore.${RESET}"
+        trap '' INT TERM HUP
+        stop_all
+        exit 1
+    fi
     sleep 2
 done
 echo "${RED}Nessun servizio avviato da questo script è più attivo: esco.${RESET}"
