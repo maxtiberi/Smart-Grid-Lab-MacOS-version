@@ -71,6 +71,23 @@ input,select{font:inherit;font-size:.84rem;padding:6px 8px;border:1px solid var(
 #log div{padding:4px 14px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:64px 62px 1fr;gap:8px}
 #log .t{color:var(--text-tertiary)}.lw .m{color:#8a6a1a}.le .m{color:var(--accent-danger)}
 .empty{padding:22px 14px;color:var(--text-tertiary);font-size:.85rem}
+
+.sc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;padding:12px 14px}
+.sc{border:1px solid var(--line);background:#fff;padding:12px;display:grid;gap:8px;align-content:start;cursor:pointer}
+.sc.sel{border-color:var(--blue);box-shadow:0 0 0 2px rgba(0,90,255,.18)}
+.sc h3{font-size:.95rem}.sc p{font-size:.8rem;color:var(--text-secondary);line-height:1.4}
+.sc .why{font-size:.75rem;color:var(--text-tertiary)}
+.sc-run{padding:0 14px 14px;display:none;gap:12px}
+.sc-run.on{display:grid}
+.sc-btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.sc-cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:900px){.sc-cols{grid-template-columns:1fr}}
+.chk{font-size:.8rem;padding:5px 0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:18px 1fr;gap:6px}
+.chk .d{display:block;color:var(--text-tertiary);font-family:'IBM Plex Mono',monospace;font-size:.75rem;word-break:break-word}
+.chk.ok .i{color:var(--accent-success)}.chk.no .i{color:var(--accent-danger)}
+.tl{font-family:'IBM Plex Mono',monospace;font-size:.75rem;max-height:240px;overflow:auto}
+.tl div{display:grid;grid-template-columns:64px 1fr;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}
+.tl .a{color:var(--blue);font-weight:600}
 #off{display:none;padding:40px 28px;max-width:640px;margin:40px auto;background:var(--bg-elevated);border:1px solid var(--line)}
 </style>
 </head>
@@ -96,6 +113,20 @@ input,select{font:inherit;font-size:.84rem;padding:6px 8px;border:1px solid var(
     <div class="stat"><div class="k">LSP gestite dal PCE</div><div class="v" id="s-lsp">—</div></div>
     <div class="stat"><div class="k">Altre LSP (non toccate)</div><div class="v" id="s-oth">—</div></div>
   </div>
+
+
+  <section>
+    <h2>Scenari <small>policy, guasto, verifica: scegli uno scenario e segui i passi</small></h2>
+    <div class="sc-grid" id="sc-grid"></div>
+    <div class="sc-run" id="sc-run">
+      <div class="sc-btns" id="sc-btns"></div>
+      <div class="sc-cols">
+        <div><div class="k" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-tertiary);margin-bottom:4px">Verifiche della fase <span id="sc-phase"></span></div><div id="sc-checks"></div></div>
+        <div><div class="k" style="font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-tertiary);margin-bottom:4px">Linea temporale</div><div class="tl" id="sc-tl"></div></div>
+      </div>
+      <div class="msg" id="sc-msg"></div>
+    </div>
+  </section>
 
   <div class="cols">
     <section>
@@ -300,6 +331,7 @@ function fillSelects() {
 }
 
 function logEvent(e) {
+  if (sc.phase && ['lsp','link','node'].includes(e.type) && new Date(e.ts).getTime() >= sc.t0 - 1000) tlAdd('ev', e.msg);
   events.push(e); if (events.length > 150) events.shift();
   const box = $('log');
   const d = h('div', { class: e.level === 'warn' ? 'lw' : e.level === 'error' ? 'le' : '' });
@@ -325,6 +357,60 @@ $('f').onsubmit = async ev => {
   $('f-go').disabled = false;
 };
 
+
+// ── Scenari ──────────────────────────────────────────────────────────────────
+const sc = { list: [], cur: null, phase: null, t0: 0, timer: null, tl: [] };
+async function loadScenarios() {
+  try { const d = await api('scenarios'); sc.list = d.scenarios; } catch { return; }
+  const g = $('sc-grid'); g.replaceChildren();
+  sc.list.forEach(x => {
+    const c = h('div', { class:'sc' + (sc.cur === x.id ? ' sel' : '') }, null, g);
+    h('h3', {}, x.title, c); h('p', {}, x.summary, c); h('p', { class:'why' }, x.why, c);
+    c.onclick = () => selectScenario(x.id);
+  });
+}
+function selectScenario(id) {
+  sc.cur = id; sc.phase = null; sc.tl = []; clearInterval(sc.timer);
+  const x = sc.list.find(s => s.id === id);
+  document.querySelectorAll('.sc').forEach((e, i) => e.classList.toggle('sel', sc.list[i].id === id));
+  $('sc-run').classList.add('on'); $('sc-checks').replaceChildren(); $('sc-tl').replaceChildren(); $('sc-msg').textContent = ''; $('sc-phase').textContent = '';
+  const b = $('sc-btns'); b.replaceChildren();
+  const add = (label, cls, fn) => { const e = h('button', { class:'btn ' + cls, type:'button' }, label, b); e.onclick = async () => { e.disabled = true; try { await fn(); } catch (er) { scMsg(er.message, true); } e.disabled = false; }; return e; };
+  add('1 · Applica le policy', 'primary', () => scStep('apply'));
+  if (x.fault) {
+    add('2 · Provoca il guasto', '', () => scStep('fault'));
+    add('3 · Ripristina', '', () => scStep('restore'));
+  }
+  add('Reset', 'danger', async () => { await api('scenarios/' + id + '/reset', { method:'POST' }); clearInterval(sc.timer); sc.phase = null; scMsg('Scenario azzerato: LSP cancellate e guasti tolti'); $('sc-checks').replaceChildren(); });
+  scMsg('Premi «Applica le policy» per iniziare.');
+}
+function scMsg(t, err) { const m = $('sc-msg'); m.textContent = t; m.className = 'msg' + (err ? ' err' : ''); }
+const PHASE_LABEL = { apply:'policy applicate', fault:'guasto', restore:'ripristino' };
+function tlAdd(kind, text) {
+  const t = ((Date.now() - sc.t0) / 1000).toFixed(1) + ' s';
+  const d = h('div', {}, null, $('sc-tl')); h('span', { class: kind === 'act' ? 'a' : '' }, t, d); h('span', {}, text, d);
+  $('sc-tl').scrollTop = $('sc-tl').scrollHeight;
+}
+async function scStep(step) {
+  const id = sc.cur, x = sc.list.find(s => s.id === id);
+  sc.phase = step; sc.t0 = Date.now(); $('sc-tl').replaceChildren(); $('sc-phase').textContent = '(' + PHASE_LABEL[step] + ')';
+  tlAdd('act', step === 'apply' ? 'policy inviate a Pola' : step === 'fault' ? 'guasto: ' + x.fault : 'ripristino: ' + x.fault);
+  scMsg('In corso…');
+  const r = await api('scenarios/' + id + '/' + step, { method:'POST' });
+  if (step === 'apply' && r.results && r.results.some(z => z.existing)) scMsg('Alcune LSP esistevano già: premi Reset per ripartire da zero.', true);
+  clearInterval(sc.timer);
+  const poll = async () => {
+    try {
+      const st = await api('scenarios/' + id + '/status?phase=' + step);
+      const b = $('sc-checks'); b.replaceChildren();
+      st.checks.forEach(c => { const e = h('div', { class:'chk ' + (c.ok ? 'ok' : 'no') }, null, b); h('span', { class:'i' }, c.ok ? '✓' : '○', e); const t = h('div', {}, c.text, e); if (c.detail) h('span', { class:'d' }, c.detail, t); });
+      if (st.allOk) { scMsg('Tutte le verifiche di questa fase sono soddisfatte (' + ((Date.now() - sc.t0) / 1000).toFixed(1) + ' s).'); clearInterval(sc.timer); }
+      else scMsg('In attesa che le verifiche passino…');
+    } catch (e) { scMsg(e.message, true); }
+  };
+  poll(); sc.timer = setInterval(poll, 1500);
+}
+
 // ── Collegamento: SSE con ripiego sul polling ────────────────────────────────
 function setLive(txt, cls) { const b = $('live'); b.textContent = txt; b.className = 'badge ' + (cls || ''); }
 let es = null, pollTimer = null;
@@ -338,7 +424,7 @@ function connect() {
   pollTimer = setInterval(async () => { try { state = await api('state'); render(); } catch {} }, 10000);
 }
 (async function init() {
-  try { state = await api('state'); render(); connect(); }
+  try { state = await api('state'); render(); connect(); loadScenarios(); }
   catch (e) {
     $('app').style.display = 'none'; $('off').style.display = 'block'; setLive('○ OFFLINE', 'err');
     $('offmsg').textContent = e.status === 503 && e.body && e.body.enabled === false

@@ -1,0 +1,14 @@
+diff --git a/pkg/server/session.go b/pkg/server/session.go
+index 54b3d1b..9709b16 100644
+--- a/pkg/server/session.go
++++ b/pkg/server/session.go
+@@ -2608,7 +2608,8 @@ func (ss *Session) DeleteSRPolicy(sr *pcep.StateReport) {
+ 
+ 	for i, v := range ss.srPolicies {
+ 		// If the LSP ID is old, it is not the latest data update.
+-		if v.PlspID == sr.LSPObject.PlspID && v.LSPID <= lspID {
++		// SR OS confirms a removal with LSP-ID 0 (the ID TLV is empty): accept it, otherwise the policy stays in the table forever.
++		if v.PlspID == sr.LSPObject.PlspID && (v.LSPID <= lspID || lspID == 0) {
+ 			ss.forgetSRPolicyIntent(sr.SrpObject.SrpID)
+ 			ss.srPolicies[i] = ss.srPolicies[len(ss.srPolicies)-1]
+ 			ss.srPolicies = ss.srPolicies[:len(ss.srPolicies)-1]
