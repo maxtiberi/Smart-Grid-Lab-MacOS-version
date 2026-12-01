@@ -14,14 +14,14 @@
   --text-primary:#1a1a1a; --text-secondary:#4a4a4a; --text-tertiary:#55524d;
   --accent-danger:#8a4a4a; --accent-success:#4a6a5a; --accent-warning:#8a7a4a;
   --border:#3a3a3a; --line:#b9b6b0; --blue:#005AFF;
-  --lsp-1:#005AFF; --lsp-2:#c9620f; --lsp-3:#0d8f86; --lsp-4:#6b4fd0; --lsp-5:#b0245c; --lsp-6:#7a8a00;
-}
+  }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 body{font-family:'Archivo',sans-serif;font-size:14px;color:var(--text-primary);background:var(--bg-dark);min-height:100vh}
 .mono{font-family:'IBM Plex Mono',monospace}
 header{background:#1a1a2e;color:#fff;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid rgba(0,90,255,.4);position:sticky;top:0;z-index:100;gap:16px;flex-wrap:wrap}
 header h1{font-size:1rem;font-weight:600;letter-spacing:.04em;color:#e8e8f0}
 header .sub{font-size:.75rem;color:#9a9ab8;margin-top:2px}
+.lang{font-size:.8rem;color:#9a9ab8}.lang a{color:#cfd0ea;text-decoration:none;padding:2px 4px}.lang a[aria-current="true"]{color:#fff;font-weight:700;border-bottom:2px solid #fff}
 .hr{display:flex;align-items:center;gap:12px}
 .badge{font-family:'IBM Plex Mono',monospace;font-size:.7rem;padding:4px 10px;border-radius:3px;border:1px solid #555;color:#ccc}
 .badge.live{border-color:#4a6a5a;color:#9fd3b8}.badge.err{border-color:#8a4a4a;color:#e8a8a8}
@@ -43,17 +43,49 @@ section{background:var(--bg-elevated);border:1px solid var(--line)}
 section>h2{font-size:.8rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
 section>h2 small{font-weight:400;letter-spacing:0;text-transform:none;color:var(--text-tertiary);font-size:.75rem}
 .pad{padding:12px 14px}
-svg#map{width:100%;height:auto;display:block;background:var(--bg-dark)}
-.node rect{fill:#141c26;stroke:#141c26}.node text{fill:#fff;font-family:'IBM Plex Mono',monospace;font-size:12px}
-.node.down rect{fill:#8a4a4a;stroke:#8a4a4a}
-.node .sid{font-size:11px;fill:#9fb3c8}
-.link{stroke:#6a6a6a;stroke-width:2.5}.link.down{stroke:var(--accent-danger);stroke-dasharray:6 5;opacity:.7}
-.ltxt{font-family:'IBM Plex Mono',monospace;font-size:11px;fill:var(--text-secondary);paint-order:stroke;stroke:var(--bg-dark);stroke-width:3px}
-.lsp{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;opacity:.9;cursor:pointer}
-.lsp.pcc{stroke-dasharray:2 7;opacity:.55;stroke-width:3}
-.lsp.dim{opacity:.12}.lsp.sel{stroke-width:6;opacity:1}
-.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 14px;border-top:1px solid var(--line);font-size:.75rem;color:var(--text-secondary)}
-.legend i{display:inline-block;width:18px;height:4px;vertical-align:middle;margin-right:5px;border-radius:2px}
+/* ---- «Mappa e percorsi»: stessa grafica della sezione «Topologia e servizi» dell'Agentic IP Lab
+        (carta grigio-beige, simboli a tratto, collegamenti ortogonali, fasce per livello, Archivo + IBM Plex Mono) ---- */
+:root{--page:#e8e6e1;--surface:#f2f0eb;--surface-2:#e4e1db;--tier:#e0ded8;--ink:#1a1a1a;--ink-2:#4a4a4a;--ink-3:#6a6a6a;--hair:#c9c5bb;--ctl:#3a3a3a;
+  --accent:#4a4a68;--focus:#4a4a68;--tp:#7b5fd9;--scada:#a8741a;--k-core:#6a6a8a;--k-acc:#3f8a74;--good:#3f7a5a;--warn:#9a7414;--serious:#b4541f;--crit:#c0303a}
+section.card{background:var(--surface);border:1px solid var(--hair);border-radius:4px;padding:20px;min-width:0}
+section.card>h2{font:400 17px var(--sans,'Archivo',sans-serif);letter-spacing:.05em;text-transform:uppercase;margin:0 0 14px;padding:0;border-bottom:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-start}
+.hint{font:400 12px 'Archivo',sans-serif;letter-spacing:0;text-transform:none;color:var(--ink-2)}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:0 10px;border-radius:99px;border:1px solid var(--hair);background:var(--surface-2);font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.04em;color:var(--ink);white-space:nowrap}
+.pill i{color:var(--c,var(--ink-2));font-style:normal;font-size:12px;line-height:1}.pill.good{--c:var(--good)}.pill.warn{--c:var(--warn)}.pill.crit{--c:var(--crit)}
+.map-scroll{overflow-x:auto}
+.map{min-width:740px;color:var(--ink)}
+.map svg{display:block;width:100%;height:auto}
+.map text{font-family:'Archivo',sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--tier);stroke-width:4px;stroke-linejoin:round}
+.map .chipt{stroke:none}
+.band{fill:var(--tier)}
+.tl1{font-size:15px;font-weight:600}.tl2{font-size:12.5px;fill:var(--ink-2)!important}
+.body{fill:var(--surface);stroke:var(--ctl);stroke-width:1.75}
+.gly{fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.node.down .body{stroke:var(--crit);fill:url(#hatch)}.node.down .gly{stroke:var(--crit)}
+.hbg{fill:var(--surface)}.hln{stroke:var(--crit);stroke-width:2.4;opacity:.35}
+.nn{font-size:15px;font-weight:600}
+.ns,.idt{font-size:12.5px;fill:var(--ink-2)!important}.idt{text-anchor:middle}
+.nd{font-size:13px;font-weight:600}
+.lk{fill:none;stroke:var(--ink-3)}.lk.crit{stroke:var(--crit)}
+.hit{stroke:transparent;stroke-width:16;fill:none;cursor:pointer}
+.chipbg{fill:var(--surface);stroke-width:1.3}.chipt{font-size:13px;text-anchor:middle}
+.lsp-halo{fill:none;stroke-linecap:round}
+.flow{fill:none;stroke-dasharray:9 8;animation:flow 1s linear infinite}
+.flow.rev{animation-direction:reverse}
+.rtl{fill:none;stroke-linecap:round;stroke-dasharray:2 7}
+@keyframes flow{to{stroke-dashoffset:-17}}
+@media (prefers-reduced-motion:reduce){.flow{animation:none}}
+.show{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;font-size:12px;color:var(--ink-2)}
+.show button{min-height:40px;padding:0 12px;border:1px solid var(--ctl);border-radius:2px;background:var(--surface);color:var(--ink);cursor:pointer;font:500 12px 'IBM Plex Mono',monospace}
+.show button:hover{background:var(--surface-2)}
+.show button[aria-pressed="true"]{background:var(--ink);color:var(--page)}
+.show button[aria-pressed="true"]::before{content:'✓ '}
+.show button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:14px;padding:0;border:0;font-size:12px;color:var(--ink-2);list-style:none}
+.legend .lgi{display:inline-flex;align-items:center;gap:6px}
+.legend .lg{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;flex-basis:100%}
+.legend .lg b{font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--ink);min-width:74px}
+.legend svg{width:34px;height:10px;display:inline-block}
 table{width:100%;border-collapse:collapse;font-size:.8rem}
 th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-tertiary);font-weight:500}
@@ -99,6 +131,7 @@ input,select{font:inherit;font-size:.84rem;padding:6px 8px;border:1px solid var(
   </div>
   <div class="hr">
     <span class="badge" id="live">◌ CONNESSIONE</span>
+    <span class="lang" id="lang"><a href="#" data-lang="it">IT</a> · <a href="#" data-lang="en">EN</a></span>
     <a class="btn" href="index.html">← Dashboard</a>
   </div>
 </header>
@@ -129,10 +162,13 @@ input,select{font:inherit;font-size:.84rem;padding:6px 8px;border:1px solid var(
   </section>
 
   <div class="cols">
-    <section>
-      <h2>Mappa e percorsi <small id="mapnote">clic su una LSP per evidenziarla</small></h2>
-      <svg id="map" viewBox="0 0 760 420" role="img" aria-label="Topologia con le LSP"></svg>
-      <div class="legend" id="legend"></div>
+    <section class="card" aria-labelledby="h-map">
+      <h2 id="h-map">Mappa e percorsi <span class="hint" id="mapnote">Clic su una LSP (o sulla sua riga in tabella) per evidenziarla</span></h2>
+      <div class="show" id="show" role="group" aria-label="Cosa mostrare sulla mappa"><span>Mostra</span><button type="button" data-l="pce" aria-pressed="true">LSP del PCE</button><button type="button" data-l="pcc" aria-pressed="false">LSP dei router</button><button type="button" data-l="met" aria-pressed="false">Metriche e SID</button></div>
+      <div class="map-scroll" role="region" aria-label="Mappa della rete (scorri in orizzontale su schermi stretti)" tabindex="0">
+        <div class="map"><svg id="map" viewBox="0 0 880 440" role="group" aria-label="Topologia della rete con le LSP"></svg></div>
+      </div>
+      <ul class="legend" id="legend"></ul>
     </section>
 
     <div style="display:grid;gap:18px;align-content:start">
@@ -185,17 +221,123 @@ input,select{font:inherit;font-size:.84rem;padding:6px 8px;border:1px solid var(
 
 <script>
 'use strict';
-// ── Layout fisso dei sette router (il TED non porta coordinate) ──────────────
-const POS = {
-  'dc1':[170,60], 'dc2':[590,60],
-  'SR1-ACC1':[170,190], 'SR1-ACC2':[590,190],
-  'ACCESS1-1':[90,340], 'ACCESS1-2':[380,340], 'ACCESS1-3':[670,340],
+
+// ── Lingua (IT/EN): la scelta è condivisa con le altre pagine (localStorage «tp-lang») ──
+const LANG = (() => { try { return localStorage.getItem('tp-lang') === 'en' ? 'en' : 'it'; } catch { return 'it'; } })();
+const DICT = {
+  'Pola (PCE stateful) · PCEP · BGP-LS → TED · Nokia SR OS': 'Pola (stateful PCE) · PCEP · BGP-LS → TED · Nokia SR OS',
+  '◌ CONNESSIONE': '◌ CONNECTING', '← Dashboard': '← Dashboard',
+  'PCE non disponibile': 'PCE not available',
+  'Sessioni PCEP': 'PCEP sessions', 'LSP gestite dal PCE': 'LSPs managed by the PCE', 'Altre LSP (non toccate)': 'Other LSPs (left untouched)',
+  'Scenari': 'Scenarios', 'policy, guasto, verifica: scegli uno scenario e segui i passi': 'policies, failure, verification: choose a scenario and follow the steps',
+  'Verifiche della fase': 'Checks for this phase', 'Linea temporale': 'Timeline',
+  'Mappa e percorsi': 'Map and paths', 'Clic su una LSP (o sulla sua riga in tabella) per evidenziarla': 'Click an LSP (or its table row) to highlight it',
+  'Cosa mostrare sulla mappa': 'What to show on the map', 'Mostra': 'Show', 'LSP del PCE': 'PCE LSPs', 'LSP dei router': 'Router LSPs', 'Metriche e SID': 'Metrics and SIDs',
+  'Mappa della rete (scorri in orizzontale su schermi stretti)': 'Network map (scroll horizontally on narrow screens)', 'Topologia della rete con le LSP': 'Network topology with the LSPs',
+  'Nuova policy': 'New policy', 'creata da Pola via PCEP': 'created by Pola via PCEP',
+  'Nome': 'Name', 'es. lowlat-a11-a13': 'e.g. lowlat-a11-a13', 'Tipo': 'Type',
+  'Dinamica (calcolata dal PCE)': 'Dynamic (computed by the PCE)', 'Esplicita (SID di nodo)': 'Explicit (node SIDs)',
+  'Da': 'From', 'A': 'To', 'Metrica': 'Metric', 'Ritardo': 'Delay', 'Numero di salti': 'Hop count',
+  'Passa da (opzionale)': 'Via (optional)', 'SID di nodo, separati da virgola': 'Node SIDs, comma-separated', 'es. 20003, 20004, 20013': 'e.g. 20003, 20004, 20013',
+  'Crea policy': 'Create policy', 'Sessioni PCEP': 'PCEP sessions',
+  'le LSP del PCE si possono cancellare; quelle dei router (teleprotezione) sono solo riportate': 'PCE LSPs can be deleted; the routers’ own LSPs (teleprotection) are only reported',
+  'Eventi': 'Events',
+  // JS
+  'raggiungibile': 'reachable', 'NON RAGGIUNGIBILE': 'UNREACHABLE', 'disattivato': 'disabled', 'nodi': 'nodes',
+  'Aggregazione': 'Aggregation', 'Accesso': 'Access',
+  'ritardo': 'delay', 'attivo nel TED': 'active in the TED', 'assente dal TED': 'missing from the TED', 'giù': 'down',
+  'nessuna LSP da mostrare': 'no LSP to show', 'Rete': 'Network', 'collegamento': 'link', 'spesso = 10 Gbps, sottile = 1 Gbps': 'thick = 10 Gbps, thin = 1 Gbps',
+  'link assente dal TED': 'link missing from the TED', 'Segno': 'Key', 'LSP del PCE (frecce = verso, numeri = salti)': 'PCE LSP (arrows = direction, numbers = hops)', 'LSP dei router (solo riportate)': 'router LSPs (reported only)',
+  'Nessuna LSP: creane una dal modulo.': 'No LSPs: create one from the form.',
+  'Da → A': 'From → To', 'Stato': 'State', 'Segment list': 'Segment list', 'Percorso stimato': 'Estimated path', 'Origine': 'Origin',
+  'dinamica': 'dynamic', 'esplicita': 'explicit', 'riportata': 'reported', 'Cancella': 'Delete',
+  'Nessuna sessione PCEP': 'No PCEP sessions', 'Attiva da': 'Up for',
+  'eventi': 'events', 'Richiesta inviata a Pola': 'Request sent to Pola',
+  '1 · Applica le policy': '1 · Apply the policies', '2 · Provoca il guasto': '2 · Cause the failure', '3 · Ripristina': '3 · Restore', 'Reset': 'Reset',
+  'Scenario azzerato: LSP cancellate e guasti tolti': 'Scenario reset: LSPs deleted and failures removed',
+  'Premi «Applica le policy» per iniziare.': 'Press “Apply the policies” to start.',
+  'policy applicate': 'policies applied', 'guasto': 'failure', 'ripristino': 'restore',
+  'policy inviate a Pola': 'policies sent to Pola', 'guasto: ': 'failure: ', 'ripristino: ': 'restore: ',
+  'In corso…': 'In progress…', 'Alcune LSP esistevano già: premi Reset per ripartire da zero.': 'Some LSPs already existed: press Reset to start from scratch.',
+  'Tutte le verifiche di questa fase sono soddisfatte (': 'All the checks of this phase are satisfied (', 'In attesa che le verifiche passino…': 'Waiting for the checks to pass…',
+  'LSP assente': 'LSP missing', 'in comune: ': 'in common: ',
+  '◌ RICONNESSIONE': '◌ RECONNECTING', '○ OFFLINE': '○ OFFLINE',
+  'La vista PCE è disabilitata in config.json (sezione "pce"). Avvia il lab con la variante PCE (bash SMART-GRID-DEMO/pce/pce-up.sh) e imposta "enabled": true.': 'The PCE view is disabled in config.json ("pce" section). Start the lab with the PCE variant (bash SMART-GRID-DEMO/pce/pce-up.sh) and set "enabled": true.',
+  'Il pce-bridge non risponde (': 'The pce-bridge is not responding (', '). Controlla che il lab sia avviato con la variante PCE e che il container "pola" sia attivo.': '). Check that the lab is running with the PCE variant and that the "pola" container is up.',
 };
-const COLORS = ['--lsp-1','--lsp-2','--lsp-3','--lsp-4','--lsp-5','--lsp-6'];
+const T = s => (LANG === 'en' && DICT[s] !== undefined) ? DICT[s] : s;
+// Messaggi che arrivano dal server (sempre in italiano): in inglese si riscrivono con queste regole
+const RULES = [
+  [/^Bridge collegato a Pola: (\d+) sessioni PCEP, (\d+) LSP, (\d+) nodi nel TED$/, 'Bridge connected to Pola: $1 PCEP sessions, $2 LSPs, $3 nodes in the TED'],
+  [/^Pola non raggiungibile(?:: (.*))?$/, (m, e) => 'Pola unreachable' + (e ? ': ' + e : '')],
+  [/^Sessione PCEP con (.+): (\S+) → (\S+)$/, 'PCEP session with $1: $2 → $3'],
+  [/^Sessione PCEP con (.+) rimossa$/, 'PCEP session with $1 removed'],
+  [/^Sessione PCEP con (.+): (\S+)$/, 'PCEP session with $1: $2'],
+  [/^LSP (.+) cambia percorso: (.*)$/, 'LSP $1 changes path: $2'],
+  [/^LSP (.+) \((.+) → (.+)\) rimossa$/, 'LSP $1 ($2 → $3) removed'],
+  [/^Nuovo link nel TED: (.+)$/, 'New link in the TED: $1'],
+  [/^Link (.+) sparito dal TED$/, 'Link $1 disappeared from the TED'], [/^Link (.+) di nuovo nel TED$/, 'Link $1 back in the TED'],
+  [/^Nodo (\S+) sparito dal TED$/, 'Node $1 disappeared from the TED'], [/^Nodo (\S+) di nuovo nel TED$/, 'Node $1 back in the TED'],
+  [/^Creata policy (\S+) \((esplicita|dinamica (\S+))\): (.+)$/, (m, n, k, met, r) => `Created policy ${n} (${met ? 'dynamic ' + met : 'explicit'}): ${r}`],
+  [/^Cancellata policy (.+)$/, 'Deleted policy $1'],
+  [/^Policy (.+) riapplicata \(era assente da Pola\)$/, 'Policy $1 re-applied (it was missing from Pola)'],
+  [/^Riapplicazione di (.+) fallita: (.*)$/, 'Re-applying $1 failed: $2'], [/^Riadozione di (.+) fallita: (.*)$/, 'Re-adopting $1 failed: $2'],
+  [/^LSP (.+) ri-riportata dal router dopo il riavvio di Pola: riadottata come dinamica \((.*)\)$/, 'LSP $1 re-reported by the router after the Pola restart: re-adopted as dynamic ($2)'],
+  [/^nome non valido: usa lettere, cifre, \. _ - \(max 40\)$/, 'invalid name: use letters, digits, . _ - (max 40)'],
+  [/^(headend|endpoint|waypoint) "(.*)" sconosciuto$/, 'unknown $1 "$2"'],
+  [/^specifica o una metrica .*$/, 'specify either a metric (dynamic) or a segment list (explicit), not both'],
+  [/^TED non disponibile .*$/, 'TED unavailable (BGP-LS not active)'],
+  [/^nessuna sessione PCEP attiva e sincronizzata con (.+)$/, 'no active, synchronised PCEP session with $1'],
+  [/^esiste già una policy gestita con nome "(.*)"$/, 'a managed policy named "$1" already exists'],
+  [/^il router (.+) ha già una LSP di nome "(.*)" \(non gestita dal bridge\)$/, 'router $1 already has an LSP named "$2" (not managed by the bridge)'],
+  [/^SID "(.*)" non valido$/, 'invalid SID "$1"'], [/^SID (\S+) non corrisponde a nessun nodo del TED$/, 'SID $1 does not match any node of the TED'],
+  [/^metrica "(.*)" non valida .*$/, 'invalid metric "$1" (igp, te, delay, hopcount) and no segment list'],
+  [/^Pola ha rifiutato la policy: (.*)$/, 'Pola rejected the policy: $1'], [/^Pola non riesce a cancellare la policy: (.*)$/, 'Pola cannot delete the policy: $1'],
+  [/^la LSP "(.*)" non è gestita dal PCE: non viene toccata$/, 'LSP "$1" is not managed by the PCE: it is left untouched'],
+  [/^JSON non valido: (.*)$/, 'invalid JSON: $1'], [/^metodo non consentito$/, 'method not allowed'],
+  [/^PCE non abilitato.*$/, 'PCE not enabled ("pce" section of config.json)'], [/^pce-bridge non raggiungibile: (.*)$/, 'pce-bridge unreachable: $1'],
+  [/^scenario sconosciuto$/, 'unknown scenario'], [/^questo scenario non ha un guasto$/, 'this scenario has no failure'], [/^scenarios\.json illeggibile: (.*)$/, 'scenarios.json unreadable: $1'],
+];
+const trMsg = m => { if (LANG !== 'en') return m; for (const [re, to] of RULES) if (re.test(m)) return m.replace(re, to); return m; };
+// testo localizzato di un campo dello scenario (title/summary/why/text hanno la variante «_en» nel JSON)
+const L = (o, k) => (LANG === 'en' && o[k + '_en']) ? o[k + '_en'] : o[k];
+function translateDom() {
+  document.documentElement.lang = LANG;
+  if (LANG !== 'en') return;
+  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentNode.closest('script,style') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
+  for (const n of nodes) { const t = n.nodeValue.trim(); if (t && DICT[t] !== undefined) n.nodeValue = n.nodeValue.replace(t, DICT[t]); }
+  for (const a of ['aria-label', 'placeholder', 'title']) document.querySelectorAll('[' + a + ']').forEach(e => { const v = e.getAttribute(a); if (DICT[v] !== undefined) e.setAttribute(a, DICT[v]); });
+  document.title = 'Smart Grid — PCE / LSP';
+}
+function initLang() {
+  document.querySelectorAll('#lang a').forEach(a => {
+    a.setAttribute('aria-current', String(a.dataset.lang === LANG));
+    a.addEventListener('click', ev => { ev.preventDefault(); try { localStorage.setItem('tp-lang', a.dataset.lang); } catch {} location.reload(); });
+  });
+  translateDom();
+}
+// ── Layout dei sette router: le stesse posizioni della mappa «Topologia e servizi» dell'Agentic IP Lab ──
+const MW = 880, MH = 440, NR = 26;
+const POS = {
+  'dc1':[300,146], 'dc2':[700,146],
+  'SR1-ACC1':[300,258], 'SR1-ACC2':[700,258],
+  'ACCESS1-1':[300,366], 'ACCESS1-2':[500,366], 'ACCESS1-3':[700,366],
+};
+const TIERS = [['core', 'Core', 'IP/MPLS'], ['agg', 'Aggregazione', 'PE/P, SR-TE'], ['sub', 'Accesso', 'IS-IS']];
+const roleOf = id => id.startsWith('dc') ? 'core' : id.startsWith('SR1-') ? 'agg' : 'sub';
+const lkey = (a, b) => [a, b].sort().join('~');
+const LINKID = Object.fromEntries([['dc1','SR1-ACC1','L1'],['dc2','SR1-ACC2','L2'],['ACCESS1-1','ACCESS1-2','L3'],['ACCESS1-2','ACCESS1-3','L4'],
+  ['SR1-ACC1','ACCESS1-1','L5'],['SR1-ACC2','ACCESS1-3','L6'],['SR1-ACC1','SR1-ACC2','L7'],['dc1','dc2','L8']].map(([a, b, id]) => [lkey(a, b), id]));
+const BIG = new Set(['L1', 'L2', 'L7', 'L8']);          // 10 Gbps: linea più spessa
+const GLY_R = '<path class="gly" d="M-17 0H-6M-10-4l4 4-4 4M17 0H6M10-4l-4 4 4 4M0-6V-17M-4-13l4-4 4 4M0 6V17M-4 13l4 4 4-4"/>';
+const COLORS = ['--tp', '--scada', '--k-acc', '--accent', '--serious', '--k-core'];
+const SHOW = { pce: true, pcc: false, met: false };
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const $ = id => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
-let state = null, selected = null, showPcc = false;
+let state = null, selected = null;
+const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const events = [];
 
 function el(tag, attrs, text, parent) {
@@ -212,7 +354,7 @@ const h = (tag, attrs, text, parent) => { const e = document.createElement(tag);
 async function api(path, opt) {
   const r = await fetch('/api/pce/' + path, opt);
   let j = null; try { j = await r.json(); } catch {}
-  if (!r.ok) { const e = new Error((j && j.error) || ('HTTP ' + r.status)); e.status = r.status; e.body = j; throw e; }
+  if (!r.ok) { const e = new Error(trMsg((j && j.error) || ('HTTP ' + r.status))); e.status = r.status; e.body = j; throw e; }
   return j;
 }
 
@@ -222,12 +364,12 @@ function policyColor(p, i) { return css(COLORS[i % COLORS.length]); }
 function render() {
   if (!state) return;
   const up = state.sessions.filter(s => s.state === 'up').length;
-  $('s-pola').textContent = state.pola_up ? 'raggiungibile' : 'NON RAGGIUNGIBILE';
+  $('s-pola').textContent = state.pola_up ? T('raggiungibile') : T('NON RAGGIUNGIBILE');
   $('s-pola').className = 'v ' + (state.pola_up ? 'ok' : 'bad');
   $('s-sess').textContent = up + ' / ' + state.sessions.length;
   $('s-sess').className = 'v ' + (state.sessions.length && up === state.sessions.length ? 'ok' : 'bad');
   const nUp = state.nodes.filter(n => n.up).length, lUp = state.links.filter(l => l.up).length;
-  $('s-ted').textContent = state.ted_enabled ? nUp + ' nodi · ' + lUp + '/' + state.links.length + ' link' : 'disattivato';
+  $('s-ted').textContent = state.ted_enabled ? nUp + ' ' + T('nodi') + ' · ' + lUp + '/' + state.links.length + ' link' : T('disattivato');
   $('s-ted').className = 'v ' + (state.ted_enabled && nUp ? 'ok' : 'bad');
   const mine = state.policies.filter(p => p.managed);
   $('s-lsp').textContent = mine.length;
@@ -236,54 +378,94 @@ function render() {
 }
 
 function drawMap() {
-  const svg = $('map'); svg.replaceChildren();
-  const links = state.links, byId = Object.fromEntries(state.nodes.map(n => [n.id, n]));
-  // link
-  links.forEach(l => {
-    const a = POS[l.a], b = POS[l.b]; if (!a || !b) return;
-    const g = el('g', {}, null, svg);
-    el('line', { x1:a[0], y1:a[1], x2:b[0], y2:b[1], class:'link' + (l.up ? '' : ' down') }, null, g);
-    const mx = (a[0]+b[0])/2, my = (a[1]+b[1])/2;
-    const t = el('text', { x:mx, y:my + 3, 'text-anchor':'middle', class:'ltxt' }, l.up ? `igp ${l.ab.igp||'-'} · ${l.ab.delay_us||'-'} µs` : 'link giù', g);
-    el('title', {}, `${l.a} ↔ ${l.b}\nIGP ${l.ab.igp} TE ${l.ab.te} ritardo ${l.ab.delay_us} µs\n${l.up ? 'attivo nel TED' : 'assente dal TED'}`, g);
-  });
-  // LSP: una polilinea per policy, spostata di qualche pixel per non sovrapporsi
-  const shown = state.policies.filter(p => (showPcc || p.owner !== 'pcc' || p.managed) && p.hops.length > 1);
+  const svg = $('map'), byId = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+  const lk = Object.fromEntries(state.links.map(l => [lkey(l.a, l.b), l]));
+  const geo = {};
+  for (const l of state.links) {
+    const A = POS[l.a], B = POS[l.b]; if (!A || !B) continue;
+    const a = { x:A[0], y:A[1] }, b = { x:B[0], y:B[1] }, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+    const id = LINKID[lkey(l.a, l.b)] || '', w = (BIG.has(id) ? 3 : 2) + (l.up ? 0 : 1);
+    geo[lkey(l.a, l.b)] = { l, id, a, b, w, px:-dy/len, py:dx/len, ux:dx/len, uy:dy/len };
+  }
+  let h = '<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hbg" width="6" height="6"/><line class="hln" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>';
+  // fasce per livello, come nella mappa dell'Agentic IP Lab
+  const band = (y0, y1, t, sub) => `<rect class="band" x="8" y="${y0}" width="${MW - 16}" height="${y1 - y0}" rx="4"/><text class="tl1" x="26" y="${y0 + 29}">${t}</text><text class="tl2" x="26" y="${y0 + 46}">${sub}</text>`;
+  for (const [role, name, sub] of TIERS) {
+    const ys = Object.keys(POS).filter(id => roleOf(id) === role).map(id => POS[id][1]);
+    h += band(Math.min(...ys) - 52, Math.max(...ys) + (role === 'sub' ? 66 : 52), T(name), sub);
+  }
+  // collegamenti (solo orizzontali e verticali)
+  for (const g of Object.values(geo)) {
+    const { l, a, b, w } = g;
+    h += `<g data-type="link"><title>${esc(l.a)} ↔ ${esc(l.b)}\nIGP ${l.ab.igp || '-'} · TE ${l.ab.te || '-'} · ${T('ritardo')} ${l.ab.delay_us || '-'} µs\n${l.up ? T('attivo nel TED') : T('assente dal TED')}</title>`
+      + `<line class="lk${l.up ? '' : ' crit'}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${w}"${l.up ? '' : ' stroke-dasharray="7 5"'}/></g>`;
+  }
+  // LSP: alone, flusso animato con frecce; quelle dei router a puntini
+  const shown = state.policies.filter(p => p.hops.length > 1 && (p.managed || p.owner !== 'pcc' ? SHOW.pce : SHOW.pcc));
+  const nS = shown.length, pick = shown.find(p => (p.peer + '|' + p.name) === selected);
+  const under = [], over = [], badges = [];
+  const chev = (x, y, ang, col, sz) => `<path d="M${-sz} ${-sz * .85}L${sz * .75} 0L${-sz} ${sz * .85}Z" transform="translate(${x} ${y}) rotate(${ang})" fill="${col}" stroke="var(--surface)" stroke-width="1.4" stroke-linejoin="round"/>`;
   shown.forEach((p, i) => {
-    const off = (i - (shown.length - 1) / 2) * 5;
-    const pts = p.hops.map(n => POS[n]).filter(Boolean);
-    if (pts.length < 2) return;
-    const d = pts.map((q, k) => {
-      const prev = pts[Math.max(0, k-1)], next = pts[Math.min(pts.length-1, k+1)];
-      const dx = next[0]-prev[0], dy = next[1]-prev[1], len = Math.hypot(dx, dy) || 1;
-      return [q[0] + (-dy/len)*off, q[1] + (dx/len)*off];
-    });
-    const key = p.peer + '|' + p.name;
-    const pl = el('polyline', { points: d.map(q => q.join(',')).join(' '), class: 'lsp' + (p.owner === 'pcc' ? ' pcc' : '') + (selected ? (selected === key ? ' sel' : ' dim') : ''), stroke: p._color = policyColor(p, i) }, null, svg);
-    el('title', {}, `${p.name}\n${p.hops.join(' → ')}`, pl);
-    pl.addEventListener('click', () => { selected = selected === key ? null : key; render(); });
+    const key = p.peer + '|' + p.name, col = p._color = css(COLORS[i % COLORS.length]), pcc = !p.managed && p.owner === 'pcc';
+    const k = selected ? (selected === key ? 1 : .3) : 1, o = (i - (nS - 1) / 2) * 8, att = `data-lsp="${esc(key)}"`;
+    for (let s = 0; s < p.hops.length - 1; s++) {
+      const g = geo[lkey(p.hops[s], p.hops[s + 1])]; if (!g) continue;
+      const fwd = g.l.a === p.hops[s], x1 = g.a.x + g.px * o, y1 = g.a.y + g.py * o, x2 = g.b.x + g.px * o, y2 = g.b.y + g.py * o;
+      if (pcc) { over.push(`<line class="rtl" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3" opacity="${.75 * k}"/>`); }
+      else {
+        under.push(`<line class="lsp-halo" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${selected === key ? 12 : 9}" opacity="${.24 * k}"/>`);
+        over.push(`<line class="flow${fwd ? '' : ' rev'}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${selected === key ? 4 : 3}" opacity="${k}"/>`);
+        const f = .3 + .17 * (i % 3), sx = fwd ? g.a : g.b, ex = fwd ? g.b : g.a;
+        over.push(chev(sx.x + (ex.x - sx.x) * f + g.px * o, sx.y + (ex.y - sx.y) * f + g.py * o, Math.atan2(ex.y - sx.y, ex.x - sx.x) * 180 / Math.PI, col, 7));
+      }
+      over.push(`<line class="hit" ${att} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><title>${esc(p.name)}\n${esc(p.hops.join(' → '))}</title></line>`);
+    }
   });
-  // nodi sopra i link
-  Object.entries(POS).forEach(([id, [x, y]]) => {
-    const n = byId[id];
-    const g = el('g', { class: 'node' + (n && !n.up ? ' down' : ''), transform: `translate(${x - 52},${y - 18})` }, null, svg);
-    el('rect', { width:104, height:36, rx:3 }, null, g);
-    el('text', { x:52, y:16, 'text-anchor':'middle' }, id, g);
-    el('text', { x:52, y:29, 'text-anchor':'middle', class:'sid' }, n && n.node_sid ? `SID ${n.node_sid}` : '', g);
-  });
-  const lg = $('legend'); lg.replaceChildren();
-  shown.forEach(p => { const s = h('span', {}, null, lg); const i = h('i', {}, null, s); i.style.background = p._color; if (p.owner === 'pcc') i.style.opacity = .55; s.append(' ' + p.name); });
-  const hasPcc = state.policies.some(p => p.owner === 'pcc' && !p.managed);
-  if (hasPcc) { const b = h('button', { class:'btn', type:'button' }, showPcc ? 'Nascondi LSP dei router' : 'Mostra LSP dei router', lg); b.style.marginLeft = 'auto'; b.onclick = () => { showPcc = !showPcc; render(); }; }
-  if (!shown.length) h('span', {}, 'Nessuna LSP da mostrare', lg);
+  // numeri dei salti: solo per la LSP evidenziata (o se ce n'è una sola)
+  const focus = pick || (nS === 1 ? shown[0] : null);
+  if (focus) focus.hops.forEach((id, i) => { const q = POS[id]; if (!q) return; const x = q[0] + 32, y = q[1] - 30 - (i % 2) * 0;
+    badges.push(`<g aria-hidden="true"><circle cx="${x + (i % 3) * 6}" cy="${y}" r="10.5" fill="${focus._color}" stroke="var(--surface)" stroke-width="2.5"/><text x="${x + (i % 3) * 6}" y="${y + 4.5}" text-anchor="middle" fill="#fff" style="font:700 12px 'IBM Plex Mono',monospace;stroke:none">${i + 1}</text></g>`); });
+  h += under.join('') + over.join('');
+  // sigla e (a richiesta) metriche del link, come i chip della mappa dell'Agentic IP Lab
+  h += '<g class="chip">';
+  for (const g of Object.values(geo)) {
+    const { l, a, b } = g, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, hz = Math.abs(g.ux) > Math.abs(g.uy);
+    if (SHOW.met || !l.up) {
+      const txt = l.up ? `${g.id} · igp ${l.ab.igp || '-'} · ${l.ab.delay_us || '-'} µs` : `${g.id} ${T('giù')}`, w = Math.max(64, txt.length * 6.9 + 34), c = l.up ? 'var(--ink-3)' : 'var(--crit)';
+      h += `<g aria-hidden="true"><rect class="chipbg" x="${mx - w / 2}" y="${my - 12}" width="${w}" height="24" rx="3" stroke="${c}"/><text class="chipt" x="${mx}" y="${my + 4.5}"><tspan fill="${l.up ? 'var(--good)' : 'var(--crit)'}">${l.up ? '●' : '✕'}</tspan> ${esc(txt)}</text></g>`;
+    } else h += `<g aria-hidden="true"><text class="idt" x="${hz ? mx : mx + 16}" y="${hz ? my + 20 : my + 4.5}">${esc(g.id)}</text></g>`;
+  }
+  h += '</g>';
+  // router: cerchio con il simbolo di instradamento; nome a sinistra, a destra o sotto
+  const side = x => x < 460 ? 'l' : x > 540 ? 'r' : 'b';
+  for (const [id, [x, y]] of Object.entries(POS)) {
+    const n = byId[id], up = !n || n.up, sd = side(x), tx = sd === 'l' ? x - 36 : sd === 'r' ? x + 36 : x, ty = sd === 'b' ? y + 45 : y + 5, ta = sd === 'l' ? 'end' : sd === 'r' ? 'start' : 'middle';
+    h += `<g class="node ${roleOf(id)}${up ? '' : ' down'}"><title>${esc(id)}${n && n.system_ip ? ' · ' + esc(n.system_ip) : ''}${n && n.node_sid ? ' · SID ' + n.node_sid : ''}</title>`
+      + `<circle class="body" cx="${x}" cy="${y}" r="${NR}"/><g transform="translate(${x} ${y})">${GLY_R}</g>`
+      + `<text class="nn" x="${tx}" y="${ty}" text-anchor="${ta}">${esc(id)}</text>`
+      + (up ? (SHOW.met && n && n.node_sid ? `<text class="ns" x="${tx}" y="${ty + 15}" text-anchor="${ta}">SID ${n.node_sid}</text>` : '')
+            : `<text class="nd" x="${tx}" y="${ty + 15}" text-anchor="${ta}"><tspan style="fill:var(--crit)">✕</tspan> ${T('assente dal TED')}</text>`) + '</g>';
+  }
+  h += badges.join('');
+  svg.innerHTML = h;
+
+  // legenda
+  const sw = (c, extra) => `<svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${c}" stroke-width="3" stroke-linecap="round" ${extra || ''}/></svg>`;
+  const lsps = shown.map(p => `<span class="lgi">${sw(p._color, !p.managed && p.owner === 'pcc' ? 'stroke-dasharray="2 7"' : '')}${esc(p.name)}</span>`).join('') || `<span>${T('nessuna LSP da mostrare')}</span>`;
+  $('legend').innerHTML = `<li class="lg"><b>${T('Rete')}</b><span class="lgi">${sw('var(--ink-3)')}${T('collegamento')}</span><span>${T('spesso = 10 Gbps, sottile = 1 Gbps')}</span><span class="lgi"><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="var(--crit)" stroke-width="3" stroke-dasharray="5 5"/></svg>${T('link assente dal TED')}</span></li>`
+    + `<li class="lg"><b>LSP</b>${lsps}</li>`
+    + `<li class="lg"><b>${T('Segno')}</b><span class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="var(--tp)" stroke-width="11" opacity=".24" stroke-linecap="round"/><line x1="3" y1="7" x2="31" y2="7" stroke="var(--tp)" stroke-width="3" stroke-dasharray="9 8"/></svg>${T('LSP del PCE (frecce = verso, numeri = salti)')}</span><span class="lgi">${sw('var(--ink-3)', 'stroke-dasharray="2 7"')}${T('LSP dei router (solo riportate)')}</span></li>`;
+  document.querySelectorAll('#show button').forEach(b => b.setAttribute('aria-pressed', String(!!SHOW[b.dataset.l])));
 }
+$('show').addEventListener('click', ev => { const b = ev.target.closest('button[data-l]'); if (!b) return; SHOW[b.dataset.l] = !SHOW[b.dataset.l]; drawMap(); });
+$('map').addEventListener('click', ev => { const t = ev.target.closest('[data-lsp]'); if (!t) return; const key = t.getAttribute('data-lsp'); selected = selected === key ? null : key; render(); });
 
 function drawPolicies() {
   const box = $('policies'); box.replaceChildren();
-  if (!state.policies.length) { h('div', { class:'empty' }, 'Nessuna LSP: creane una dal modulo.', box); return; }
+  if (!state.policies.length) { h('div', { class:'empty' }, T('Nessuna LSP: creane una dal modulo.'), box); return; }
   const t = h('table', {}, null, box);
   const hd = h('tr', {}, null, h('thead', {}, null, t));
-  ['LSP','Da → A','Tipo','Stato','Segment list','Percorso stimato','Origine',''].forEach(x => h('th', {}, x, hd));
+  ['LSP','Da → A','Tipo','Stato','Segment list','Percorso stimato','Origine',''].forEach(x => h('th', {}, T(x), hd));
   const tb = h('tbody', {}, null, t);
   state.policies.forEach(p => {
     const key = p.peer + '|' + p.name;
@@ -293,21 +475,21 @@ function drawPolicies() {
     if (p._color) { const s = h('span', { class:'sw' }, null, n); s.style.background = p._color; }
     n.append(p.name);
     h('td', { class:'mono' }, `${p.headend} → ${p.endpoint}`, r);
-    h('td', {}, p.type === 'dynamic' ? 'dinamica ' + (p.metric || '') : p.type === 'explicit' ? 'esplicita' : 'riportata', r);
+    h('td', {}, p.type === 'dynamic' ? T('dinamica') + ' ' + (p.metric || '') : p.type === 'explicit' ? T('esplicita') : T('riportata'), r);
     h('span', { class:'tag ' + p.state }, p.state, h('td', {}, null, r));
     h('td', { class:'mono' }, p.segments.map(s => s.sid).join(' → ') || '—', r);
     h('td', { class:'mono' }, p.hops.join(' → '), r);
     h('span', { class:'tag ' + (p.managed ? 'bridge' : '') }, p.managed ? 'PCE' : p.owner === 'pcc' ? 'router' : 'Pola', h('td', {}, null, r));
     const act = h('td', {}, null, r);
-    if (p.managed) { const b = h('button', { class:'btn danger', type:'button' }, 'Cancella', act); b.onclick = async ev => { ev.stopPropagation(); b.disabled = true; try { await api('policies/' + encodeURIComponent(p.name), { method:'DELETE' }); } catch (e) { alert(e.message); } b.disabled = false; }; }
+    if (p.managed) { const b = h('button', { class:'btn danger', type:'button' }, T('Cancella'), act); b.onclick = async ev => { ev.stopPropagation(); b.disabled = true; try { await api('policies/' + encodeURIComponent(p.name), { method:'DELETE' }); } catch (e) { alert(e.message); } b.disabled = false; }; }
   });
 }
 
 function drawSessions() {
   const box = $('sessions'); box.replaceChildren();
-  if (!state.sessions.length) { h('div', { class:'empty' }, 'Nessuna sessione PCEP', box); return; }
+  if (!state.sessions.length) { h('div', { class:'empty' }, T('Nessuna sessione PCEP'), box); return; }
   const t = h('table', {}, null, box), hd = h('tr', {}, null, h('thead', {}, null, t));
-  ['Router','Stato','Sync','Attiva da'].forEach(x => h('th', {}, x, hd));
+  ['Router','Stato','Sync','Attiva da'].forEach(x => h('th', {}, T(x), hd));
   const tb = h('tbody', {}, null, t);
   state.sessions.forEach(s => {
     const r = h('tr', {}, null, tb);
@@ -331,16 +513,16 @@ function fillSelects() {
 }
 
 function logEvent(e) {
-  if (sc.phase && ['lsp','link','node'].includes(e.type) && new Date(e.ts).getTime() >= sc.t0 - 1000) tlAdd('ev', e.msg);
+  if (sc.phase && ['lsp','link','node'].includes(e.type) && new Date(e.ts).getTime() >= sc.t0 - 1000) tlAdd('ev', trMsg(e.msg));
   events.push(e); if (events.length > 150) events.shift();
   const box = $('log');
   const d = h('div', { class: e.level === 'warn' ? 'lw' : e.level === 'error' ? 'le' : '' });
-  h('span', { class:'t' }, new Date(e.ts).toLocaleTimeString('it-IT'), d);
+  h('span', { class:'t' }, new Date(e.ts).toLocaleTimeString(LANG === 'en' ? 'en-GB' : 'it-IT'), d);
   h('span', { class:'t' }, e.type, d);
-  h('span', { class:'m' }, e.msg, d);
+  h('span', { class:'m' }, trMsg(e.msg), d);
   box.prepend(d);
   while (box.children.length > 150) box.lastChild.remove();
-  $('evn').textContent = events.length + ' eventi';
+  $('evn').textContent = events.length + ' ' + T('eventi');
 }
 
 // ── Modulo ───────────────────────────────────────────────────────────────────
@@ -352,7 +534,7 @@ $('f').onsubmit = async ev => {
   if ($('f-mode').value === 'explicit') body.segments = $('f-sids').value.split(/[\s,]+/).filter(Boolean);
   else { body.metric = $('f-metric').value; if ($('f-wp').value) body.waypoints = [$('f-wp').value]; }
   $('f-go').disabled = true;
-  try { await api('policies', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) }); m.className = 'msg ok'; m.textContent = 'Richiesta inviata a Pola'; $('f-name').value = ''; }
+  try { await api('policies', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) }); m.className = 'msg ok'; m.textContent = T('Richiesta inviata a Pola'); $('f-name').value = ''; }
   catch (e) { m.className = 'msg err'; m.textContent = e.message; }
   $('f-go').disabled = false;
 };
@@ -365,7 +547,7 @@ async function loadScenarios() {
   const g = $('sc-grid'); g.replaceChildren();
   sc.list.forEach(x => {
     const c = h('div', { class:'sc' + (sc.cur === x.id ? ' sel' : '') }, null, g);
-    h('h3', {}, x.title, c); h('p', {}, x.summary, c); h('p', { class:'why' }, x.why, c);
+    h('h3', {}, L(x, 'title'), c); h('p', {}, L(x, 'summary'), c); h('p', { class:'why' }, L(x, 'why'), c);
     c.onclick = () => selectScenario(x.id);
   });
 }
@@ -376,16 +558,16 @@ function selectScenario(id) {
   $('sc-run').classList.add('on'); $('sc-checks').replaceChildren(); $('sc-tl').replaceChildren(); $('sc-msg').textContent = ''; $('sc-phase').textContent = '';
   const b = $('sc-btns'); b.replaceChildren();
   const add = (label, cls, fn) => { const e = h('button', { class:'btn ' + cls, type:'button' }, label, b); e.onclick = async () => { e.disabled = true; try { await fn(); } catch (er) { scMsg(er.message, true); } e.disabled = false; }; return e; };
-  add('1 · Applica le policy', 'primary', () => scStep('apply'));
+  add(T('1 · Applica le policy'), 'primary', () => scStep('apply'));
   if (x.fault) {
-    add('2 · Provoca il guasto', '', () => scStep('fault'));
-    add('3 · Ripristina', '', () => scStep('restore'));
+    add(T('2 · Provoca il guasto'), '', () => scStep('fault'));
+    add(T('3 · Ripristina'), '', () => scStep('restore'));
   }
-  add('Reset', 'danger', async () => { await api('scenarios/' + id + '/reset', { method:'POST' }); clearInterval(sc.timer); sc.phase = null; scMsg('Scenario azzerato: LSP cancellate e guasti tolti'); $('sc-checks').replaceChildren(); });
-  scMsg('Premi «Applica le policy» per iniziare.');
+  add(T('Reset'), 'danger', async () => { await api('scenarios/' + id + '/reset', { method:'POST' }); clearInterval(sc.timer); sc.phase = null; scMsg(T('Scenario azzerato: LSP cancellate e guasti tolti')); $('sc-checks').replaceChildren(); });
+  scMsg(T('Premi «Applica le policy» per iniziare.'));
 }
 function scMsg(t, err) { const m = $('sc-msg'); m.textContent = t; m.className = 'msg' + (err ? ' err' : ''); }
-const PHASE_LABEL = { apply:'policy applicate', fault:'guasto', restore:'ripristino' };
+const PHASE_LABEL = { apply: T('policy applicate'), fault: T('guasto'), restore: T('ripristino') };
 function tlAdd(kind, text) {
   const t = ((Date.now() - sc.t0) / 1000).toFixed(1) + ' s';
   const d = h('div', {}, null, $('sc-tl')); h('span', { class: kind === 'act' ? 'a' : '' }, t, d); h('span', {}, text, d);
@@ -394,18 +576,18 @@ function tlAdd(kind, text) {
 async function scStep(step) {
   const id = sc.cur, x = sc.list.find(s => s.id === id);
   sc.phase = step; sc.t0 = Date.now(); $('sc-tl').replaceChildren(); $('sc-phase').textContent = '(' + PHASE_LABEL[step] + ')';
-  tlAdd('act', step === 'apply' ? 'policy inviate a Pola' : step === 'fault' ? 'guasto: ' + x.fault : 'ripristino: ' + x.fault);
-  scMsg('In corso…');
+  tlAdd('act', step === 'apply' ? T('policy inviate a Pola') : step === 'fault' ? T('guasto: ') + x.fault : T('ripristino: ') + x.fault);
+  scMsg(T('In corso…'));
   const r = await api('scenarios/' + id + '/' + step, { method:'POST' });
-  if (step === 'apply' && r.results && r.results.some(z => z.existing)) scMsg('Alcune LSP esistevano già: premi Reset per ripartire da zero.', true);
+  if (step === 'apply' && r.results && r.results.some(z => z.existing)) scMsg(T('Alcune LSP esistevano già: premi Reset per ripartire da zero.'), true);
   clearInterval(sc.timer);
   const poll = async () => {
     try {
       const st = await api('scenarios/' + id + '/status?phase=' + step);
       const b = $('sc-checks'); b.replaceChildren();
-      st.checks.forEach(c => { const e = h('div', { class:'chk ' + (c.ok ? 'ok' : 'no') }, null, b); h('span', { class:'i' }, c.ok ? '✓' : '○', e); const t = h('div', {}, c.text, e); if (c.detail) h('span', { class:'d' }, c.detail, t); });
-      if (st.allOk) { scMsg('Tutte le verifiche di questa fase sono soddisfatte (' + ((Date.now() - sc.t0) / 1000).toFixed(1) + ' s).'); clearInterval(sc.timer); }
-      else scMsg('In attesa che le verifiche passino…');
+      st.checks.forEach(c => { const e = h('div', { class:'chk ' + (c.ok ? 'ok' : 'no') }, null, b); h('span', { class:'i' }, c.ok ? '✓' : '○', e); const t = h('div', {}, L(c, 'text'), e); if (c.detail) h('span', { class:'d' }, c.detail.replace(/^LSP assente$/, T('LSP assente')).replace(/^in comune: /, T('in comune: ')), t); });
+      if (st.allOk) { scMsg(T('Tutte le verifiche di questa fase sono soddisfatte (') + ((Date.now() - sc.t0) / 1000).toFixed(1) + ' s).'); clearInterval(sc.timer); }
+      else scMsg(T('In attesa che le verifiche passino…'));
     } catch (e) { scMsg(e.message, true); }
   };
   poll(); sc.timer = setInterval(poll, 1500);
@@ -418,18 +600,19 @@ function connect() {
   es = new EventSource('/api/pce/events');
   es.addEventListener('state', m => { try { state = JSON.parse(m.data); render(); setLive('◉ LIVE', 'live'); } catch {} });
   es.addEventListener('pce', m => { try { logEvent(JSON.parse(m.data)); } catch {} });
-  es.onerror = () => { setLive('◌ RICONNESSIONE', 'err'); };
+  es.onerror = () => { setLive(T('◌ RICONNESSIONE'), 'err'); };
   es.onopen = () => setLive('◉ LIVE', 'live');
   // ripiego: anche con SSE attivo, un aggiornamento completo ogni 10 s (uptime delle sessioni)
   pollTimer = setInterval(async () => { try { state = await api('state'); render(); } catch {} }, 10000);
 }
 (async function init() {
+  initLang();
   try { state = await api('state'); render(); connect(); loadScenarios(); }
   catch (e) {
-    $('app').style.display = 'none'; $('off').style.display = 'block'; setLive('○ OFFLINE', 'err');
+    $('app').style.display = 'none'; $('off').style.display = 'block'; setLive(T('○ OFFLINE'), 'err');
     $('offmsg').textContent = e.status === 503 && e.body && e.body.enabled === false
-      ? 'La vista PCE è disabilitata in config.json (sezione "pce"). Avvia il lab con la variante PCE (bash SMART-GRID-DEMO/pce/pce-up.sh) e imposta "enabled": true.'
-      : 'Il pce-bridge non risponde (' + e.message + '). Controlla che il lab sia avviato con la variante PCE e che il container "pola" sia attivo.';
+      ? T('La vista PCE è disabilitata in config.json (sezione "pce"). Avvia il lab con la variante PCE (bash SMART-GRID-DEMO/pce/pce-up.sh) e imposta "enabled": true.')
+      : T('Il pce-bridge non risponde (') + e.message + T('). Controlla che il lab sia avviato con la variante PCE e che il container "pola" sia attivo.');
   }
 })();
 </script>

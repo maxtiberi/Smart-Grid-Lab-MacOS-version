@@ -14,7 +14,8 @@
           "node": "mpls-a1-2",
           "port": "1/1/c1/1"
         }
-      ]
+      ],
+      "label_en": "Failure of link L3 (ACCESS1-1 ↔ ACCESS1-2)"
     },
     "L3-delay": {
       "label": "Ritardo del link L3 sale a 20 ms (congestione simulata)",
@@ -32,7 +33,8 @@
           "apply": 20000,
           "restore": 600
         }
-      ]
+      ],
+      "label_en": "Delay of link L3 rises to 20 ms (simulated congestion)"
     }
   },
   "scenarios": [
@@ -63,14 +65,16 @@
             "policy": "sc-lat-igp",
             "node": "ACCESS1-2",
             "expect": true,
-            "text": "LSP IGP passa da ACCESS1-2"
+            "text": "LSP IGP passa da ACCESS1-2",
+            "text_en": "IGP LSP goes through ACCESS1-2"
           },
           {
             "type": "path-via",
             "policy": "sc-lat-delay",
             "node": "ACCESS1-2",
             "expect": true,
-            "text": "LSP ritardo passa da ACCESS1-2"
+            "text": "LSP ritardo passa da ACCESS1-2",
+            "text_en": "Delay LSP goes through ACCESS1-2"
           }
         ],
         "fault": [
@@ -79,21 +83,24 @@
             "policy": "sc-lat-delay",
             "node": "SR1-ACC1",
             "expect": true,
-            "text": "con L3 a 20 ms l'LSP ritardo aggira il link (via SR1-ACC1)"
+            "text": "con L3 a 20 ms l'LSP ritardo aggira il link (via SR1-ACC1)",
+            "text_en": "with L3 at 20 ms the delay LSP avoids the link (via SR1-ACC1)"
           },
           {
             "type": "path-via",
             "policy": "sc-lat-delay",
             "node": "ACCESS1-2",
             "expect": false,
-            "text": "... e non passa più da ACCESS1-2"
+            "text": "... e non passa più da ACCESS1-2",
+            "text_en": "... and no longer goes through ACCESS1-2"
           },
           {
             "type": "path-via",
             "policy": "sc-lat-igp",
             "node": "ACCESS1-2",
             "expect": true,
-            "text": "l'LSP IGP non si accorge del ritardo e resta su ACCESS1-2"
+            "text": "l'LSP IGP non si accorge del ritardo e resta su ACCESS1-2",
+            "text_en": "the IGP LSP does not notice the delay and stays on ACCESS1-2"
           }
         ],
         "restore": [
@@ -102,17 +109,22 @@
             "policy": "sc-lat-delay",
             "node": "ACCESS1-2",
             "expect": true,
-            "text": "ritardo di nuovo normale: l'LSP ritardo torna su ACCESS1-2"
+            "text": "ritardo di nuovo normale: l'LSP ritardo torna su ACCESS1-2",
+            "text_en": "delay back to normal: the delay LSP returns to ACCESS1-2"
           },
           {
             "type": "path-via",
             "policy": "sc-lat-delay",
             "node": "SR1-ACC1",
             "expect": false,
-            "text": "... e lascia SR1-ACC1"
+            "text": "... e lascia SR1-ACC1",
+            "text_en": "... and leaves SR1-ACC1"
           }
         ]
-      }
+      },
+      "title_en": "Low latency",
+      "summary_en": "Two LSPs ACCESS1-1 → ACCESS1-3: one with IGP metric, one with delay metric. When the delay of a link rises, only the second one changes path.",
+      "why_en": "The IGP only knows the administrative cost of links; the PCE also sees the measured delay (BGP-LS) and can optimise it."
     },
     {
       "id": "disjoint-1plus1",
@@ -147,21 +159,24 @@
             "type": "disjoint",
             "a": "sc-1p1-main",
             "b": "sc-1p1-backup",
-            "text": "i due percorsi non condividono nessun link"
+            "text": "i due percorsi non condividono nessun link",
+            "text_en": "the two paths share no link"
           },
           {
             "type": "path-via",
             "policy": "sc-1p1-main",
             "node": "ACCESS1-2",
             "expect": true,
-            "text": "principale via ACCESS1-2"
+            "text": "principale via ACCESS1-2",
+            "text_en": "main via ACCESS1-2"
           },
           {
             "type": "path-via",
             "policy": "sc-1p1-backup",
             "node": "SR1-ACC1",
             "expect": true,
-            "text": "protezione via SR1-ACC1"
+            "text": "protezione via SR1-ACC1",
+            "text_en": "protection via SR1-ACC1"
           }
         ],
         "fault": [
@@ -170,20 +185,23 @@
             "policy": "sc-1p1-main",
             "node": "SR1-ACC1",
             "expect": true,
-            "text": "il guasto di L3 colpisce la principale: viene ricalcolata (ora passa da SR1-ACC1)"
+            "text": "il guasto di L3 colpisce la principale: viene ricalcolata (ora passa da SR1-ACC1)",
+            "text_en": "the L3 failure hits the main path: it is recomputed (now goes through SR1-ACC1)"
           },
           {
             "type": "path-via",
             "policy": "sc-1p1-backup",
             "node": "SR1-ACC1",
             "expect": true,
-            "text": "la protezione non cambia con il guasto di L3"
+            "text": "la protezione non cambia con il guasto di L3",
+            "text_en": "the protection does not change with the L3 failure"
           },
           {
             "type": "state",
             "policy": "sc-1p1-backup",
             "state": "active",
-            "text": "la protezione resta attiva"
+            "text": "la protezione resta attiva",
+            "text_en": "the protection stays active"
           }
         ],
         "restore": [
@@ -191,10 +209,14 @@
             "type": "disjoint",
             "a": "sc-1p1-main",
             "b": "sc-1p1-backup",
-            "text": "a guasto rientrato i percorsi sono di nuovo disgiunti"
+            "text": "a guasto rientrato i percorsi sono di nuovo disgiunti",
+            "text_en": "after the failure is cleared the paths are disjoint again"
           }
         ]
-      }
+      },
+      "title_en": "Disjoint 1+1 paths",
+      "summary_en": "Two LSPs ACCESS1-1 → ACCESS1-3 with no link in common: main via ACCESS1-2, protection via SR1-ACC1 → SR1-ACC2.",
+      "why_en": "A single failure cannot touch both paths: this is the 1+1 model of teleprotection, but with the path chosen by the PCE."
     },
     {
       "id": "symmetry",
@@ -230,10 +252,14 @@
             "type": "symmetric",
             "fwd": "sc-sym-fwd",
             "rev": "sc-sym-rev",
-            "text": "il percorso di ritorno è l'inverso di quello di andata"
+            "text": "il percorso di ritorno è l'inverso di quello di andata",
+            "text_en": "the return path is the reverse of the forward path"
           }
         ]
-      }
+      },
+      "title_en": "Forward/return symmetry",
+      "summary_en": "The LSPs ACCESS1-1 → ACCESS1-3 and ACCESS1-3 → ACCESS1-1 follow the same path in opposite directions (SR1-ACC1, SR1-ACC2).",
+      "why_en": "Teleprotection measures the round-trip delay: if the two directions take different paths the measurement is asymmetric."
     },
     {
       "id": "failure-reopt",
@@ -256,7 +282,8 @@
             "policy": "sc-fr",
             "node": "ACCESS1-2",
             "expect": true,
-            "text": "percorso ottimo via ACCESS1-2"
+            "text": "percorso ottimo via ACCESS1-2",
+            "text_en": "optimal path via ACCESS1-2"
           }
         ],
         "fault": [
@@ -265,20 +292,23 @@
             "policy": "sc-fr",
             "node": "SR1-ACC1",
             "expect": true,
-            "text": "dopo il guasto l'LSP passa da SR1-ACC1"
+            "text": "dopo il guasto l'LSP passa da SR1-ACC1",
+            "text_en": "after the failure the LSP goes through SR1-ACC1"
           },
           {
             "type": "path-via",
             "policy": "sc-fr",
             "node": "ACCESS1-2",
             "expect": false,
-            "text": "... ed è uscita da ACCESS1-2 (percorso ricalcolato, non il giro lungo transitorio dell'IGP)"
+            "text": "... ed è uscita da ACCESS1-2 (percorso ricalcolato, non il giro lungo transitorio dell'IGP)",
+            "text_en": "... and has left ACCESS1-2 (recomputed path, not the transient long detour of the IGP)"
           },
           {
             "type": "state",
             "policy": "sc-fr",
             "state": "active",
-            "text": "l'LSP è attiva"
+            "text": "l'LSP è attiva",
+            "text_en": "the LSP is active"
           }
         ],
         "restore": [
@@ -287,17 +317,22 @@
             "policy": "sc-fr",
             "node": "ACCESS1-2",
             "expect": true,
-            "text": "a guasto rientrato l'LSP torna via ACCESS1-2"
+            "text": "a guasto rientrato l'LSP torna via ACCESS1-2",
+            "text_en": "after the failure is cleared the LSP returns via ACCESS1-2"
           },
           {
             "type": "path-via",
             "policy": "sc-fr",
             "node": "SR1-ACC1",
             "expect": false,
-            "text": "... e lascia SR1-ACC1"
+            "text": "... e lascia SR1-ACC1",
+            "text_en": "... and leaves SR1-ACC1"
           }
         ]
-      }
+      },
+      "title_en": "Failure and re-optimisation",
+      "summary_en": "One dynamic LSP ACCESS1-1 → ACCESS1-3. Link L3 goes down: the LSP is recomputed on the remaining path, then returns to the optimum when L3 comes back.",
+      "why_en": "On top of local protection (TI-LFA) the PCE recomputes the best path on the new topology. The timeline shows the timing of each step."
     }
   ]
 }

@@ -67,7 +67,7 @@ module.exports = function createScenarios({ pceUrl, enabled, mplsCfg, NET, scena
 
     function evalCheck(c, byName) {
         const p = n => byName[n];
-        const out = { text: c.text, ok: false, detail: '' };
+        const out = { text: c.text, text_en: c.text_en, ok: false, detail: '' };
         switch (c.type) {
             case 'path-via': {
                 const x = p(c.policy);
