@@ -52,6 +52,7 @@ footer{border-top:1px solid var(--hair);padding:20px 0 40px;color:var(--ink-3);f
 </head>
 <body>
 <header><div class="wrap">
+  <div class="eyebrow" style="float:right">Lingua: <b>IT</b> · <a href="/home.en.html" onclick="try{localStorage.setItem('tp-lang','en')}catch(e){}">EN</a></div>
   <div class="eyebrow">Laboratorio didattico · Nokia SR OS · containerlab</div>
   <h1>Smart Grid e teleprotezioni su IP/MPLS</h1>
   <p class="lead">Un unico progetto in tre parti: si capisce <b>perché</b> una rete elettrica ha bisogno di una rete IP/MPLS ad altissima affidabilità, si osserva una rete <b>reale</b> mentre lavora e si vede un <b>agente AI</b> che la governa quando qualcosa si rompe. Scegli da dove iniziare.</p>
@@ -130,6 +131,7 @@ footer{border-top:1px solid var(--hair);padding:20px 0 40px;color:var(--ink-3);f
 <footer><div class="wrap">Dashboard e Agentic IP Lab sono due servizi distinti sullo stesso host (porte 3000 e 3100); se la dashboard risulta non raggiungibile avviala con <code>node ping-service.js</code>.</div></footer>
 
 <script>
+try{ if (localStorage.getItem('tp-lang') === 'en') location.replace('/home.en.html'); }catch(e){}
 (function(){
   var port = 3000, url = location.protocol + '//' + location.hostname + ':' + port + '/';
   var a = document.getElementById('dash-link'), st = document.getElementById('dash-st');

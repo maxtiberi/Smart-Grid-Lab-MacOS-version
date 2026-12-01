@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart Grid over IP/MPLS · Start</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --sans:'Archivo',system-ui,-apple-system,"Segoe UI",sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  --page:#e8e6e1; --surface:#f2f0eb; --ink:#1a1a1a; --ink-2:#4a4a4a; --ink-3:#5a5a5a; --hair:#c9c5bb;
+  --accent:#4a4a68; --on-accent:#f2f0eb; --tp:#7b5fd9; --scada:#a8741a; --good:#3f7a5a; --crit:#c0303a; --focus:#4a4a68;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 var(--sans)}
+h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
+a{color:var(--accent)}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 32px}
+header{border-bottom:1px solid var(--ink);padding:40px 0 28px}
+.eyebrow{font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
+h1{font:300 clamp(32px,5vw,52px)/1.08 var(--sans);letter-spacing:-.02em;margin-top:10px;border-left:4px solid var(--ink);padding-left:18px}
+.lead{max-width:68ch;margin-top:18px;color:var(--ink-2);font-size:16px}
+main.wrap{padding-top:36px;padding-bottom:36px}
+.sec{font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);border-bottom:1px solid var(--hair);padding-bottom:8px;margin-bottom:20px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.card{background:var(--surface);border:1px solid var(--ink);display:flex;flex-direction:column}
+.card .top{height:8px}
+.card .body{padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card .num{font:500 12px var(--mono);letter-spacing:.08em;color:var(--ink-3)}
+.card h2{font:600 22px/1.2 var(--sans)}
+.card p{color:var(--ink-2)}
+.card ul{display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--ink-2)}
+.card li{padding-left:16px;position:relative}.card li:before{content:"";position:absolute;left:0;top:.6em;width:7px;height:7px;background:var(--ink)}
+.use{font-size:13px;border-top:1px solid var(--hair);padding-top:10px;color:var(--ink-3)}
+.use b{color:var(--ink)}
+.go{margin-top:auto;display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-top:6px}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;background:var(--ink);color:var(--on-accent);border:1px solid var(--ink);font:600 14px var(--sans);text-decoration:none}
+.btn:hover{background:var(--accent);border-color:var(--accent)}
+.btn.alt{background:transparent;color:var(--ink)}.btn.alt:hover{background:var(--ink);color:var(--on-accent)}
+.st{font:500 12px var(--mono);display:inline-flex;align-items:center;gap:6px;color:var(--ink-2)}
+.st i{width:9px;height:9px;border-radius:50%;background:var(--hair);border:1px solid var(--ink-3)}
+.st.on i{background:var(--good);border-color:var(--good)}.st.off i{background:var(--crit);border-color:var(--crit)}
+.path{margin-top:36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0;border:1px solid var(--ink);background:var(--surface)}
+.path div{padding:18px 20px;border-right:1px solid var(--hair)}.path div:last-child{border-right:0}
+.path b{display:block;font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
+.path span{color:var(--ink-2);font-size:14px}
+footer{border-top:1px solid var(--hair);padding:20px 0 40px;color:var(--ink-3);font-size:13px}
+@media (max-width:600px){.wrap{padding:0 16px}.path div{border-right:0;border-bottom:1px solid var(--hair)}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="eyebrow" style="float:right">Language: <a href="/" onclick="try{localStorage.setItem('tp-lang','it')}catch(e){}">IT</a> · <b>EN</b></div>
+  <div class="eyebrow">Teaching laboratory · Nokia SR OS · containerlab</div>
+  <h1>Smart Grid and teleprotection over IP/MPLS</h1>
+  <p class="lead">A single project in three parts: understand <b>why</b> a power grid needs a highly reliable IP/MPLS network, watch a <b>real</b> network at work, and see an <b>AI agent</b> manage it when something breaks. Choose where to start.</p>
+</div></header>
+
+<main class="wrap">
+  <h2 class="sec">Three ways in</h2>
+  <div class="cards">
+
+    <section class="card" aria-labelledby="c1">
+      <div class="top" style="background:var(--tp)"></div>
+      <div class="body">
+        <span class="num">01 · UNDERSTAND</span>
+        <h2 id="c1">Smart Grid and teleprotection over IP/MPLS</h2>
+        <p>The teaching design that explains how it works: why grid protections must exchange a command within a few milliseconds, and what changes when moving from the old dedicated links to IP/MPLS.</p>
+        <ul>
+          <li><b>Teleprotection:</b> the 4 phases of grid evolution, the POTT, PUTT, DCB and GOOSE schemes, the effect of delay and jitter, a step-by-step simulator and a glossary.</li>
+          <li><b>Architecture</b> (in Italian): from the power plant to the consumer, the IP/MPLS control network and its services (teleprotection, SCADA, WAMS, AMI, DER, PTP); click a component for details.</li>
+        </ul>
+        <p class="use"><b>Start here if</b> the topic is new to you or you want the theory before looking at the network.</p>
+        <div class="go">
+          <a class="btn" href="/design/teleprotezioni.en.dc.html">Teleprotection</a>
+          <a class="btn alt" href="/design/architettura.dc.html">Architecture (IT)</a>
+          <span class="st on" title="Served by this server"><i></i>always available</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="c2">
+      <div class="top" style="background:var(--scada)"></div>
+      <div class="body">
+        <span class="num">02 · OBSERVE</span>
+        <h2 id="c2">Smart Grid Dashboard</h2>
+        <p>The dashboard of the real network in containerlab: seven Nokia SR-SIM routers with backbone, aggregation and access, queried live via gNMI and SNMP.</p>
+        <ul>
+          <li>MPLS map with the real path of the SR-TE LSPs and their changes.</li>
+          <li>Link telemetry and simulators of the RTUs, the turbine and the teleprotection.</li>
+          <li>State of services, sessions and interfaces, read from the routers, not simulated.</li>
+        </ul>
+        <p class="use"><b>Start here if</b> you want to see what the network is doing now: traffic, latency, paths, node status.</p>
+        <div class="go">
+          <a class="btn" id="dash-link" href="#">Open the dashboard</a>
+          <span class="st" id="dash-st"><i></i>checking…</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" aria-labelledby="c3">
+      <div class="top" style="background:var(--accent)"></div>
+      <div class="body">
+        <span class="num">03 · ACT</span>
+        <h2 id="c3">Agentic IP Lab</h2>
+        <p>The AI agent demo: you cause a failure or a degradation and watch the agent reason through the cycle <i>intent → observe → decide → act → verify</i>, on the simulated or the real network.</p>
+        <ul>
+          <li>Ready-made scenarios: fibre cut, node shutdown, silent degradation, increased latency and jitter.</li>
+          <li>The Claude brain proposes and, depending on the autonomy level, applies the fix; then it rolls it back by itself once the repair is done.</li>
+          <li>Alarm centre showing the cascade of signals a single failure produces.</li>
+        </ul>
+        <p class="use"><b>Start here if</b> you want to try what happens when the network breaks and how an agent can step in.</p>
+        <div class="go">
+          <a class="btn" href="/lab">Open the Agentic IP Lab</a>
+          <span class="st on" title="Served by this server"><i></i>online</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <h2 class="sec" style="margin-top:44px">Suggested path</h2>
+  <div class="path">
+    <div><b>1 · Theory</b><span>Read “Teleprotection” and try the simulator: see why milliseconds matter.</span></div>
+    <div><b>2 · Network</b><span>Open the dashboard and look at the real path of the teleprotection LSP.</span></div>
+    <div><b>3 · Failure</b><span>In the Agentic IP Lab cause a failure and watch the agent’s decision.</span></div>
+  </div>
+</main>
+
+<footer><div class="wrap">The dashboard and the Agentic IP Lab are two separate services on the same host (ports 3000 and 3100); if the dashboard is unreachable, start it with <code>node ping-service.js</code>.</div></footer>
+
+<script>
+(function(){
+  var port = 3000, url = location.protocol + '//' + location.hostname + ':' + port + '/';
+  var a = document.getElementById('dash-link'), st = document.getElementById('dash-st');
+  a.href = url;
+  var c = new AbortController(), t = setTimeout(function(){ c.abort(); }, 2500);
+  fetch(url, { mode: 'no-cors', signal: c.signal }).then(function(){
+    st.className = 'st on'; st.lastChild.textContent = 'online';
+  }).catch(function(){
+    st.className = 'st off'; st.lastChild.textContent = 'unreachable';
+  }).finally(function(){ clearTimeout(t); });
+})();
+</script>
+</body>
+</html>

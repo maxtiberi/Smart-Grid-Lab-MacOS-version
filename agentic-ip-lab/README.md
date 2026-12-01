@@ -114,7 +114,7 @@ Una sola pagina (`public/index.html`, nessuna dipendenza), **nello stile della d
 **`/`** (`public/home.html`; `/home` reindirizza qui) è la pagina d'ingresso sulla porta 3100: tre schede con spiegazione e pulsante per il design didattico (Teleprotezioni e Architettura), la **Smart Grid Dashboard** (porta 3000, stesso host; mostra se è raggiungibile) e l'**Agentic IP Lab**, più un percorso consigliato. L'Agentic IP Lab è su **`/lab`** (`http://<host>:3100/lab`). Vi si torna dal link «Home del progetto» nell'intestazione e da «⌂ Home» nelle pagine del design.
 
 Nell'intestazione, accanto allo stato del lab, il blocco **Design Smart Grid** apre le due pagine del design sviluppato a parte, che spiega come funziona una rete Smart Grid:
-- **Teleprotezioni** (`/design/teleprotezioni.dc.html`): evoluzione della rete in 4 fasi, schemi POTT/PUTT/DCB/GOOSE, effetto di ritardo e jitter dell'IP/MPLS, simulatore passo-passo e glossario.
+- **Teleprotezioni** (`/design/teleprotezioni.dc.html`, versione inglese: `/design/teleprotezioni.en.dc.html`, selettore IT/EN nell’intestazione): evoluzione della rete in 4 fasi, schemi POTT/PUTT/DCB/GOOSE, effetto di ritardo e jitter dell'IP/MPLS, simulatore passo-passo e glossario.
 - **Architettura** (`/design/architettura.dc.html`): catena di potenza e rete di controllo IP/MPLS, servizi (teleprotezione, SCADA, WAMS, AMI, DER, PTP) e pannello dei componenti.
 - **↗ Originale**: il design su claude.ai (privato, serve l'accesso). Dalle pagine locali un rimando riporta al lab, e nella tabella dei servizi l'intento con jitter rimanda al design.
 
