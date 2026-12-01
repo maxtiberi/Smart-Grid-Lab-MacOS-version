@@ -71,6 +71,24 @@ for ip in $ROUTERS; do
     echo "  ✓ $ip"
 done
 
+if [[ $TARGET == *pce* ]]; then
+    say "Attendo il pce-bridge (sessioni PCEP e TED di Pola, fino a 5 minuti)"
+    deadline=$((SECONDS + 300)); ok=0
+    while (( SECONDS < deadline )); do
+        st="$(curl -s --noproxy '*' -m 4 http://192.168.30.41:8090/api/pce/state 2>/dev/null || true)"
+        if [[ -n "$st" ]] && python3 - "$st" <<'PY'
+import json, sys
+d = json.loads(sys.argv[1])
+up = sum(1 for s in d["sessions"] if s["state"] == "up" and s["sync"] == "finished")
+sys.exit(0 if d["pola_up"] and d["ted_enabled"] and up == 7 and sum(1 for l in d["links"] if l["up"]) == 8 else 1)
+PY
+        then ok=1; break; fi
+        sleep 5
+    done
+    (( ok )) && echo "  ✓ 7 sessioni PCEP, TED completo (7 nodi, 8 link): http://192.168.30.41:8090/api/pce/state" \
+             || echo "  ! il bridge non ha ancora un quadro completo: controlla 'docker exec pola pola session' e 'docker logs pola'"
+fi
+
 if [[ $SERVICE = 1 ]] && systemctl --user cat smartgrid >/dev/null 2>&1; then
     say "Riavvio il servizio smartgrid"
     systemctl --user start smartgrid

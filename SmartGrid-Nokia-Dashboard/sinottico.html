@@ -1516,6 +1516,7 @@
                 <h2 class="bay-title mpls-title" id="h-mpls">MPLS network</h2>
                 <p class="bay-note">Seven Nokia SR OS routers carry the protection and SCADA traffic. Select dc1, dc2 or ACCESS1-1 for live telemetry.</p>
                 <a class="bay-link" href="telemetry.html" target="_blank" rel="noopener">Open telemetry detail</a>
+                <a class="bay-link" id="pce-link" href="pce.html" target="_blank" rel="noopener" hidden>PCE / LSP</a>
             </div>
             <div class="mpls-stage">
                 <div class="net">
@@ -2678,5 +2679,9 @@
       </div>
     </div>
     <script src="sinottico.js"></script>
+<script>
+/* Collegamento alla vista PCE: compare solo se il pce-bridge risponde (lab avviato con la variante PCE) */
+fetch('/api/pce/health').then(r => r.ok && r.json()).then(j => { const a = document.getElementById('pce-link'); if (j && j.ok && a) a.hidden = false; }).catch(() => {});
+</script>
 </body>
 </html>

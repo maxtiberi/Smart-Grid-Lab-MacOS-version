@@ -4,7 +4,7 @@ FROM debian:bookworm-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates iproute2 iputils-ping net-tools tcpdump procps \
  && rm -rf /var/lib/apt/lists/*
-COPY polad pola run.sh /usr/local/bin/
+COPY polad pola pce-bridge run.sh /usr/local/bin/
 RUN mkdir -p /var/log/pola /pola
 WORKDIR /pola
 ENTRYPOINT ["/usr/local/bin/run.sh"]

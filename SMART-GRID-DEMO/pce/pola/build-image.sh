@@ -21,6 +21,7 @@ git -C "$WORK/src" fetch -q --depth 1 origin "$POLA_REF" && git -C "$WORK/src" c
 for P in "$HERE"/patches/*.patch; do   # patch locali a Pola (vedi patches/ e docs/pce/PHASE_2.md)
     [[ -e "$P" ]] && git -C "$WORK/src" apply "$P" && echo "  patch applicata: $(basename "$P")"
 done
+mkdir -p "$WORK/src/cmd/pce-bridge" && cp "$HERE/../bridge/main.go" "$WORK/src/cmd/pce-bridge/"   # sidecar REST/SSE (Fase 3)
 NEED="$(awk '/^go /{print $2; exit}' "$WORK/src/go.mod")"
 
 GO="$(command -v go || true)"
@@ -35,7 +36,7 @@ fi
 echo "▶ Compilo Pola $(git -C "$WORK/src" rev-parse --short HEAD) con $("$GO" version)"
 mkdir -p "$WORK/bin"
 (cd "$WORK/src" && GOPATH="$CACHE/gopath" CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" \
-    "$GO" build -ldflags "-X github.com/nttcom/pola/internal/version.version=$(git rev-parse --short HEAD)" -o "$WORK/bin/" ./cmd/polad ./cmd/pola)
+    "$GO" build -ldflags "-X github.com/nttcom/pola/internal/version.version=$(git rev-parse --short HEAD)" -o "$WORK/bin/" ./cmd/polad ./cmd/pola ./cmd/pce-bridge)
 cp "$HERE/Dockerfile" "$HERE/run.sh" "$WORK/bin/"
 PROXY_ARGS=()
 for v in http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY; do

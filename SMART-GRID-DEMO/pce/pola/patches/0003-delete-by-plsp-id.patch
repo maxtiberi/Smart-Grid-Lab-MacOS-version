@@ -1,0 +1,56 @@
+diff --git a/pkg/server/grpc_server.go b/pkg/server/grpc_server.go
+index 1b6a572..7cff7d2 100644
+--- a/pkg/server/grpc_server.go
++++ b/pkg/server/grpc_server.go
+@@ -746,6 +746,10 @@ func (s *APIServer) DeleteSRPolicy(_ context.Context, input *pb.DeleteSRPolicyRe
+ 
+ 	inputSRPolicy := input.GetSrPolicy()
+ 
++	if inputSRPolicy.GetPlspId() != 0 {
++		return s.deleteSRPolicyByPlspID(inputSRPolicy)
++	}
++
+ 	var segmentList []table.Segment
+ 
+ 	endpoint, ok := netip.AddrFromSlice(inputSRPolicy.GetEndpoint())
+@@ -795,6 +799,27 @@ func (s *APIServer) DeleteSRPolicy(_ context.Context, input *pb.DeleteSRPolicyRe
+ 	return &pb.DeleteSRPolicyResponse{}, nil
+ }
+ 
++// deleteSRPolicyByPlspID deletes the SR Policy identified by its PLSP-ID on the given session.
++func (s *APIServer) deleteSRPolicyByPlspID(inputSRPolicy *pb.SRPolicy) (*pb.DeleteSRPolicyResponse, error) {
++	pcepSession, err := getSyncedPCEPSession(s.pce, inputSRPolicy.GetPeerAddr())
++	if err != nil {
++		return nil, err
++	}
++
++	stored, exists := pcepSession.SearchSRPolicy(inputSRPolicy.GetPlspId())
++	if !exists {
++		return nil, newStatus(codes.NotFound, ReasonSRPolicyNotFound, "requested SR Policy not found")
++	}
++
++	s.logger.Info("Received DeleteSRPolicy API request (by PLSP-ID)", logger.Uint32("plspID", stored.PlspID))
++
++	if err := pcepSession.RequestSRPolicyDeleted(*stored); err != nil {
++		return nil, newStatus(codes.Internal, ReasonPCEPRequestFailed, "failed to send PC delete: %v", err)
++	}
++
++	return &pb.DeleteSRPolicyResponse{}, nil
++}
++
+ func srPolicyListFilter(req *pb.GetSRPolicyListRequest) (netip.Addr, error) {
+ 	var filterAddr netip.Addr
+ 
+@@ -927,6 +952,12 @@ var validator = map[ValidationKind]func(policy *pb.SRPolicy, asn uint32) error{
+ 			return errors.New("policy.PeerAddr must not be nil")
+ 		}
+ 
++		// Delete by PLSP-ID: color/endpoint/name are not needed (PCCs such as Nokia SR OS
++		// report color 0, so the (color, endpoint) lookup cannot find the policy).
++		if policy.GetPlspId() != 0 {
++			return nil
++		}
++
+ 		if policy.GetColor() == 0 {
+ 			return errors.New("policy.Color must not be zero")
+ 		}

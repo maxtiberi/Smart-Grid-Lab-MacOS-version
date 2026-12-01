@@ -1,0 +1,63 @@
+diff --git a/pkg/server/grpc_server.go b/pkg/server/grpc_server.go
+index 7cff7d2..39406cb 100644
+--- a/pkg/server/grpc_server.go
++++ b/pkg/server/grpc_server.go
+@@ -622,6 +622,21 @@ func sendSRPolicyRequest(s *APIServer, input *pb.CreateSRPolicyRequest, path res
+ 		CandidatePath: path.CandidatePath,
+ 	}
+ 
++	// Adopt an LSP the PCC re-reported after a PCE restart: same name, PCE-initiated, but the PCE lost its
++	// candidate path (SR OS also reports color 0, so the (color, endpoint) lookup below cannot find it).
++	if id, exists := pcepSession.SearchPlspIDByName(inputSRPolicy.GetPolicyName()); exists {
++		s.logger.Info("Adopting existing SR Policy by name", logger.Uint32("plspID", id), logger.String("policyName", inputSRPolicy.GetPolicyName()))
++
++		srPolicy.PlspID = id
++		pcepSession.AdoptCandidatePath(id, inputSRPolicy.GetColor(), path.CandidatePath)
++
++		if err := pcepSession.SendPCUpdate(srPolicy); err != nil {
++			return newStatus(codes.Internal, ReasonPCEPRequestFailed, "failed to send PC update: %v", err)
++		}
++
++		return nil
++	}
++
+ 	if id, exists := pcepSession.SearchPlspID(inputSRPolicy.GetColor(), path.Endpoint); exists {
+ 		s.logger.Debug("Request to update SR Policy", logger.Uint32("plspID", id))
+ 
+diff --git a/pkg/server/session.go b/pkg/server/session.go
+index e6a7a68..54b3d1b 100644
+--- a/pkg/server/session.go
++++ b/pkg/server/session.go
+@@ -2637,6 +2637,32 @@ func (ss *Session) SearchSRPolicy(plspID uint32) (*table.SRPolicy, bool) {
+ 	return ss.searchSRPolicyLocked(plspID)
+ }
+ 
++// SearchPlspIDByName returns the PLSP-ID of the registered SR Policy with the given name.
++func (ss *Session) SearchPlspIDByName(name string) (uint32, bool) {
++	ss.srPoliciesMu.RLock()
++	defer ss.srPoliciesMu.RUnlock()
++
++	for _, v := range ss.srPolicies {
++		if v.Name == name {
++			return v.PlspID, true
++		}
++	}
++
++	return 0, false
++}
++
++// AdoptCandidatePath stores the candidate path (and color) requested by the API on an already registered policy,
++// so that dynamic policies are tracked again after a PCE restart.
++func (ss *Session) AdoptCandidatePath(plspID, color uint32, cp table.CandidatePath) {
++	ss.srPoliciesMu.Lock()
++	defer ss.srPoliciesMu.Unlock()
++
++	if p, ok := ss.searchSRPolicyLocked(plspID); ok {
++		p.CandidatePath = cp
++		p.Color = color
++	}
++}
++
+ // SearchPlspID returns the PLSP-ID of a registered SR Policy, along with a boolean value indicating if it was found.
+ func (ss *Session) SearchPlspID(color uint32, endpoint netip.Addr) (uint32, bool) {
+ 	ss.srPoliciesMu.RLock()

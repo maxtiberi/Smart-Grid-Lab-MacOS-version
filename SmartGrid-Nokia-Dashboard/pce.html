@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Grid — PCE / LSP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Stessi token di telemetry.html: la vista PCE è una pagina di dettaglio come quella */
+:root {
+  --bg-dark:#e8e6e1; --bg-card:#d0cec9; --bg-elevated:#f5f3ef;
+  --text-primary:#1a1a1a; --text-secondary:#4a4a4a; --text-tertiary:#55524d;
+  --accent-danger:#8a4a4a; --accent-success:#4a6a5a; --accent-warning:#8a7a4a;
+  --border:#3a3a3a; --line:#b9b6b0; --blue:#005AFF;
+  --lsp-1:#005AFF; --lsp-2:#c9620f; --lsp-3:#0d8f86; --lsp-4:#6b4fd0; --lsp-5:#b0245c; --lsp-6:#7a8a00;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Archivo',sans-serif;font-size:14px;color:var(--text-primary);background:var(--bg-dark);min-height:100vh}
+.mono{font-family:'IBM Plex Mono',monospace}
+header{background:#1a1a2e;color:#fff;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid rgba(0,90,255,.4);position:sticky;top:0;z-index:100;gap:16px;flex-wrap:wrap}
+header h1{font-size:1rem;font-weight:600;letter-spacing:.04em;color:#e8e8f0}
+header .sub{font-size:.75rem;color:#9a9ab8;margin-top:2px}
+.hr{display:flex;align-items:center;gap:12px}
+.badge{font-family:'IBM Plex Mono',monospace;font-size:.7rem;padding:4px 10px;border-radius:3px;border:1px solid #555;color:#ccc}
+.badge.live{border-color:#4a6a5a;color:#9fd3b8}.badge.err{border-color:#8a4a4a;color:#e8a8a8}
+a.btn,button.btn{font:inherit;font-size:.78rem;padding:6px 12px;border:1px solid var(--border);background:var(--bg-elevated);color:var(--text-primary);cursor:pointer;border-radius:3px;text-decoration:none}
+header a.btn{background:transparent;color:#e8e8f0;border-color:#666}
+button.btn:hover,a.btn:hover{background:#fff}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}button.primary:hover{background:#1a6bff}
+button.danger{color:var(--accent-danger)}
+button:disabled{opacity:.5;cursor:not-allowed}
+main{max-width:1500px;margin:0 auto;padding:20px 28px 48px;display:grid;gap:18px}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.stat{background:var(--bg-elevated);border:1px solid var(--line);padding:10px 14px}
+.stat .k{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-tertiary)}
+.stat .v{font-family:'IBM Plex Mono',monospace;font-size:1.25rem;margin-top:2px}
+.stat .v.bad{color:var(--accent-danger)}.stat .v.ok{color:var(--accent-success)}
+.cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px}
+@media(max-width:1100px){.cols{grid-template-columns:1fr}}
+section{background:var(--bg-elevated);border:1px solid var(--line)}
+section>h2{font-size:.8rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
+section>h2 small{font-weight:400;letter-spacing:0;text-transform:none;color:var(--text-tertiary);font-size:.75rem}
+.pad{padding:12px 14px}
+svg#map{width:100%;height:auto;display:block;background:var(--bg-dark)}
+.node rect{fill:#141c26;stroke:#141c26}.node text{fill:#fff;font-family:'IBM Plex Mono',monospace;font-size:12px}
+.node.down rect{fill:#8a4a4a;stroke:#8a4a4a}
+.node .sid{font-size:11px;fill:#9fb3c8}
+.link{stroke:#6a6a6a;stroke-width:2.5}.link.down{stroke:var(--accent-danger);stroke-dasharray:6 5;opacity:.7}
+.ltxt{font-family:'IBM Plex Mono',monospace;font-size:11px;fill:var(--text-secondary);paint-order:stroke;stroke:var(--bg-dark);stroke-width:3px}
+.lsp{fill:none;stroke-width:4;stroke-linecap:round;stroke-linejoin:round;opacity:.9;cursor:pointer}
+.lsp.pcc{stroke-dasharray:2 7;opacity:.55;stroke-width:3}
+.lsp.dim{opacity:.12}.lsp.sel{stroke-width:6;opacity:1}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;padding:8px 14px;border-top:1px solid var(--line);font-size:.75rem;color:var(--text-secondary)}
+.legend i{display:inline-block;width:18px;height:4px;vertical-align:middle;margin-right:5px;border-radius:2px}
+table{width:100%;border-collapse:collapse;font-size:.8rem}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-tertiary);font-weight:500}
+tr.row{cursor:pointer}tr.row:hover,tr.row.sel{background:#fff}
+td.name{font-weight:600;word-break:break-all}
+.tag{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:.75rem;padding:1px 6px;border:1px solid var(--line);border-radius:2px;color:var(--text-secondary);background:var(--bg-dark)}
+.tag.bridge{border-color:var(--blue);color:var(--blue)}.tag.up,.tag.active{border-color:var(--accent-success);color:var(--accent-success)}.tag.down{border-color:var(--accent-danger);color:var(--accent-danger)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+form{display:grid;gap:10px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-tertiary);display:grid;gap:4px}
+input,select{font:inherit;font-size:.84rem;padding:6px 8px;border:1px solid var(--line);background:#fff;border-radius:2px;color:var(--text-primary);width:100%}
+.msg{font-size:.8rem;min-height:1.2em}.msg.err{color:var(--accent-danger)}.msg.ok{color:var(--accent-success)}
+#log{max-height:300px;overflow:auto;font-family:'IBM Plex Mono',monospace;font-size:.75rem}
+#log div{padding:4px 14px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:64px 62px 1fr;gap:8px}
+#log .t{color:var(--text-tertiary)}.lw .m{color:#8a6a1a}.le .m{color:var(--accent-danger)}
+.empty{padding:22px 14px;color:var(--text-tertiary);font-size:.85rem}
+#off{display:none;padding:40px 28px;max-width:640px;margin:40px auto;background:var(--bg-elevated);border:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Smart Grid — PCE / LSP</h1>
+    <div class="sub">Pola (PCE stateful) · PCEP · BGP-LS → TED · Nokia SR OS</div>
+  </div>
+  <div class="hr">
+    <span class="badge" id="live">◌ CONNESSIONE</span>
+    <a class="btn" href="index.html">← Dashboard</a>
+  </div>
+</header>
+
+<div id="off"><h2 style="margin-bottom:8px">PCE non disponibile</h2><p id="offmsg" style="color:var(--text-secondary);line-height:1.5"></p></div>
+
+<main id="app">
+  <div class="strip">
+    <div class="stat"><div class="k">Pola</div><div class="v" id="s-pola">—</div></div>
+    <div class="stat"><div class="k">Sessioni PCEP</div><div class="v" id="s-sess">—</div></div>
+    <div class="stat"><div class="k">TED (BGP-LS)</div><div class="v" id="s-ted">—</div></div>
+    <div class="stat"><div class="k">LSP gestite dal PCE</div><div class="v" id="s-lsp">—</div></div>
+    <div class="stat"><div class="k">Altre LSP (non toccate)</div><div class="v" id="s-oth">—</div></div>
+  </div>
+
+  <div class="cols">
+    <section>
+      <h2>Mappa e percorsi <small id="mapnote">clic su una LSP per evidenziarla</small></h2>
+      <svg id="map" viewBox="0 0 760 420" role="img" aria-label="Topologia con le LSP"></svg>
+      <div class="legend" id="legend"></div>
+    </section>
+
+    <div style="display:grid;gap:18px;align-content:start">
+      <section>
+        <h2>Nuova policy <small>creata da Pola via PCEP</small></h2>
+        <div class="pad">
+          <form id="f">
+            <div class="f2">
+              <label>Nome<input id="f-name" required maxlength="40" pattern="[A-Za-z0-9._\-]{1,40}" placeholder="es. lowlat-a11-a13"></label>
+              <label>Tipo
+                <select id="f-mode"><option value="dynamic">Dinamica (calcolata dal PCE)</option><option value="explicit">Esplicita (SID di nodo)</option></select>
+              </label>
+            </div>
+            <div class="f2">
+              <label>Da<select id="f-from"></select></label>
+              <label>A<select id="f-to"></select></label>
+            </div>
+            <div class="f2" id="dyn">
+              <label>Metrica
+                <select id="f-metric"><option value="igp">IGP</option><option value="te">TE</option><option value="delay">Ritardo</option><option value="hopcount">Numero di salti</option></select>
+              </label>
+              <label>Passa da (opzionale)<select id="f-wp"><option value="">—</option></select></label>
+            </div>
+            <label id="expl" style="display:none">SID di nodo, separati da virgola<input id="f-sids" placeholder="es. 20003, 20004, 20013"></label>
+            <div style="display:flex;gap:10px;align-items:center">
+              <button class="btn primary" id="f-go" type="submit">Crea policy</button>
+              <span class="msg" id="f-msg"></span>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <section>
+        <h2>Sessioni PCEP</h2>
+        <div id="sessions"></div>
+      </section>
+    </div>
+  </div>
+
+  <section>
+    <h2>LSP <small>le LSP del PCE si possono cancellare; quelle dei router (teleprotezione) sono solo riportate</small></h2>
+    <div id="policies" style="overflow-x:auto"></div>
+  </section>
+
+  <section>
+    <h2>Eventi <small id="evn"></small></h2>
+    <div id="log"></div>
+  </section>
+</main>
+
+<script>
+'use strict';
+// ── Layout fisso dei sette router (il TED non porta coordinate) ──────────────
+const POS = {
+  'dc1':[170,60], 'dc2':[590,60],
+  'SR1-ACC1':[170,190], 'SR1-ACC2':[590,190],
+  'ACCESS1-1':[90,340], 'ACCESS1-2':[380,340], 'ACCESS1-3':[670,340],
+};
+const COLORS = ['--lsp-1','--lsp-2','--lsp-3','--lsp-4','--lsp-5','--lsp-6'];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const $ = id => document.getElementById(id);
+const NS = 'http://www.w3.org/2000/svg';
+let state = null, selected = null, showPcc = false;
+const events = [];
+
+function el(tag, attrs, text, parent) {
+  const e = document.createElementNS(tag === 'svg' || NS_TAGS.has(tag) ? NS : 'http://www.w3.org/1999/xhtml', tag);
+  for (const k in (attrs || {})) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const NS_TAGS = new Set(['g','rect','line','path','text','circle','polyline','title']);
+const h = (tag, attrs, text, parent) => { const e = document.createElement(tag); for (const k in (attrs||{})) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
+
+// ── Accesso alla API (stesso host del dashboard; /api/pce/* è un proxy verso il pce-bridge) ──
+async function api(path, opt) {
+  const r = await fetch('/api/pce/' + path, opt);
+  let j = null; try { j = await r.json(); } catch {}
+  if (!r.ok) { const e = new Error((j && j.error) || ('HTTP ' + r.status)); e.status = r.status; e.body = j; throw e; }
+  return j;
+}
+
+function policyColor(p, i) { return css(COLORS[i % COLORS.length]); }
+
+// ── Rendering ────────────────────────────────────────────────────────────────
+function render() {
+  if (!state) return;
+  const up = state.sessions.filter(s => s.state === 'up').length;
+  $('s-pola').textContent = state.pola_up ? 'raggiungibile' : 'NON RAGGIUNGIBILE';
+  $('s-pola').className = 'v ' + (state.pola_up ? 'ok' : 'bad');
+  $('s-sess').textContent = up + ' / ' + state.sessions.length;
+  $('s-sess').className = 'v ' + (state.sessions.length && up === state.sessions.length ? 'ok' : 'bad');
+  const nUp = state.nodes.filter(n => n.up).length, lUp = state.links.filter(l => l.up).length;
+  $('s-ted').textContent = state.ted_enabled ? nUp + ' nodi · ' + lUp + '/' + state.links.length + ' link' : 'disattivato';
+  $('s-ted').className = 'v ' + (state.ted_enabled && nUp ? 'ok' : 'bad');
+  const mine = state.policies.filter(p => p.managed);
+  $('s-lsp').textContent = mine.length;
+  $('s-oth').textContent = state.policies.length - mine.length;
+  drawMap(); drawPolicies(); drawSessions(); fillSelects();
+}
+
+function drawMap() {
+  const svg = $('map'); svg.replaceChildren();
+  const links = state.links, byId = Object.fromEntries(state.nodes.map(n => [n.id, n]));
+  // link
+  links.forEach(l => {
+    const a = POS[l.a], b = POS[l.b]; if (!a || !b) return;
+    const g = el('g', {}, null, svg);
+    el('line', { x1:a[0], y1:a[1], x2:b[0], y2:b[1], class:'link' + (l.up ? '' : ' down') }, null, g);
+    const mx = (a[0]+b[0])/2, my = (a[1]+b[1])/2;
+    const t = el('text', { x:mx, y:my + 3, 'text-anchor':'middle', class:'ltxt' }, l.up ? `igp ${l.ab.igp||'-'} · ${l.ab.delay_us||'-'} µs` : 'link giù', g);
+    el('title', {}, `${l.a} ↔ ${l.b}\nIGP ${l.ab.igp} TE ${l.ab.te} ritardo ${l.ab.delay_us} µs\n${l.up ? 'attivo nel TED' : 'assente dal TED'}`, g);
+  });
+  // LSP: una polilinea per policy, spostata di qualche pixel per non sovrapporsi
+  const shown = state.policies.filter(p => (showPcc || p.owner !== 'pcc' || p.managed) && p.hops.length > 1);
+  shown.forEach((p, i) => {
+    const off = (i - (shown.length - 1) / 2) * 5;
+    const pts = p.hops.map(n => POS[n]).filter(Boolean);
+    if (pts.length < 2) return;
+    const d = pts.map((q, k) => {
+      const prev = pts[Math.max(0, k-1)], next = pts[Math.min(pts.length-1, k+1)];
+      const dx = next[0]-prev[0], dy = next[1]-prev[1], len = Math.hypot(dx, dy) || 1;
+      return [q[0] + (-dy/len)*off, q[1] + (dx/len)*off];
+    });
+    const key = p.peer + '|' + p.name;
+    const pl = el('polyline', { points: d.map(q => q.join(',')).join(' '), class: 'lsp' + (p.owner === 'pcc' ? ' pcc' : '') + (selected ? (selected === key ? ' sel' : ' dim') : ''), stroke: p._color = policyColor(p, i) }, null, svg);
+    el('title', {}, `${p.name}\n${p.hops.join(' → ')}`, pl);
+    pl.addEventListener('click', () => { selected = selected === key ? null : key; render(); });
+  });
+  // nodi sopra i link
+  Object.entries(POS).forEach(([id, [x, y]]) => {
+    const n = byId[id];
+    const g = el('g', { class: 'node' + (n && !n.up ? ' down' : ''), transform: `translate(${x - 52},${y - 18})` }, null, svg);
+    el('rect', { width:104, height:36, rx:3 }, null, g);
+    el('text', { x:52, y:16, 'text-anchor':'middle' }, id, g);
+    el('text', { x:52, y:29, 'text-anchor':'middle', class:'sid' }, n && n.node_sid ? `SID ${n.node_sid}` : '', g);
+  });
+  const lg = $('legend'); lg.replaceChildren();
+  shown.forEach(p => { const s = h('span', {}, null, lg); const i = h('i', {}, null, s); i.style.background = p._color; if (p.owner === 'pcc') i.style.opacity = .55; s.append(' ' + p.name); });
+  const hasPcc = state.policies.some(p => p.owner === 'pcc' && !p.managed);
+  if (hasPcc) { const b = h('button', { class:'btn', type:'button' }, showPcc ? 'Nascondi LSP dei router' : 'Mostra LSP dei router', lg); b.style.marginLeft = 'auto'; b.onclick = () => { showPcc = !showPcc; render(); }; }
+  if (!shown.length) h('span', {}, 'Nessuna LSP da mostrare', lg);
+}
+
+function drawPolicies() {
+  const box = $('policies'); box.replaceChildren();
+  if (!state.policies.length) { h('div', { class:'empty' }, 'Nessuna LSP: creane una dal modulo.', box); return; }
+  const t = h('table', {}, null, box);
+  const hd = h('tr', {}, null, h('thead', {}, null, t));
+  ['LSP','Da → A','Tipo','Stato','Segment list','Percorso stimato','Origine',''].forEach(x => h('th', {}, x, hd));
+  const tb = h('tbody', {}, null, t);
+  state.policies.forEach(p => {
+    const key = p.peer + '|' + p.name;
+    const r = h('tr', { class:'row' + (selected === key ? ' sel' : '') }, null, tb);
+    r.onclick = () => { selected = selected === key ? null : key; render(); };
+    const n = h('td', { class:'name' }, null, r);
+    if (p._color) { const s = h('span', { class:'sw' }, null, n); s.style.background = p._color; }
+    n.append(p.name);
+    h('td', { class:'mono' }, `${p.headend} → ${p.endpoint}`, r);
+    h('td', {}, p.type === 'dynamic' ? 'dinamica ' + (p.metric || '') : p.type === 'explicit' ? 'esplicita' : 'riportata', r);
+    h('span', { class:'tag ' + p.state }, p.state, h('td', {}, null, r));
+    h('td', { class:'mono' }, p.segments.map(s => s.sid).join(' → ') || '—', r);
+    h('td', { class:'mono' }, p.hops.join(' → '), r);
+    h('span', { class:'tag ' + (p.managed ? 'bridge' : '') }, p.managed ? 'PCE' : p.owner === 'pcc' ? 'router' : 'Pola', h('td', {}, null, r));
+    const act = h('td', {}, null, r);
+    if (p.managed) { const b = h('button', { class:'btn danger', type:'button' }, 'Cancella', act); b.onclick = async ev => { ev.stopPropagation(); b.disabled = true; try { await api('policies/' + encodeURIComponent(p.name), { method:'DELETE' }); } catch (e) { alert(e.message); } b.disabled = false; }; }
+  });
+}
+
+function drawSessions() {
+  const box = $('sessions'); box.replaceChildren();
+  if (!state.sessions.length) { h('div', { class:'empty' }, 'Nessuna sessione PCEP', box); return; }
+  const t = h('table', {}, null, box), hd = h('tr', {}, null, h('thead', {}, null, t));
+  ['Router','Stato','Sync','Attiva da'].forEach(x => h('th', {}, x, hd));
+  const tb = h('tbody', {}, null, t);
+  state.sessions.forEach(s => {
+    const r = h('tr', {}, null, tb);
+    h('td', { class:'mono' }, s.node || s.peer, r);
+    h('span', { class:'tag ' + (s.state === 'up' ? 'up' : 'down') }, s.state, h('td', {}, null, r));
+    h('td', { class:'mono' }, s.sync, r);
+    const u = s.uptime_s; h('td', { class:'mono' }, u >= 3600 ? Math.floor(u/3600) + ' h ' + Math.floor(u%3600/60) + ' min' : u >= 60 ? Math.floor(u/60) + ' min ' + (u%60) + ' s' : u + ' s', r);
+  });
+}
+
+function fillSelects() {
+  const names = state.nodes.map(n => n.id).sort();
+  for (const id of ['f-from','f-to','f-wp']) {
+    const s = $(id); const cur = s.value;
+    if (s.dataset.n === String(names.length)) continue;
+    s.dataset.n = names.length; s.replaceChildren();
+    if (id === 'f-wp') h('option', { value:'' }, '—', s);
+    names.forEach(n => h('option', { value:n }, n, s));
+    if (cur) s.value = cur; else if (id === 'f-from') s.value = names.includes('ACCESS1-1') ? 'ACCESS1-1' : names[0]; else if (id === 'f-to') s.value = names.includes('ACCESS1-3') ? 'ACCESS1-3' : names[names.length-1];
+  }
+}
+
+function logEvent(e) {
+  events.push(e); if (events.length > 150) events.shift();
+  const box = $('log');
+  const d = h('div', { class: e.level === 'warn' ? 'lw' : e.level === 'error' ? 'le' : '' });
+  h('span', { class:'t' }, new Date(e.ts).toLocaleTimeString('it-IT'), d);
+  h('span', { class:'t' }, e.type, d);
+  h('span', { class:'m' }, e.msg, d);
+  box.prepend(d);
+  while (box.children.length > 150) box.lastChild.remove();
+  $('evn').textContent = events.length + ' eventi';
+}
+
+// ── Modulo ───────────────────────────────────────────────────────────────────
+$('f-mode').onchange = () => { const x = $('f-mode').value === 'explicit'; $('dyn').style.display = x ? 'none' : ''; $('expl').style.display = x ? '' : 'none'; };
+$('f').onsubmit = async ev => {
+  ev.preventDefault();
+  const m = $('f-msg'); m.className = 'msg'; m.textContent = '';
+  const body = { name: $('f-name').value.trim(), headend: $('f-from').value, endpoint: $('f-to').value };
+  if ($('f-mode').value === 'explicit') body.segments = $('f-sids').value.split(/[\s,]+/).filter(Boolean);
+  else { body.metric = $('f-metric').value; if ($('f-wp').value) body.waypoints = [$('f-wp').value]; }
+  $('f-go').disabled = true;
+  try { await api('policies', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) }); m.className = 'msg ok'; m.textContent = 'Richiesta inviata a Pola'; $('f-name').value = ''; }
+  catch (e) { m.className = 'msg err'; m.textContent = e.message; }
+  $('f-go').disabled = false;
+};
+
+// ── Collegamento: SSE con ripiego sul polling ────────────────────────────────
+function setLive(txt, cls) { const b = $('live'); b.textContent = txt; b.className = 'badge ' + (cls || ''); }
+let es = null, pollTimer = null;
+function connect() {
+  es = new EventSource('/api/pce/events');
+  es.addEventListener('state', m => { try { state = JSON.parse(m.data); render(); setLive('◉ LIVE', 'live'); } catch {} });
+  es.addEventListener('pce', m => { try { logEvent(JSON.parse(m.data)); } catch {} });
+  es.onerror = () => { setLive('◌ RICONNESSIONE', 'err'); };
+  es.onopen = () => setLive('◉ LIVE', 'live');
+  // ripiego: anche con SSE attivo, un aggiornamento completo ogni 10 s (uptime delle sessioni)
+  pollTimer = setInterval(async () => { try { state = await api('state'); render(); } catch {} }, 10000);
+}
+(async function init() {
+  try { state = await api('state'); render(); connect(); }
+  catch (e) {
+    $('app').style.display = 'none'; $('off').style.display = 'block'; setLive('○ OFFLINE', 'err');
+    $('offmsg').textContent = e.status === 503 && e.body && e.body.enabled === false
+      ? 'La vista PCE è disabilitata in config.json (sezione "pce"). Avvia il lab con la variante PCE (bash SMART-GRID-DEMO/pce/pce-up.sh) e imposta "enabled": true.'
+      : 'Il pce-bridge non risponde (' + e.message + '). Controlla che il lab sia avviato con la variante PCE e che il container "pola" sia attivo.';
+  }
+})();
+</script>
+</body>
+</html>

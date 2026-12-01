@@ -56,6 +56,12 @@
     }
   },
 
+  "pce": {
+    "_comment": "Pola (PCE stateful) + pce-bridge, variante di laboratorio 'network.pce.yaml'. enabled=false (o sezione assente) nasconde la vista e fa rispondere 503 a /api/pce/*. Il bridge gira nel container di Pola.",
+    "enabled": true,
+    "bridgeUrl": "http://192.168.30.41:8090"
+  },
+
   "grid": {
     "cityDemandMW": 2800,
     "transmissionUnits": 4,
