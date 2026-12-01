@@ -20,8 +20,11 @@ POLA_IP, PCC_PEER = f"{PCE_LAN}.10", f"{PCE_LAN}.10"
 CORE_IFACE = {"dc1": f"{PCE_LAN}.1", "dc2": f"{PCE_LAN}.2"}     # router collegati al bridge
 SYSTEM_IP = {"dc1": "10.0.0.1", "dc2": "10.0.0.2", "SR1-ACC1": "100.0.0.1", "SR1-ACC2": "100.0.0.2",
              "ACCESS1-1": "100.10.0.1", "ACCESS1-2": "100.10.0.2", "ACCESS1-3": "100.10.0.3"}
-PCC_NODES = ["dc1", "SR1-ACC1", "ACCESS1-1"]  # Fase 1: tre router come PCC (Fase 2: tutti e 7)
+PCC_NODES = list(SYSTEM_IP)                  # Fase 2: tutti e 7 i router sono PCC
+BGPLS_NODES = ["dc1"]                        # speaker BGP-LS: UNO solo, Pola accetta una sola path per NLRI (vedi PHASE_2.md)
+GOBGP_IP = f"{PCE_LAN}.11"
 MULTITOOL = "ghcr.io/srl-labs/network-multitool:latest"
+BGPLS_ID = 1                                  # bgp-ls-identifier del dominio IS-IS
 
 
 def blk(indent, text):
@@ -78,6 +81,28 @@ interface "TO-PCE" {
     admin-state enable
     passive true
 }"""), "isis 1")
+    if node in BGPLS_NODES:
+        lines = insert_after(lines, r"^        bgp \{$", blk(12, f"""
+link-state-route-export true
+link-state-route-import true
+group "PCE" {{
+    admin-state enable
+    family {{
+        bgp-ls true
+    }}
+}}
+neighbor "{GOBGP_IP}" {{
+    admin-state enable
+    group "PCE"
+    local-address {SYSTEM_IP[node]}
+    peer-as 65000
+}}"""), "bgp")
+        lines = insert_after(lines, r"^        isis 1 \{$", blk(12, f"""
+database-export {{
+    bgp-ls-identifier {{
+        value {BGPLS_ID}
+    }}
+}}"""), "isis 1")
     if node in PCC_NODES:
         lines = insert_after(lines, r"^    router \"Base\" \{$", blk(8, f"""
 pcep {{
@@ -118,7 +143,7 @@ pce-init-lsp {
 def main():
     topo = yaml.safe_load(open(os.path.join(DEMO, "network.yaml")))
     nodes = topo["topology"]["nodes"]
-    changed = sorted(set(CORE_IFACE) | set(PCC_NODES))
+    changed = sorted(set(CORE_IFACE) | set(PCC_NODES) | set(BGPLS_NODES))
     os.makedirs(os.path.join(HERE, "configs"), exist_ok=True)
     for n in changed:
         with open(os.path.join(HERE, "configs", f"{n}.cfg"), "w", newline="") as f:
@@ -130,17 +155,25 @@ def main():
         "exec": ["ip link add name br0 type bridge", "ip link set br0 up",
                  "ip link set eth1 master br0", "ip link set eth1 up",
                  "ip link set eth2 master br0", "ip link set eth2 up",
-                 "ip link set eth3 master br0", "ip link set eth3 up"]}
+                 "ip link set eth3 master br0", "ip link set eth3 up",
+                 "ip link set eth4 master br0", "ip link set eth4 up"]}
     nodes["pola"] = {
         "kind": "linux", "image": "smartgrid/pola:local", "mgmt-ipv4": "192.168.30.41",
         "binds": ["./pce/pola/polad.yaml:/pola/polad.yaml:ro", "./pce/pola/policies:/pola/policies:ro"],
         "exec": [f"ip addr add {POLA_IP}/24 dev eth1", "ip link set eth1 up",
                  f"ip route add 10.0.0.0/8 via {CORE_IFACE['dc1']}",
                  f"ip route add 100.0.0.0/8 via {CORE_IFACE['dc1']}"]}
+    nodes["gobgp"] = {
+        "kind": "linux", "image": "smartgrid/gobgp:local", "mgmt-ipv4": "192.168.30.42",
+        "binds": ["./pce/gobgp/gobgpd.yaml:/gobgpd.yaml:ro"],
+        "exec": [f"ip addr add {GOBGP_IP}/24 dev eth1", "ip link set eth1 up",
+                 f"ip route add 10.0.0.0/8 via {CORE_IFACE['dc1']}",
+                 f"ip route add 100.0.0.0/8 via {CORE_IFACE['dc1']}"]}
     topo["topology"]["links"] += [
         {"endpoints": ["dc1:1/1/c4/1", "pce-sw:eth1"]},
         {"endpoints": ["dc2:1/1/c4/1", "pce-sw:eth2"]},
-        {"endpoints": ["pola:eth1", "pce-sw:eth3"]}]
+        {"endpoints": ["pola:eth1", "pce-sw:eth3"]},
+        {"endpoints": ["gobgp:eth1", "pce-sw:eth4"]}]
     out = os.path.join(DEMO, "network.pce.yaml")
     with open(out, "w") as f:
         f.write("# GENERATO da pce/build.py da network.yaml: non modificare a mano.\n"

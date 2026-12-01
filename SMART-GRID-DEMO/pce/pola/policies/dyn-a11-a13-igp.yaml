@@ -1,0 +1,11 @@
+# Dinamica, metrica IGP: ACCESS1-1 -> ACCESS1-3 (atteso: via ACCESS1-2, L3+L4, metrica 20)
+asn: 65000
+srPolicy:
+  pcepSessionAddr: "100.10.0.1"
+  headend: "100.10.0.1"
+  endpoint: "100.10.0.3"
+  name: dyn-a11-a13-igp
+  color: 210
+  candidatePath:
+    dynamic:
+      metric: igp

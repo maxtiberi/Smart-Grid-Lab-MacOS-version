@@ -1,0 +1,22 @@
+diff --git a/internal/gobgp/interface.go b/internal/gobgp/interface.go
+index a752a46..8206650 100644
+--- a/internal/gobgp/interface.go
++++ b/internal/gobgp/interface.go
+@@ -635,7 +635,16 @@ func linkMetricsFromAPI(lsAttrLink *api.LsAttributeLink) []*table.Metric {
+ 		metrics = append(metrics, table.NewMetric(table.TEMetric, teMetric))
+ 	}
+ 
+-	if delay := lsAttrLink.GetUnidirectionalLinkDelay(); delay != 0 {
++	delay := lsAttrLink.GetUnidirectionalLinkDelay()
++	if delay == 0 {
++		// Alcuni router (es. Nokia SR OS con ritardo statico) annunciano solo il ritardo min/max
++		// (RFC 8571, TLV 1115) e non il ritardo medio (TLV 1114): se non c'e' il medio si usa la media di min e max.
++		if maxDelay := lsAttrLink.GetMaxUnidirectionalLinkDelay(); maxDelay != 0 {
++			delay = (lsAttrLink.GetMinUnidirectionalLinkDelay() + maxDelay) / 2
++		}
++	}
++
++	if delay != 0 {
+ 		metrics = append(metrics, table.NewMetric(table.DelayMetric, delay))
+ 	}
+ 

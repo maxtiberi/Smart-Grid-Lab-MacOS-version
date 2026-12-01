@@ -1,0 +1,17 @@
+# GoBGP: raccoglie il database IS-IS TE da dc1 via BGP-LS e lo espone a Pola (gRPC :50051).
+# UN solo speaker: con due (dc1 e dc2) Pola riceve due path per ogni NLRI e scarta gli aggiornamenti
+# («invalid path length: expected 1 path»). dc2 non ha la configurazione BGP-LS.
+global:
+  config:
+    as: 65000
+    router-id: "192.168.90.11"
+neighbors:
+  - config:
+      neighbor-address: "10.0.0.1"      # dc1
+      peer-as: 65000
+    transport:
+      config:
+        local-address: "192.168.90.11"
+    afi-safis:
+      - config:
+          afi-safi-name: ls

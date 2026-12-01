@@ -2,10 +2,10 @@
 # Non si usa il Dockerfile del progetto Pola perché richiede l'immagine golang di Docker Hub (limite di pull anonimi).
 FROM debian:bookworm-slim
 RUN apt-get update \
- && apt-get install -y --no-install-recommends ca-certificates iproute2 iputils-ping net-tools tcpdump \
+ && apt-get install -y --no-install-recommends ca-certificates iproute2 iputils-ping net-tools tcpdump procps \
  && rm -rf /var/lib/apt/lists/*
-COPY polad pola /usr/local/bin/
+COPY polad pola run.sh /usr/local/bin/
 RUN mkdir -p /var/log/pola /pola
 WORKDIR /pola
-ENTRYPOINT ["polad"]
+ENTRYPOINT ["/usr/local/bin/run.sh"]
 CMD ["-f", "polad.yaml"]

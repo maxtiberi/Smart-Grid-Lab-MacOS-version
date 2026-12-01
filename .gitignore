@@ -13,3 +13,7 @@ SMART-GRID-DEMO/clab-Smart-Grid/
 SMART-GRID-DEMO/clab-Smart-Grid/
 .env.*
 !.env.example
+
+# PCE: generati localmente
+SMART-GRID-DEMO/pce/__pycache__/
+SMART-GRID-DEMO/*.annotations.json

@@ -1,5 +1,4 @@
-# Pola PCE — Fase 1 (smoke test PCEP): niente TED, solo policy esplicite.
-# Fase 2 attiverà ted.enable con GoBGP (BGP-LS).
+# Pola PCE — Fase 2: TED via GoBGP (BGP-LS), policy esplicite e dinamiche.
 global:
   pcep:
     address: "0.0.0.0"        # ascolta su tutte le interfacce: eth1 compare dopo l'avvio del container
@@ -13,4 +12,10 @@ global:
     path: "/var/log/pola/"
     name: "polad.log"
   ted:
-    enable: false
+    enable: true
+    source: "gobgp"
+    asn: 65000
+  gobgp:
+    grpcClient:
+      address: "192.168.90.11"
+      port: 50051

@@ -25,6 +25,10 @@ if [[ "$TARGET" == "network.pce.yaml" ]]; then
         say "Costruisco l'immagine di Pola (smartgrid/pola:local)"
         bash pce/pola/build-image.sh
     fi
+    if ! docker image inspect smartgrid/gobgp:local >/dev/null 2>&1; then
+        say "Costruisco l'immagine di GoBGP (smartgrid/gobgp:local)"
+        bash pce/gobgp/build-image.sh
+    fi
     say "Genero network.pce.yaml e le configurazioni dei router"
     python3 pce/build.py
 fi

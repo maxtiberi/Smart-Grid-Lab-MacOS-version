@@ -18,6 +18,9 @@ case "$(uname -m)" in x86_64|amd64) ARCH=amd64;; aarch64|arm64) ARCH=arm64;; *) 
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 git init -q "$WORK/src" && git -C "$WORK/src" remote add origin https://github.com/nttcom/pola.git
 git -C "$WORK/src" fetch -q --depth 1 origin "$POLA_REF" && git -C "$WORK/src" checkout -q FETCH_HEAD
+for P in "$HERE"/patches/*.patch; do   # patch locali a Pola (vedi patches/ e docs/pce/PHASE_2.md)
+    [[ -e "$P" ]] && git -C "$WORK/src" apply "$P" && echo "  patch applicata: $(basename "$P")"
+done
 NEED="$(awk '/^go /{print $2; exit}' "$WORK/src/go.mod")"
 
 GO="$(command -v go || true)"
@@ -33,7 +36,7 @@ echo "▶ Compilo Pola $(git -C "$WORK/src" rev-parse --short HEAD) con $("$GO" 
 mkdir -p "$WORK/bin"
 (cd "$WORK/src" && GOPATH="$CACHE/gopath" CGO_ENABLED=0 GOOS=linux GOARCH="$ARCH" \
     "$GO" build -ldflags "-X github.com/nttcom/pola/internal/version.version=$(git rev-parse --short HEAD)" -o "$WORK/bin/" ./cmd/polad ./cmd/pola)
-cp "$HERE/Dockerfile" "$WORK/bin/Dockerfile"
+cp "$HERE/Dockerfile" "$HERE/run.sh" "$WORK/bin/"
 PROXY_ARGS=()
 for v in http_proxy https_proxy no_proxy HTTP_PROXY HTTPS_PROXY NO_PROXY; do
     [[ -n "${!v:-}" ]] && PROXY_ARGS+=(--build-arg "$v=${!v}")

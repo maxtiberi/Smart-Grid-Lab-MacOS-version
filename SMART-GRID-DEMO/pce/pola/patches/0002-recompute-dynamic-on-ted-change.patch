@@ -1,0 +1,163 @@
+diff --git a/pkg/server/server.go b/pkg/server/server.go
+index 5c7a8b9..2b9c020 100644
+--- a/pkg/server/server.go
++++ b/pkg/server/server.go
+@@ -34,6 +34,8 @@ type Server struct {
+ 	tedMu                    sync.RWMutex
+ 	ted                      *table.LsTED
+ 	tedReady                 bool // true once the first TED snapshot has been applied
++	recomputeTimerMu         sync.Mutex
++	recomputeTimer           *time.Timer
+ 	logger                   *logger.Logger
+ 	asn                      uint32
+ 	localKeepalive           uint8
+@@ -288,6 +290,8 @@ func (s *Server) syncTEDLoop(ctx context.Context, tedElemsChan <-chan []table.TE
+ 
+ 			if initial {
+ 				s.recomputeSessions()
++			} else {
++				s.scheduleDynamicRecompute()
+ 			}
+ 		}
+ 	}
+@@ -598,3 +602,24 @@ func (s *Server) PeerSetupStats(addr netip.Addr) (ok, fail uint64) {
+ 
+ 	return 0, 0
+ }
++
++// scheduleDynamicRecompute ricalcola le policy dinamiche 2 s dopo l'ultimo aggiornamento del TED
++// (gli aggiornamenti BGP-LS arrivano a raffica).
++func (s *Server) scheduleDynamicRecompute() {
++	s.recomputeTimerMu.Lock()
++	defer s.recomputeTimerMu.Unlock()
++
++	if s.recomputeTimer != nil {
++		s.recomputeTimer.Stop()
++	}
++
++	s.recomputeTimer = time.AfterFunc(2*time.Second, func() {
++		s.sessionMu.RLock()
++		sessions := slices.Clone(s.sessionList)
++		s.sessionMu.RUnlock()
++
++		for _, ss := range sessions {
++			go ss.recomputeDynamicOnTEDChange()
++		}
++	})
++}
+diff --git a/pkg/server/session.go b/pkg/server/session.go
+index 01f4287..e6a7a68 100644
+--- a/pkg/server/session.go
++++ b/pkg/server/session.go
+@@ -14,6 +14,7 @@ import (
+ 	"net"
+ 	"net/netip"
+ 	"os"
++	"reflect"
+ 	"slices"
+ 	"strings"
+ 	"sync"
+@@ -277,6 +278,9 @@ type Session struct {
+ 	// pendingMu guards pendingRecompute.
+ 	pendingMu        sync.Mutex
+ 	pendingRecompute map[uint32]*pcep.StateReport
++	// dynamicReports: ultimo report delle policy il cui percorso e' stato calcolato dal TED (patch 0002),
++	// per ricalcolarle quando la topologia cambia.
++	dynamicReports map[uint32]*pcep.StateReport
+ 
+ 	// onEstablished is called when the session is established.
+ 	onEstablished func()
+@@ -1719,6 +1723,9 @@ func (ss *Session) handleStatefulPCERequest(sr *pcep.StateReport) error {
+ 	} else if err := ss.RegisterSRPolicy(sr); err != nil {
+ 		ss.logger.Error("Failed to register SR Policy for Stateful PCE request", logger.Error(err), logger.Uint32("plspID", sr.LSPObject.PlspID))
+ 		return err
++	} else if cp, ok := ss.storedCandidatePath(sr.LSPObject.PlspID); ok && cp.Dynamic != nil {
++		// policy dinamica creata dall'API: ricordarla per il ricalcolo quando il TED cambia
++		ss.rememberDynamicReport(sr)
+ 	}
+ 
+ 	// The acknowledged attributes supersede any report queued for recomputation.
+@@ -1853,6 +1860,8 @@ func (ss *Session) handleSRPolicyWithPLSPID(sr *pcep.StateReport) error {
+ 		return err
+ 	}
+ 
++	ss.rememberDynamicReport(sr)
++
+ 	// Do not store the computed path until PCUpd succeeds.
+ 	if err := ss.SendPCUpdate(policy); err != nil {
+ 		ss.logger.Error("Failed to send PC update", logger.Uint32("plspID", sr.LSPObject.PlspID), logger.Error(err))
+@@ -2682,3 +2691,74 @@ func (ss *Session) localAddr() netip.Addr {
+ 
+ 	return addr.Unmap()
+ }
++
++// rememberDynamicReport conserva il report di una policy dinamica per il ricalcolo su variazione del TED.
++func (ss *Session) rememberDynamicReport(sr *pcep.StateReport) {
++	ss.pendingMu.Lock()
++	defer ss.pendingMu.Unlock()
++
++	if ss.dynamicReports == nil {
++		ss.dynamicReports = make(map[uint32]*pcep.StateReport)
++	}
++
++	ss.dynamicReports[sr.LSPObject.PlspID] = sr
++}
++
++// recomputeDynamicOnTEDChange ricalcola le policy dinamiche con il TED corrente e invia un PCUpdate
++// solo se la segment list calcolata e' cambiata.
++func (ss *Session) recomputeDynamicOnTEDChange() {
++	ss.reportMu.Lock()
++	defer ss.reportMu.Unlock()
++
++	ted, ready := ss.currentTED()
++	if !ready || ted == nil {
++		return
++	}
++
++	ss.pendingMu.Lock()
++	ss.logger.Debug("Recompute on TED change: start", logger.Int("remembered", len(ss.dynamicReports)))
++	reports := make([]*pcep.StateReport, 0, len(ss.dynamicReports))
++	for _, sr := range ss.dynamicReports {
++		reports = append(reports, sr)
++	}
++	ss.pendingMu.Unlock()
++
++	slices.SortFunc(reports, func(a, b *pcep.StateReport) int {
++		return cmp.Compare(a.LSPObject.PlspID, b.LSPObject.PlspID)
++	})
++
++	for _, sr := range reports {
++		plspID := sr.LSPObject.PlspID
++
++		cp, found := ss.storedCandidatePath(plspID)
++		if !found || cp.Dynamic == nil {
++			// solo le policy create dall'API con percorso dinamico: le LSP riportate dal PCC (es. quelle
++			// della teleprotezione, non delegate) non vanno mai toccate
++			ss.logger.Debug("Recompute on TED change: skipped", logger.Uint32("plspID", plspID), logger.Any("stored", found))
++			ss.pendingMu.Lock()
++			delete(ss.dynamicReports, plspID)
++			ss.pendingMu.Unlock()
++
++			continue
++		}
++
++		segments, err := ss.computePathFromTED(sr, ted)
++		if err != nil {
++			ss.logger.Warn("Recompute on TED change: no path", logger.Uint32("plspID", plspID), logger.Error(err))
++			continue
++		}
++
++		ero, err := createEroFromSegmentList(segments)
++		ss.logger.Info("Recompute on TED change: computed", logger.Uint32("plspID", plspID), logger.Any("segments", segments))
++
++		if err != nil || reflect.DeepEqual(ero, sr.EroObject) {
++			continue
++		}
++
++		ss.logger.Info("Recompute on TED change: path changed", logger.Uint32("plspID", plspID))
++
++		if err := ss.handleSRPolicyWithPLSPID(sr); err != nil {
++			ss.logger.Warn("Recompute on TED change failed", logger.Uint32("plspID", plspID), logger.Error(err))
++		}
++	}
++}

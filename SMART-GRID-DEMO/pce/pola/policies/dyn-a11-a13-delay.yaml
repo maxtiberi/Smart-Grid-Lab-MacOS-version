@@ -1,0 +1,11 @@
+# Dinamica, metrica di ritardo (da BGP-LS, if-attribute delay): ACCESS1-1 -> ACCESS1-3
+asn: 65000
+srPolicy:
+  pcepSessionAddr: "100.10.0.1"
+  headend: "100.10.0.1"
+  endpoint: "100.10.0.3"
+  name: dyn-a11-a13-delay
+  color: 211
+  candidatePath:
+    dynamic:
+      metric: delay
