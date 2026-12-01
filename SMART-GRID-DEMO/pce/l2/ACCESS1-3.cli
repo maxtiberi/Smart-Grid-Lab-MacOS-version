@@ -1,0 +1,51 @@
+# ACCESS1-3: servizio L2 della VLAN 200 (VPLS 300, EVPN-MPLS) su LSP del PCE. Generato dalla configurazione in esecuzione il 2026-12-01.
+# Si applica con: bash SMART-GRID-DEMO/pce/l2/apply.sh  (vedi docs/pce/L2-VLAN200.md)
+
+# Tag di tunnel: le LSP del PCE portano il tag "PCE" e il servizio usa solo i tunnel con quel tag
+/configure router "Base" mpls lsp-template "pce-init-sr" admin-tag "PCE"
+/configure routing-options admin-tags admin-tag "PCE"
+/configure routing-options admin-tags route-admin-tag-policy "PCE-ONLY" include "PCE"
+
+# Template delle LSP del PCE: metrica 100 e stack massimo di 3 etichette (con 5+3 il servizio EVPN supera il limite, LabelStackLimit)
+/configure router "Base" mpls lsp-template "pce-init-sr" metric 100
+/configure router "Base" mpls lsp-template "pce-init-sr" max-sr-labels label-stack-size 3
+
+# Policy che attacca il tag alle rotte EVPN del servizio (vsi-import)
+/configure policy-options community "EVPN200" member "target:64496:200"
+/configure policy-options policy-statement "EVPN-PCE-TAG" default-action action-type accept
+/configure policy-options policy-statement "EVPN-PCE-TAG" default-action admin-tag-policy "PCE-ONLY"
+/configure policy-options policy-statement "EVPN200-IMPORT" entry 10 from community name "EVPN200"
+/configure policy-options policy-statement "EVPN200-IMPORT" entry 10 action action-type accept
+/configure policy-options policy-statement "EVPN200-IMPORT" entry 10 action admin-tag-policy "PCE-ONLY"
+
+# Porta verso l'RTU: dot1q. GOOSE (VPLS 100) resta sul SAP :* e la VLAN 200 va nel VPLS 300
+delete /configure service vpls "TELEPROTECTION" sap 1/1/c3/1   # il SAP senza tag va tolto prima di cambiare l'incapsulamento
+/configure port 1/1/c3/1 ethernet encap-type dot1q
+/configure service vpls "TELEPROTECTION" sap 1/1/c3/1:*
+
+# BGP EVPN tra ACCESS1-1 e ACCESS1-3
+/configure router "Base" autonomous-system 65000
+/configure router "Base" bgp admin-state enable
+/configure router "Base" bgp group "evpn" admin-state enable
+/configure router "Base" bgp group "evpn" type internal
+/configure router "Base" bgp group "evpn" local-address 100.10.0.3
+/configure router "Base" bgp group "evpn" family evpn true
+/configure router "Base" bgp group "evpn" import policy ["EVPN-PCE-TAG"]
+/configure router "Base" bgp neighbor "100.10.0.1" admin-state enable
+/configure router "Base" bgp neighbor "100.10.0.1" group "evpn"
+
+# VPLS 300 (EVPN-MPLS) con SAP 1/1/c3/1:200
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" admin-state enable
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" service-id 300
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" customer "1"
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" bgp 1 route-distinguisher "64496:200"
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" bgp 1 vsi-import ["EVPN200-IMPORT"]
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" bgp 1 route-target export "target:64496:200"
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" bgp 1 route-target import "target:64496:200"
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" bgp-evpn evi 200
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" bgp-evpn mpls 1 admin-state enable
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" bgp-evpn mpls 1 ingress-replication-bum-label true
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" bgp-evpn mpls 1 auto-bind-tunnel resolution filter
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" bgp-evpn mpls 1 auto-bind-tunnel enforce-strict-tunnel-tagging true
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" bgp-evpn mpls 1 auto-bind-tunnel resolution-filter sr-te true
+/configure service vpls "TELEPROTECTION-PCE-CONTROLLED" sap 1/1/c3/1:200

@@ -156,6 +156,7 @@ show system license                    show port
 
 - **Teleprotezione (`tpt-daemon.py`):** macchina a stati IEC 61850-8-1 (GOOSE su UDP, codifica BER): battito ogni 1000 ms, raffica di ritrasmissioni a ogni trip/clear. Un trip ricevuto dal peer viene specchiato (intertripping); il clear resta un'azione esplicita dell'operatore. API: `/status /log /start /stop /trip /clear /telemetry /load /load/start /load/stop`.
 - **SCADA ↔ RTU1:** IEC 60870-5-104 su TCP/2404; se il collegamento primario cade, `failover.sh` sposta il servizio sul backup (documentazione in `SMART-GRID-DEMO/scada-simulator/README.md`).
+- **VLAN 200 (traffico taggato):** ogni RTU ha anche la sotto-interfaccia `eth1.200` (802.1Q, VLAN 200; RTU1 172.16.200.1/24, RTU2 172.16.200.2/24) sul collegamento `eth1`, creata dalle righe `exec` di `network.yaml`. Sui router il traffico entra nel VPLS 300 e viaggia su LSP del PCE: vedi [`docs/pce/L2-VLAN200.md`](docs/pce/L2-VLAN200.md).
 - **File montati nei container** (da `network.yaml`): `./scripts/tpt-daemon.py` → `/app/tpt-daemon.py` e `./scada-simulator` → `/opt/scada`, entrambi relativi a **`SMART-GRID-DEMO/`**. Il daemon eseguito è quello di `SMART-GRID-DEMO/scripts/`, non quello di `SmartGrid-Nokia-Dashboard/scripts/`: vedi [rilascio del daemon](#rilasciare-un-nuovo-tpt-daemonpy).
 
 ## 6. Telemetria
@@ -330,11 +331,12 @@ SMART-GRID-LAB/
 ├── SMART-GRID-DEMO/                   definizione e stato del lab containerlab
 │   ├── network.yaml                   topologia (fonte di verità), host, telemetria
 │   ├── start-lab.sh                   deploy del lab + avvio del backend della dashboard
-│   ├── license.txt                    licenza SR-SIM (scade il 12/11/2026)
+│   ├── license.txt                    licenza SR-SIM (scade il 10/02/2027)
 │   ├── gnmic.yaml                     sottoscrizioni gNMI
 │   ├── configs/prometheus, configs/grafana   configurazione di Prometheus e Grafana
 │   ├── scada-simulator/               IEC 104: server RTU, client SCADA, failover (montato in /opt/scada)
 │   ├── scripts/tpt-daemon.py          daemon realmente eseguito dagli RTU (montato in /app)
+│   ├── pce/                           variante con PCE: build.py (genera network.pce.yaml), Pola, GoBGP, pce-bridge, l2/ (VLAN 200)
 │   ├── clab-Smart-Grid/               stato del lab: config salvate, inventari ansible/nornir
 │   └── network.drawio, *.svg          diagrammi della topologia
 ├── Makefile                           comandi rapidi (`make help`): PCE, scenari, dashboard
@@ -368,3 +370,14 @@ make pce-scenarios   # i quattro scenari con verifiche
 make pce-down        # torna al lab senza PCE
 ```
 Guida completa, architettura, API, limiti, Codespaces ed esercizi per gli studenti: [`docs/pce/README.md`](docs/pce/README.md). La variante è generata da `SMART-GRID-DEMO/pce/build.py` e non modifica `network.yaml`.
+
+### Servizio L2 della VLAN 200 su LSP del PCE
+
+Gli RTU mandano traffico con tag VLAN 200 (`eth1.200`); ACCESS1-1 e ACCESS1-3 lo portano in un **VPLS 300 in EVPN-MPLS** dentro LSP SR-TE create dal PCE, una per verso (`RTU-LSP`, `RTU-LSP-BACK`). Il servizio usa solo i tunnel con `admin-tag "PCE"` (tag di tunnel obbligatorio) e le LSP del PCE hanno uno stack massimo di 3 etichette per evitare `LabelStackLimit`.
+
+```bash
+make pce-l2-check    # differenze tra i file SMART-GRID-DEMO/pce/l2/*.cli e la configurazione in esecuzione
+make pce-l2-apply    # commit sui router (poi `admin save` per conservarla)
+docker exec RTU1 ping -c 3 -I eth1.200 172.16.200.2
+```
+Come si ricrea, perché è fatto così, i problemi incontrati e i limiti (configurazione non salvata sui router, ricostruzione da zero non provata): [`docs/pce/L2-VLAN200.md`](docs/pce/L2-VLAN200.md).

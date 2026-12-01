@@ -2,6 +2,8 @@
 
 Il laboratorio ha una variante con un **PCE stateful**: un server (Pola) che conosce la topologia della rete, calcola i percorsi SR-TE e li installa sui router con PCEP, ricalcolandoli quando la rete cambia. Questa guida spiega cosa c'è, come si avvia e come lo si usa; in fondo c'è una sezione con esercizi per gli studenti.
 
+Servizio L2 (VLAN 200, EVPN-MPLS) che usa le LSP del PCE: [L2-VLAN200.md](L2-VLAN200.md).
+
 Report delle fasi di sviluppo (decisioni, misure, problemi trovati): [PHASE_0](PHASE_0.md) · [PHASE_1](PHASE_1.md) · [PHASE_2](PHASE_2.md) · [PHASE_3](PHASE_3.md) · [PHASE_4](PHASE_4.md). Scenari: [../../scenarios/README.md](../../scenarios/README.md).
 
 ## Indice
@@ -16,6 +18,7 @@ Report delle fasi di sviluppo (decisioni, misure, problemi trovati): [PHASE_0](P
 9. [Problemi frequenti](#9-problemi-frequenti)
 10. [Codespaces e devcontainer](#10-codespaces-e-devcontainer)
 11. [Per gli studenti](#11-per-gli-studenti)
+12. [Servizio L2 della VLAN 200 su LSP del PCE](L2-VLAN200.md)
 
 ---
 
