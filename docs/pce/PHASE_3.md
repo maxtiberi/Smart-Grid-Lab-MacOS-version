@@ -74,3 +74,9 @@ Scoperta utile per la documentazione: **SR OS rifiuta di cancellare una LSP PCE-
 - Il registro è nel container di Pola: un redeploy completo lo azzera (voluto, il lab riparte pulito).
 - Il percorso disegnato è stimato (punto 4).
 - Restano i limiti della Fase 2: un solo speaker BGP-LS, rilevamento guasti lento senza BFD (11 s con porta giù su entrambi i lati, 23 s su uno solo).
+
+## Verifica da avvio pulito
+
+Ricreato il lab con `bash pce/pce-up.sh` (nessun intervento manuale sul PCE): 7 sessioni PCEP, TED 7 nodi / 8 link, bridge raggiungibile anche dal proxy Node (`/api/pce/health`), una policy creata dall'API subito attiva (`ACCESS1-1 → ACCESS1-2 → ACCESS1-3`). `pce-up.sh` ora attende e stampa questo quadro.
+
+Un problema **estraneo al PCE** ma da sapere: in questo avvio `apk add python3` nei container RTU1, RTU2 e SCADA è fallito («network connection aborted», proxy momentaneamente irraggiungibile), quindi i daemon GOOSE/SCADA non sono partiti. L'ho risolto a mano (apk add con il proxy + avvio dei processi come nelle righe `exec` di `network.yaml`) e GOOSE è tornato `peer_alive: true`. Se capita ancora, ripetere l'installazione con il proxy e riavviare i daemon, oppure rifare `pce-up.sh`.
