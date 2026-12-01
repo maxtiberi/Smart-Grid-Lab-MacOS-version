@@ -92,7 +92,7 @@ Dall'host le porte 8850 degli RTU non sono raggiungibili: si usa `docker exec <R
 | dc1 | 10.0.0.1 | 20001 | core / data center; gateway VPRN SCADA |
 | dc2 | 10.0.0.2 | 20002 | core / data center; gateway VPRN SCADA |
 | SR1-ACC1 | 100.0.0.1 | 20003 | aggregazione |
-| SR1-ACC2 | 100.0.0.2 | **nessuno** (vedi [anomalie](#11-limiti-e-anomalie-note)) | aggregazione |
+| SR1-ACC2 | 100.0.0.2 | 20004 (aggiunto il 1 dicembre 2026) | aggregazione |
 | ACCESS1-1 | 100.10.0.1 | 20010 | accesso: RTU1, VPLS 100, VPRN 200 |
 | ACCESS1-2 | 100.10.0.2 | 20011 | accesso (transito) |
 | ACCESS1-3 | 100.10.0.3 | 20013 | accesso: RTU2, VPLS 100 |
@@ -294,9 +294,9 @@ Prima di fermare Agentic IP Lab con un guasto attivo usa `SIGTERM` (non `kill -9
 
 | Tema | Cosa | Effetto / cosa fare |
 |---|---|---|
-| **Licenza** | la licenza SR-SIM (`license.txt`, «Standard», `TiMOS-[BC]-25.*`) **scade il 12 novembre 2026** (`show system license`) | dopo la scadenza i router non ripartono: rinnovarla prima |
+| **Licenza** | la licenza SR-SIM (`license.txt`, «Standard», `TiMOS-[BC]-25.*`) **è stata rinnovata: valida fino al 10 febbraio 2027** (`show system license`) | dopo la scadenza i router non ripartono: rinnovarla prima |
 | Prestazioni | ~1000 pacchetti/s per porta d'ingresso (§8) | banda massima ~12 Mbit/s con pacchetti da 1514 byte |
-| Segment Routing | **SR1-ACC2 non ha il Node-SID** sull'interfaccia `system` (SR1-ACC1 ha 20003) | i tunnel SR verso SR1-ACC2 non sono utilizzabili |
+| Segment Routing | _Risolto il 1 dicembre 2026:_ SR1-ACC2 aveva il Node-SID mancante, ora ha 20004 (config salvata sul router e in `saved-configs/`). L'originale è in `saved-configs/orig-pre-pce/` | — |
 | Nomi interfaccia | su SR1-ACC2 l'interfaccia `TO-DC1` è collegata a **dc2**; su SR1-ACC1 l'interfaccia verso ACCESS1-1 si chiama `TO-ACCESS-1-1` (con trattino in più) | solo estetico, ma attenzione negli script che usano i nomi |
 | Servizio SCADA di RTU2 | RTU2 ha `eth2` 192.168.200.10/29 ma ACCESS1-3 non ha la VPRN 200 | la gamba SCADA di RTU2 non è servita; il SCADA parla solo con RTU1 |
 | IS-IS | sui dc esiste un'istanza `isis 0` vuota | usare sempre l'istanza **1** nei comandi e nei path gNMI |
