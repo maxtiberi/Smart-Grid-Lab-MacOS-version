@@ -1,0 +1,15 @@
+# dc1 -> SR1-ACC1 -> ACCESS1-1 (ritorno, stesso percorso)
+asn: 65000
+srPolicy:
+  pcepSessionAddr: "10.0.0.1"
+  headend: "10.0.0.1"
+  endpoint: "100.10.0.1"
+  name: pce-dc1-acc11
+  color: 100
+  candidatePath:
+    explicit:
+      segmentList:
+        - sid: "20003"
+          localAddr: "100.0.0.1"
+        - sid: "20010"
+          localAddr: "100.10.0.1"

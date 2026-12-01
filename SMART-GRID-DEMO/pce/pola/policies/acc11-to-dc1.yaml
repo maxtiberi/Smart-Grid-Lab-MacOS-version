@@ -1,0 +1,15 @@
+# ACCESS1-1 -> SR1-ACC1 -> dc1 (link L5 e L1)
+asn: 65000
+srPolicy:
+  pcepSessionAddr: "100.10.0.1"
+  headend: "100.10.0.1"
+  endpoint: "10.0.0.1"
+  name: pce-acc11-dc1
+  color: 100
+  candidatePath:
+    explicit:
+      segmentList:
+        - sid: "20003"
+          localAddr: "100.0.0.1"
+        - sid: "20001"
+          localAddr: "10.0.0.1"
