@@ -1,4 +1,15 @@
 {
+  "name": "Smart-Grid IP/MPLS lab",
   "image": "ghcr.io/srl-labs/containerlab/devcontainer-dind-slim:0.68.0",
-  "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" }
+  "hostRequirements": { "cpus": 4, "memory": "16gb", "storage": "32gb" },
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": { "version": "20" },
+    "ghcr.io/devcontainers/features/go:1": { "version": "latest" }
+  },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "forwardPorts": [3000, 3100],
+  "portsAttributes": {
+    "3000": { "label": "Dashboard Smart Grid (/pce.html = vista PCE)", "onAutoForward": "notify" },
+    "3100": { "label": "Agentic IP Lab", "onAutoForward": "notify" }
+  }
 }

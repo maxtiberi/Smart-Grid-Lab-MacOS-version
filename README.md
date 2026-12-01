@@ -18,6 +18,7 @@ _Aggiornato al 2 novembre 2026 ·
 11. [Limiti e anomalie note](#11-limiti-e-anomalie-note)
 12. [Problemi frequenti](#12-problemi-frequenti)
 13. [Struttura delle cartelle](#13-struttura-delle-cartelle)
+14. [PCE (variante con Pola)](#14-pce-variante-con-pola)
 
 ---
 
@@ -336,6 +337,9 @@ SMART-GRID-LAB/
 │   ├── scripts/tpt-daemon.py          daemon realmente eseguito dagli RTU (montato in /app)
 │   ├── clab-Smart-Grid/               stato del lab: config salvate, inventari ansible/nornir
 │   └── network.drawio, *.svg          diagrammi della topologia
+├── Makefile                           comandi rapidi (`make help`): PCE, scenari, dashboard
+├── scenarios/                         scenari PCE: scenarios.json, run.py (§14)
+├── docs/pce/                          guida PCE e report delle fasi di sviluppo
 ├── Traffic-Gen-V1/retrogen/           RETROGEN + lab_traffic.py: traffico verso le interfacce dei router (§8)
 └── SmartGrid-Nokia-Dashboard/         dashboard web e backend
     ├── ping-service.js                backend (porta 3000): ping, gNMI, TPT, simulazione guasti
@@ -351,3 +355,16 @@ SMART-GRID-LAB/
 
 agentic-ip-lab/     Agentic IP Lab (agente AI, twin, iniezione reale)
 ```
+
+## 14. PCE (variante con Pola)
+
+Il laboratorio ha una variante con un **PCE stateful** (Pola, PCEP, BGP-LS con GoBGP) che calcola e ricalcola percorsi SR-TE sopra IS-IS e TI-LFA, con una vista nella dashboard (`/pce.html`) e quattro scenari (bassa latenza, 1+1 disgiunto, simmetria, guasto e riottimizzazione).
+
+```bash
+make pce-images      # una volta: compila Pola e GoBGP
+make pce-up          # ricrea il lab con il PCE (alcuni minuti; i router ripartono dagli startup-config)
+make pce-test        # prova di fumo
+make pce-scenarios   # i quattro scenari con verifiche
+make pce-down        # torna al lab senza PCE
+```
+Guida completa, architettura, API, limiti, Codespaces ed esercizi per gli studenti: [`docs/pce/README.md`](docs/pce/README.md). La variante è generata da `SMART-GRID-DEMO/pce/build.py` e non modifica `network.yaml`.
