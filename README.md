@@ -4,6 +4,8 @@ Rete IP/MPLS Nokia SR-OS (7 router SR-SIM in containerlab) che trasporta una **t
 
 _Aggiornato al 2 novembre 2026 ·
 
+**Per partire:** `./lab.sh` (menu per scegliere e avviare il lab standard, con PCE o con PCE + VLAN 200; vedi [§10](#10-avvio-arresto-ripristino)).
+
 ## Indice
 1. [Cosa c'è](#1-cosa-cè)
 2. [Indirizzi e accessi](#2-indirizzi-e-accessi)
@@ -256,6 +258,40 @@ Il riavvio interrompe il GOOSE per qualche secondo e ferma il carico di fondo.
 
 ## 10. Avvio, arresto, ripristino
 
+### Avvio guidato (consigliato)
+
+`lab.sh` è un'applicazione da terminale (in inglese, a colori) che chiede quale laboratorio avviare e lo avvia con le configurazioni giuste.
+
+```bash
+cd SMART-GRID-LAB
+./lab.sh            # oppure: make lab
+```
+
+| Voce del menu | Cosa fa |
+|---|---|
+| **Standard lab** | lab standard (`network.yaml`): 7 router, RTU, SCADA, telemetria, dashboard |
+| **Lab with PCE** | lab con PCE (`network.pce.yaml`): in più Pola, GoBGP (BGP-LS), pce-bridge e la vista `/pce.html` (§14) |
+| **Lab with PCE + L2 (VLAN 200)** | lab con PCE, crea le LSP `RTU-LSP` e `RTU-LSP-BACK` se mancano, applica ai router il servizio L2 della VLAN 200 e verifica il ping tra gli RTU |
+| **Lab status** | router, dashboard, GOOSE, sessioni PCEP, TED, VLAN 200 |
+| **Repair RTU/SCADA** | se `apk add python3` è fallito o un daemon manca, reinstalla python3 e rilancia solo i daemon mancanti (dalle righe `exec` della topologia) |
+| **Stop the lab** | `clab destroy` senza `--cleanup` (`clab-Smart-Grid/` resta) e ferma il servizio `smartgrid` |
+
+Tasti: **↑/↓** (o j/k) per muoversi, **Invio** per scegliere, **1–7** per saltare a una voce, **q** o **Esc** per uscire. Le conferme si scelgono con **←/→** e partono da **No**, così un Invio distratto non ricrea il lab. Senza un terminale interattivo (per esempio in una pipe) il menu diventa numerato.
+
+Gli stessi comandi senza menu, utili negli script:
+```bash
+./lab.sh standard [--yes]     # lab standard
+./lab.sh pce [--yes]          # lab con PCE
+./lab.sh pce-l2 [--yes]       # lab con PCE + VLAN 200
+./lab.sh status               # stato
+./lab.sh fix                  # controllo e riparazione di RTU1, RTU2 e SCADA
+./lab.sh stop [--yes]         # ferma il lab
+```
+
+- **Passare da un tipo di lab all'altro ricrea i router** (dagli startup-config, senza `--cleanup`): le modifiche non salvate sui router (`admin save`) si perdono, e GOOSE, telemetria e dashboard si fermano per alcuni minuti. Per questo `lab.sh` chiede conferma; `--yes` la salta.
+- Dopo ogni avvio controlla RTU1, RTU2 e SCADA e ripara i daemon mancanti.
+- Riusa gli script del progetto (`SMART-GRID-DEMO/pce/pce-up.sh`, `pce-down.sh`, `pce/l2/apply.sh`): i messaggi che stampano durante l'avvio sono in italiano.
+
 ### Avvio completo
 ```bash
 cd SMART-GRID-LAB/SMART-GRID-DEMO
@@ -315,6 +351,7 @@ Prima di fermare Agentic IP Lab con un guasto attivo usa `SIGTERM` (non `kill -9
 |---|---|---|
 | La dashboard mostra tutto offline o «Backend checking…» | `ping-service.js` fermo | da `SmartGrid-Nokia-Dashboard/`: `NO_PROXY=localhost,127.0.0.1,192.168.30.*,192.168.100.*,192.168.200.* nohup node ping-service.js > /tmp/ping-service.log 2>&1 &` (`start-lab.sh` rifà anche il deploy del lab) |
 | `peer_alive: false` sugli RTU | GOOSE interrotto (porta spenta, nodo isolato, daemon fermo) | controllare le porte `1/1/c3/1`; `docker exec RTU1 ps` |
+| Daemon di RTU o SCADA non partiti dopo un deploy (`apk add python3` fallito) | proxy momentaneamente irraggiungibile durante il deploy | `./lab.sh fix` (reinstalla python3 e rilancia solo i daemon mancanti) |
 | Il carico di fondo è a zero | si è fermato (restart dei daemon, pausa per GOOSE perso, stop esplicito) | `./scripts/traffic-load.sh status` poi `profile high` |
 | Un link resta «giù» dopo una prova | guasto iniettato non ripristinato (crash) | `node agentic-ip-lab/bin/restore-lab.js --force` |
 | `gnmic` risponde «tls: first record does not look like a TLS handshake» | manca `--insecure` | usare `--insecure` (e `skip-verify` non basta) |
@@ -339,6 +376,7 @@ SMART-GRID-LAB/
 │   ├── pce/                           variante con PCE: build.py (genera network.pce.yaml), Pola, GoBGP, pce-bridge, l2/ (VLAN 200)
 │   ├── clab-Smart-Grid/               stato del lab: config salvate, inventari ansible/nornir
 │   └── network.drawio, *.svg          diagrammi della topologia
+├── lab.sh                             avvio guidato: sceglie e avvia il lab (standard / PCE / PCE + VLAN 200)
 ├── Makefile                           comandi rapidi (`make help`): PCE, scenari, dashboard
 ├── scenarios/                         scenari PCE: scenarios.json, run.py (§14)
 ├── docs/pce/                          guida PCE e report delle fasi di sviluppo

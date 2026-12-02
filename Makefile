@@ -3,10 +3,13 @@ SHELL := /bin/bash
 DEMO  := SMART-GRID-DEMO
 
 .DEFAULT_GOAL := help
-.PHONY: help pce-images pce-up pce-down pce-status pce-test pce-scenarios pce-reset pce-l2-check pce-l2-apply dashboard
+.PHONY: help lab pce-images pce-up pce-down pce-status pce-test pce-scenarios pce-reset pce-l2-check pce-l2-apply dashboard
 
 help: ## elenco dei comandi
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
+
+lab: ## menu interattivo: sceglie e avvia il lab (standard, con PCE, con PCE + VLAN 200)
+	@./lab.sh
 
 pce-images: ## compila le immagini locali di Pola (con le patch e il pce-bridge) e di GoBGP
 	bash $(DEMO)/pce/pola/build-image.sh
