@@ -2,7 +2,7 @@
 
 Rete IP/MPLS Nokia SR-OS (7 router SR-SIM in containerlab) che trasporta una **teleprotezione IEC 61850 GOOSE** e un canale **SCADA IEC 60870-5-104**, con telemetria gNMI, una dashboard web e un agente AI che gestisce i guasti.
 
-_Aggiornato al 2 novembre 2026 ·
+_Aggiornato al 2 dicembre 2026._
 
 **Per partire:** `./lab.sh` (menu per scegliere e avviare il lab standard, con PCE o con PCE + VLAN 200; vedi [§10](#10-avvio-arresto-ripristino)).
 
