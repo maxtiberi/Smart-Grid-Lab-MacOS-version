@@ -19,6 +19,7 @@ Report delle fasi di sviluppo (decisioni, misure, problemi trovati): [PHASE_0](P
 10. [Codespaces e devcontainer](#10-codespaces-e-devcontainer)
 11. [Per gli studenti](#11-per-gli-studenti)
 12. [Servizio L2 della VLAN 200 su LSP del PCE](L2-VLAN200.md)
+13. [Creazione di servizi L2 e LSP con il PCE: il processo, con schemi](SERVIZI-E-LSP.md)
 
 ---
 

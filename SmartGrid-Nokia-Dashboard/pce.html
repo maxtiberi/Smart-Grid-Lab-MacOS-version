@@ -132,6 +132,7 @@ input,select{font:inherit;font-size:.84rem;padding:6px 8px;border:1px solid var(
   <div class="hr">
     <span class="badge" id="live">◌ CONNESSIONE</span>
     <span class="lang" id="lang"><a href="#" data-lang="it">IT</a> · <a href="#" data-lang="en">EN</a></span>
+    <a class="btn" href="services.html">Servizi L2</a>
     <a class="btn" href="index.html">← Dashboard</a>
   </div>
 </header>
@@ -226,7 +227,7 @@ input,select{font:inherit;font-size:.84rem;padding:6px 8px;border:1px solid var(
 const LANG = (() => { try { return localStorage.getItem('tp-lang') === 'en' ? 'en' : 'it'; } catch { return 'it'; } })();
 const DICT = {
   'Pola (PCE stateful) · PCEP · BGP-LS → TED · Nokia SR OS': 'Pola (stateful PCE) · PCEP · BGP-LS → TED · Nokia SR OS',
-  '◌ CONNESSIONE': '◌ CONNECTING', '← Dashboard': '← Dashboard',
+  '◌ CONNESSIONE': '◌ CONNECTING', '← Dashboard': '← Dashboard', 'Servizi L2': 'L2 services',
   'PCE non disponibile': 'PCE not available',
   'Sessioni PCEP': 'PCEP sessions', 'LSP gestite dal PCE': 'LSPs managed by the PCE', 'Altre LSP (non toccate)': 'Other LSPs (left untouched)',
   'Scenari': 'Scenarios', 'policy, guasto, verifica: scegli uno scenario e segui i passi': 'policies, failure, verification: choose a scenario and follow the steps',

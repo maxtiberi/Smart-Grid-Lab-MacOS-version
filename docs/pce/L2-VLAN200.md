@@ -1,6 +1,8 @@
 # Servizio L2 della VLAN 200 su LSP del PCE
 
-_1 dicembre 2026. Branch `feature/pce`._
+_1 dicembre 2026, aggiornato il 3 dicembre 2026._
+
+> **3 dicembre 2026:** il servizio è stato migrato nel **registro dei servizi** ([`services/`](../../services/README.md)) e si gestisce dalla pagina **Servizi L2** della dashboard o con `node SmartGrid-Nokia-Dashboard/services.js`. La cartella `SMART-GRID-DEMO/pce/l2/` e le righe `eth1.200` di `network.yaml` non ci sono più: la configurazione dei router e le sotto-interfacce degli RTU le genera `services.js`. Le policy si chiamano ora `SVC300-RT` e `SVC300-IMPORT` (prima `EVPN200` e `EVPN200-IMPORT`).
 
 Gli RTU inviano traffico con tag **802.1Q VLAN 200** su una sotto-interfaccia `eth1.200`. Sui router ACCESS1-1 e ACCESS1-3 il traffico entra in un **VPLS 300 in EVPN-MPLS** e attraversa la rete dentro **LSP SR-TE create dal PCE** (Pola), una per verso.
 
@@ -19,27 +21,18 @@ La porta c3/1 porta anche il GOOSE (VLAN senza tag → VPLS 100, SAP 1/1/c3/1:*)
 
 | Pezzo | Dove |
 |---|---|
-| `eth1.200` sugli RTU (VLAN 200, 172.16.200.1 e .2 /24) | `SMART-GRID-DEMO/network.yaml` (righe `exec` di RTU1 e RTU2; `network.pce.yaml` è rigenerato) |
-| Configurazione dei router (porta dot1q, VPLS 300, BGP EVPN, tag, policy) | `SMART-GRID-DEMO/pce/l2/ACCESS1-1.cli` e `ACCESS1-3.cli` |
-| Applicazione ai router | `SMART-GRID-DEMO/pce/l2/apply.sh` (`make pce-l2-check`, `make pce-l2-apply`) |
-| LSP del PCE (le due sotto) | create con l'API del pce-bridge o dalla vista PCE |
+| Definizione del servizio (VLAN 200, VPLS 300, EVPN, LSP del PCE, indirizzi degli RTU) | `services/TELEPROTECTION-PCE-CONTROLLED.json` |
+| Generazione e applicazione (porta dot1q, BGP EVPN, tag, policy, servizio, LSP, `eth1.200`) | `SmartGrid-Nokia-Dashboard/services.js` |
+| Pagina | `http://localhost:3000/services.html` |
 
 ## Come si ricrea
 
 ```bash
-# 1. lab con PCE acceso (make pce-up) e interfacce degli RTU: già nel network.yaml
-# 2. LSP del PCE, una per verso (metrica te: stesso percorso, ACCESS1-2)
-curl --noproxy '*' -X POST http://192.168.30.41:8090/api/pce/policies -d '{"name":"RTU-LSP","headend":"ACCESS1-1","endpoint":"ACCESS1-3","metric":"te","color":1000}'
-curl --noproxy '*' -X POST http://192.168.30.41:8090/api/pce/policies -d '{"name":"RTU-LSP-BACK","headend":"ACCESS1-3","endpoint":"ACCESS1-1","metric":"te","color":1001}'
-# 3. configurazione dei router
-make pce-l2-check      # mostra le differenze senza modificare nulla
-make pce-l2-apply      # commit (poi `admin save` su ogni router se si vuole conservarla)
-# 4. verifica
+./lab.sh pce-services            # lab con PCE + tutti i servizi del registro
+# oppure, a lab con PCE acceso:
+node SmartGrid-Nokia-Dashboard/services.js apply TELEPROTECTION-PCE-CONTROLLED
 docker exec RTU1 ping -c 3 -I eth1.200 172.16.200.2
-ssh admin@192.168.30.13 'show service id 300 evpn-mpls'     # tunnel sr-te:<id della LSP del PCE>
 ```
-
-Se la configurazione è già quella del file, `apply.sh` non trova differenze (idempotente). Se un router ha una **sessione di configurazione esclusiva** aperta, il commit viene rifiutato (`MGMT_CORE #2102`): chiudere la sessione e rilanciare.
 
 ## Perché è fatto così (e cosa non funziona)
 

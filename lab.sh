@@ -4,13 +4,14 @@
 #   ./lab.sh                    interactive menu (arrow keys): choose the lab type and start it
 #   ./lab.sh standard [--yes]   standard lab (network.yaml)
 #   ./lab.sh pce [--yes]        lab with PCE (Pola, GoBGP, pce-bridge: network.pce.yaml)
-#   ./lab.sh pce-l2 [--yes]     lab with PCE + L2 service on VLAN 200 over PCE LSPs
+#   ./lab.sh pce-services [--yes]  lab with PCE + re-apply the L2 services of the registry (services/)
+#   ./lab.sh services           re-apply the L2 services of the registry to the running lab
 #   ./lab.sh status             lab status
 #   ./lab.sh fix                check RTU1/RTU2/SCADA and restart missing daemons
 #   ./lab.sh stop [--yes]       stop the lab (clab-Smart-Grid/ is kept)
 #
 # It reuses the project scripts: SMART-GRID-DEMO/pce/pce-up.sh (PCE), pce-down.sh (standard),
-# pce/l2/apply.sh (VLAN 200). Switching lab type RECREATES the routers: changes not
+# SmartGrid-Nokia-Dashboard/services.js (L2 services). Switching lab type RECREATES the routers: changes not
 # saved on the routers (admin save) are lost. --yes skips the confirmations.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -160,33 +161,33 @@ start_variant() {   # start_variant standard|pce
     return 0
 }
 
-# ── L2 service on VLAN 200 ───────────────────────────────────────────────────
-ensure_lsp() {   # ensure_lsp name headend endpoint color
-    local have
-    have="$(curl_ "$BRIDGE/api/pce/policies" | python3 -c "import json,sys; print(any(p['name']=='$1' for p in json.load(sys.stdin)))" 2>/dev/null)"
-    if [[ "$have" == True ]]; then ok "LSP $1 already present"; return 0; fi
-    if curl_ -X POST "$BRIDGE/api/pce/policies" -d "{\"name\":\"$1\",\"headend\":\"$2\",\"endpoint\":\"$3\",\"metric\":\"te\",\"color\":$4}" | grep -q '"name"'; then
-        ok "LSP $1 created by the PCE ($2 → $3)"
-    else err "could not create $1"; return 1; fi
+# ── L2 services (registry in services/, applied by SmartGrid-Nokia-Dashboard/services.js) ─────────────
+SVC_JS="$ROOT/SmartGrid-Nokia-Dashboard/services.js"
+apply_services() {
+    local n; n="$(ls "$ROOT/services"/*.json 2>/dev/null | wc -l)"
+    say "L2 services: re-applying the $n service(s) of the registry (services/)"
+    (( n )) || { info "no services in the registry: create them from $DASH/services.html"; return 0; }
+    node "$SVC_JS" apply-all && ok "services applied" || { err "some services were not applied (see above; exclusive configuration session open on a router?)"; return 1; }
+    warn "router configuration is not saved on flash: run admin save on the routers to keep it"
 }
-start_l2() {
+start_with_services() {
     [[ "$(variant)" == pce ]] || start_variant pce || return 1
-    say "L2 service on VLAN 200 (VPLS 300 over PCE LSPs)"
-    ensure_lsp RTU-LSP ACCESS1-1 ACCESS1-3 1000 || return 1
-    ensure_lsp RTU-LSP-BACK ACCESS1-3 ACCESS1-1 1001 || return 1
-    bash "$DEMO/pce/l2/apply.sh" --commit || { err "router configuration not applied (exclusive configuration session open?)"; return 1; }
-    say "Checking RTU1 → RTU2 traffic on eth1.200 (up to 2 minutes)"
-    local t
-    for t in $(seq 1 30); do
-        if docker exec RTU1 ping -c 1 -W 2 -I eth1.200 172.16.200.2 >/dev/null 2>&1; then
-            ok "ping RTU1 → RTU2 on VLAN 200 succeeded"
-            warn "router configuration is not saved: run admin save on ACCESS1-1 and ACCESS1-3 to keep it"
-            return 0
-        fi
-        sleep 4
+    apply_services
+}
+services_status() {
+    python3 - "$ROOT/services" <<'PY' | while IFS='|' read -r name vlan host ifn dst; do
+import json, glob, os, sys
+for f in sorted(glob.glob(os.path.join(sys.argv[1], "*.json"))):
+    s = json.load(open(f)); ips = [x for x in s["sites"] if x.get("ip")]
+    hosts = {"ACCESS1-1": "RTU1", "ACCESS1-3": "RTU2"}
+    if len(ips) >= 2:
+        print(f'{s["name"]}|{s["vlan"]}|{hosts.get(ips[0]["node"], "")}|eth1.{s["vlan"]}|{ips[1]["ip"].split("/")[0]}')
+    else:
+        print(f'{s["name"]}|{s["vlan"]}|||')
+PY
+        if [[ -n "$host" ]] && docker exec "$host" ping -c 1 -W 2 -I "$ifn" "$dst" >/dev/null 2>&1; then ok "L2 service $name (VLAN $vlan): traffic flows"
+        else info "L2 service $name (VLAN $vlan): not active (menu: «Apply saved L2 services»)"; fi
     done
-    err "ping on VLAN 200 does not get through: see docs/pce/L2-VLAN200.md"
-    return 1
 }
 
 pce_status() {   # PCE state from the pce-bridge, in English
@@ -219,9 +220,8 @@ status() {
         ok "GOOSE up between RTU1 and RTU2"; else warn "GOOSE not up (menu: «Repair RTU/SCADA»)"; fi
     if [[ "$v" == pce ]]; then
         pce_status
-        if docker exec RTU1 ping -c 1 -W 2 -I eth1.200 172.16.200.2 >/dev/null 2>&1; then ok "VLAN 200 (L2 service over PCE LSPs): up"
-        else info "VLAN 200: service not active (menu: «Lab with PCE + L2» to enable it)"; fi
     fi
+    services_status
 }
 stop_lab() {
     [[ "$(variant)" == off ]] && { ok "The lab is already stopped"; return 0; }
@@ -240,18 +240,157 @@ fix_current() {
     fix_hosts "$([[ "$v" == pce ]] && echo network.pce.yaml || echo network.yaml)"
 }
 
+
+# ── description pages: shown before starting, stopping or applying (choose Start or Back) ─────────────
+hr()   { printf '  %s%s%s\n' "$D" "────────────────────────────────────────────────────────────────────────────────────────────" "$N"; }
+h2()   { printf '\n  %s%s%s\n' "$C" "$1" "$N"; }
+para() { wrap 96 "  " "  " "$1"; }
+wrap() {   # wrap <width> <indent-first> <indent-rest> <text>: a capo a parole contando solo i caratteri visibili
+    awk -v W="$1" -v I1="$2" -v I2="$3" '{
+        n = split($0, w, " "); line = I1; len = length(I1); first = 1
+        for (i = 1; i <= n; i++) {
+            v = w[i]; gsub(/\033\[[0-9;]*m/, "", v)
+            if (!first && len + 1 + length(v) > W) { print line; line = I2 w[i]; len = length(I2) + length(v) }
+            else { line = line (first ? "" : " ") w[i]; len += (first ? 0 : 1) + length(v) }
+            first = 0
+        }
+        print line
+    }' <<<"$4"
+}
+item() { wrap 100 "   ${W}•${N} " "     " "$1"; }
+topo_base() {
+cat <<EOF
+                        ${W}dc1${N} ─────────── ${W}dc2${N}                    core          ${D}(IP/MPLS)${N}
+              SCADA ──┤  │                 │  ├── SCADA
+                         │                 │
+                   ${W}SR1-ACC1${N} ──────── ${W}SR1-ACC2${N}               aggregation   ${D}(PE/P, SR-TE)${N}
+                         │                 │
+      RTU1 ── ${W}ACCESS1-1${N} ─── ${W}ACCESS1-2${N} ─── ${W}ACCESS1-3${N} ── RTU2     access        ${D}(IS-IS)${N}
+EOF
+}
+topo_pce() {
+cat <<EOF
+           ${M}Pola (PCE) .10${N}   ${M}GoBGP .11${N}        ${D}192.168.90.0/24 (bridge pce-sw)${N}
+                 └──────┬───────┘
+                        │ PCEP to all 7 routers · BGP-LS from dc1
+EOF
+topo_base
+}
+impact() {   # impact <target: standard|pce|services|apply|stop>
+    local cur; cur="$(variant)"
+    h2 "What happens now"
+    case "$1" in
+        apply)
+            if [[ "$cur" == off ]]; then item "${R}The lab is stopped${N}: start a lab first."; else item "The running lab ($(variant_label "$cur")) is ${G}not recreated${N}: only the services are (re)applied."; fi ;;
+        stop)
+            if [[ "$cur" == off ]]; then item "The lab is already stopped: nothing to do."
+            else item "The running lab ($(variant_label "$cur")) is ${R}destroyed${N} (without --cleanup: clab-Smart-Grid/ is kept)."
+                 item "The smartgrid service (dashboard and Agentic IP Lab) is stopped."
+                 item "${Y}Changes not saved on the routers (admin save) are lost.${N}"; fi ;;
+        *)
+            local want="$1"; [[ "$want" == services ]] && want=pce
+            if [[ "$cur" == off ]]; then item "The lab is stopped: it will be ${G}created${N}."
+            elif [[ "$cur" == "$want" ]]; then
+                if [[ "$1" == services ]]; then item "The lab with PCE is already running: it is ${G}not recreated${N}, only the services are applied."
+                else item "This lab is ${Y}already running${N}: it will be ${Y}recreated${N} (routers restart from their startup configs)."; fi
+            else item "The $(variant_label "$cur") lab is running: it will be ${R}replaced${N} and all routers recreated."; fi
+            [[ "$cur" != off && ( "$cur" != "$want" || "$1" != services ) ]] && item "${Y}Changes not saved on the routers (admin save) are lost; GOOSE, telemetry and dashboard stop for a few minutes.${N}" ;;
+    esac
+}
+services_table() {
+    python3 - "$ROOT/services" "$W" "$D" "$N" <<'PY'
+import json, glob, os, sys
+d, W, D, N = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+fs = sorted(glob.glob(os.path.join(d, "*.json")))
+if not fs: print(f"   {D}no services in the registry yet: create them from http://<host>:3000/services.html{N}")
+for f in fs:
+    s = json.load(open(f))
+    tr = f"PCE LSPs ({s.get('metric','te')})" if s.get("transport") == "pce" else "SR-ISIS (IGP)"
+    sites = " + ".join(f"{x['node']}{' ' + x['ip'] if x.get('ip') else ''}" for x in s["sites"])
+    print(f"   {W}{s['name']}{N}  {s['type'].upper()} · VLAN {s['vlan']} · service {s['service_id']} · {tr}")
+    print(f"      {D}{sites}{N}")
+PY
+}
+page_body() {   # page_body index
+    case "$1" in
+    0)  para "The Smart-Grid IP/MPLS network as designed: seven Nokia SR-SIM routers (7750 SR-1, SR OS 25.10) running IS-IS with Segment Routing, TI-LFA and Flex-Algo 128. The network carries an IEC 61850 GOOSE teleprotection between RTU1 and RTU2 and an IEC 60870-5-104 SCADA channel, with live gNMI telemetry, a web dashboard and an AI agent that manages failures."
+        h2 "Topology"; topo_base
+        h2 "What gets started"
+        item "7 routers: dc1, dc2 (core), SR1-ACC1, SR1-ACC2 (aggregation), ACCESS1-1/2/3 (access)"
+        item "RTU1 and RTU2: GOOSE teleprotection daemon (VPLS 100) and IEC 104 responder; SCADA master on dc1/dc2 (VPRN 200)"
+        item "Telemetry: gnmic → Prometheus → Grafana, plus gnmi-relay"
+        item "Dashboard (port 3000) and Agentic IP Lab with the project home (port 3100), via the smartgrid service"
+        h2 "Afterwards"
+        item "Open http://<host>:3100 (home) or http://<host>:3000 (dashboard); ./lab.sh status to check"
+        item "Topology file: SMART-GRID-DEMO/network.yaml · router configs: saved-configs/ · boot time 10–15 minutes" ;;
+    1)  para "The standard lab plus a stateful PCE. Pola (nttcom/pola, built locally with five patches) computes SR-TE paths and installs them on the routers with PCEP; GoBGP receives the IS-IS topology from dc1 via BGP-LS (TED with IGP, TE and delay metrics) and Pola recomputes the dynamic paths when a link fails or its delay changes. The teleprotection LSPs of the routers are only reported to the PCE, never controlled."
+        h2 "Topology"; topo_pce
+        h2 "What gets started"
+        item "Everything of the standard lab, with the PCE blocks added to the router configs (generated by pce/build.py)"
+        item "PCEP sessions from all 7 routers (in-band, from the system IP) to Pola 192.168.90.10"
+        item "BGP-LS from dc1 to GoBGP 192.168.90.11 · pce-bridge (REST/SSE) for the /pce.html view"
+        h2 "Afterwards"
+        item "http://<host>:3000/pce.html: map, LSPs, PCEP sessions, events, LSP creation, four scenarios"
+        item "make pce-scenarios (low latency, disjoint 1+1, symmetry, failure and re-optimisation) · make pce-test"
+        item "Topology file: SMART-GRID-DEMO/network.pce.yaml · images smartgrid/pola:local and gobgp:local (built if missing; needs Internet)" ;;
+    2)  para "The lab with PCE plus the L2 services of the registry (services/): VPLS or EVPN services between ACCESS1-1 and ACCESS1-3 on dedicated 802.1Q VLANs, carried over PCE LSPs or over SR-ISIS. They are re-applied at every layer: access port in dot1q, BGP EVPN, PCE tunnel tag, service, one PCE LSP per direction and the eth1.<vlan> sub-interfaces of the RTUs."
+        h2 "Topology"; topo_pce
+        printf '            %sRTU1 eth1.<vlan> ═══ VLAN service (VPLS/EVPN) over PCE LSPs ═══ RTU2 eth1.<vlan>%s\n' "$BL" "$N"
+        h2 "Services in the registry"; services_table
+        h2 "Afterwards"
+        item "Each service is verified (service state, EVPN destinations or SDP, ping between the RTUs on its VLAN)"
+        item "http://<host>:3000/services.html to create, verify or delete services"
+        item "${Y}The router configuration is applied but not saved on flash; the registry is the source of truth${N}" ;;
+    3)  para "Re-apply the L2 services of the registry (services/) to the lab that is running now, without recreating it. Useful after a restart of the routers, after manual changes, or to repair a service."
+        h2 "Services in the registry"; services_table
+        h2 "For each service"
+        item "PCE LSPs (one per direction) if the transport is the PCE"
+        item "Router configuration in a private session (validate, commit; rollback on error)"
+        item "RTU sub-interfaces eth1.<vlan>, then verification and ping between the RTUs"
+        item "Services with PCE transport need the lab with PCE; on the standard lab they are reported as errors" ;;
+    6)  para "Stop the Smart-Grid lab: the containers are destroyed but the lab folder (clab-Smart-Grid/) with the saved router configurations is kept. Start again at any time with ./lab.sh." ;;
+    esac
+}
+PAGE_TITLES=([0]="Standard lab" [1]="Lab with PCE" [2]="Lab with PCE + L2 services" [3]="Apply saved L2 services" [6]="Stop the lab")
+PAGE_GO=([0]="Start the standard lab" [1]="Start the lab with PCE" [2]="Start and apply the services" [3]="Apply the services" [6]="Stop the lab")
+PAGE_IMPACT=([0]=standard [1]=pce [2]=services [3]=apply [6]=stop)
+detail_page() {   # detail_page index → 0 = go, 1 = back
+    local i="$1" sel=0 k
+    cursor_off
+    while true; do
+        printf '\033[H\033[2J\n'
+        printf '  %s%s %s%s\n' "${COLS[$i]}$B" "${ICONS[$i]}" "${PAGE_TITLES[$i]}" "$N"
+        hr
+        page_body "$i"
+        impact "${PAGE_IMPACT[$i]}"
+        printf '\n'; hr
+        local go=" ▶ ${PAGE_GO[$i]} " back=" ← Back to the menu "
+        if (( sel == 0 )); then printf '\n   %s%s%s   %s%s%s' "$HL$B" "$go" "$N" "$D" "$back" "$N"
+        else printf '\n   %s%s%s   %s%s%s' "$D" "$go" "$N" "$HL$B" "$back" "$N"; fi
+        printf '      %s←/→ choose · Enter confirm · Esc back%s\n' "$D" "$N"
+        k="$(read_key)"
+        case "$k" in
+            left|right|h|l|up|down) sel=$((1 - sel)) ;;
+            enter) (( sel == 0 )) && return 0 || return 1 ;;
+            s|S) return 0 ;;
+            esc|b|B|q|Q) return 1 ;;
+        esac
+    done
+}
+
 # ── menu ─────────────────────────────────────────────────────────────────────
-ITEMS=(  "Standard lab"            "Lab with PCE"                 "Lab with PCE + L2 (VLAN 200)"                    "Lab status"                 "Repair RTU/SCADA"                                  "Stop the lab"                       "Quit")
+ITEMS=(  "Standard lab" "Lab with PCE" "Lab with PCE + L2 services" "Apply saved L2 services" "Lab status" "Repair RTU/SCADA" "Stop the lab" "Quit")
 DESCS=(  "7 Nokia SR-SIM routers, RTUs, SCADA, telemetry, dashboard"
          "standard lab + Pola (PCE), GoBGP (BGP-LS), pce-bridge, /pce.html view"
-         "lab with PCE + VLAN 200 service between the RTUs over PCE LSPs"
-         "routers, dashboard, GOOSE, PCEP sessions, TED, VLAN 200"
+         "lab with PCE + re-apply the L2 services of the registry (services/)"
+         "re-apply the registry's VPLS/EVPN services to the running lab"
+         "routers, dashboard, GOOSE, PCEP sessions, TED, L2 services"
          "reinstall python3 and restart missing daemons"
          "containerlab destroy (clab-Smart-Grid/ is kept)"
          "")
-ICONS=(  "▣" "◆" "◈" "ℹ" "✚" "■" "⏻")
-COLS=(   "$G" "$M" "$BL" "$C" "$Y" "$R" "$D")
-ACTIONS=("start_variant standard" "start_variant pce" "start_l2" "status" "fix_current" "stop_lab" "quit")
+ICONS=(  "▣" "◆" "◈" "⇄" "ℹ" "✚" "■" "⏻")
+COLS=(   "$G" "$M" "$BL" "$BL" "$C" "$Y" "$R" "$D")
+ACTIONS=("start_variant standard" "start_variant pce" "start_with_services" "apply_services" "status" "fix_current" "stop_lab" "quit")
 
 draw_menu() {   # draw_menu selected-index current-variant
     local sel="$1" v="$2" i
@@ -268,12 +407,16 @@ draw_menu() {   # draw_menu selected-index current-variant
             printf '    %s%s%s %-30s  %s%s%s\n' "${COLS[$i]}" "${ICONS[$i]}" "$N" "${ITEMS[$i]}" "$D" "${DESCS[$i]}" "$N"
         fi
     done
-    printf '\n  %s↑/↓ move · Enter select · 1-7 jump · q quit%s\n' "$D" "$N"
+    printf '\n  %s↑/↓ move · Enter select · 1-8 jump · q quit%s\n' "$D" "$N"
 }
 
 run_action() {   # run_action index
     local a="${ACTIONS[$1]}"
     [[ "$a" == quit ]] && { cursor_on; printf '\n'; exit 0; }
+    if (( INTERACTIVE )) && [[ -n "${PAGE_TITLES[$1]:-}" ]]; then
+        detail_page "$1" || return 0          # Back: return to the menu
+        local YES=1                           # the page was the confirmation
+    fi
     cursor_on
     printf '\033[H\033[2J'
     printf '\n  %s%s %s%s\n' "${COLS[$1]}" "${ICONS[$1]}" "${ITEMS[$1]}" "$N"
@@ -287,7 +430,7 @@ menu_plain() {   # fallback without a terminal: numbered prompt
         printf '\nSmart-Grid IP/MPLS lab — current state: %s\n' "$(variant_label "$(variant)")"
         for i in "${!ITEMS[@]}"; do printf '  %d) %s  %s\n' $((i + 1)) "${ITEMS[$i]}" "${DESCS[$i]}"; done
         read -r -p "Choice: " c || exit 0
-        [[ "$c" =~ ^[1-7]$ ]] && run_action $((c - 1)) || { [[ "$c" =~ ^[qQ]$ ]] && exit 0; echo "invalid choice"; }
+        [[ "$c" =~ ^[1-8]$ ]] && run_action $((c - 1)) || { [[ "$c" =~ ^[qQ]$ ]] && exit 0; echo "invalid choice"; }
     done
 }
 
@@ -303,7 +446,7 @@ menu() {
             up|k)     sel=$(( (sel - 1 + n) % n )) ;;
             down|j)   sel=$(( (sel + 1) % n )) ;;
             enter)    run_action "$sel" ;;
-            [1-7])    sel=$((k - 1)); draw_menu "$sel" "$v"; run_action "$sel" ;;
+            [1-8])    sel=$((k - 1)); draw_menu "$sel" "$v"; run_action "$sel" ;;
             q|Q|esc)  cursor_on; printf '\n'; exit 0 ;;
         esac
     done
@@ -313,10 +456,11 @@ case "${1:-menu}" in
     menu|"") menu ;;
     standard) start_variant standard ;;
     pce) start_variant pce ;;
-    pce-l2) start_l2 ;;
+    pce-services|pce-l2) start_with_services ;;
+    services) apply_services ;;
     status) status ;;
     stop) stop_lab ;;
     fix) fix_current ;;
-    -h|--help|help) sed -n '2,14p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    -h|--help|help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) echo "unknown command: $1 (./lab.sh --help)"; exit 2 ;;
 esac

@@ -3,7 +3,7 @@ SHELL := /bin/bash
 DEMO  := SMART-GRID-DEMO
 
 .DEFAULT_GOAL := help
-.PHONY: help lab pce-images pce-up pce-down pce-status pce-test pce-scenarios pce-reset pce-l2-check pce-l2-apply dashboard
+.PHONY: help lab pce-images pce-up pce-down pce-status pce-test pce-scenarios pce-reset services-check services-apply dashboard
 
 help: ## elenco dei comandi
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -33,11 +33,11 @@ pce-scenarios: ## esegue i quattro scenari con le verifiche (circa 6 minuti)
 pce-reset: ## cancella le LSP degli scenari e toglie i guasti iniettati
 	python3 scenarios/run.py reset all
 
-pce-l2-check: ## servizio L2 della VLAN 200 su LSP del PCE: mostra le differenze con i router, senza modificarli
-	bash $(DEMO)/pce/l2/apply.sh --check
+services-check: ## servizi L2 del registro (services/): anteprima e validate sui router, senza modificarli
+	node SmartGrid-Nokia-Dashboard/services.js check
 
-pce-l2-apply: ## applica ai router (commit, non salva su flash) il servizio L2 della VLAN 200
-	bash $(DEMO)/pce/l2/apply.sh --commit
+services-apply: ## riapplica ai router e agli RTU tutti i servizi L2 del registro (services/)
+	node SmartGrid-Nokia-Dashboard/services.js apply-all
 
 dashboard: ## avvia dashboard (3000) e Agentic IP Lab (3100) in primo piano
 	bash start-all.sh

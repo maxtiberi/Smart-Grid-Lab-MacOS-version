@@ -1211,6 +1211,7 @@ const PCE_CFG = CONFIG.pce || {};
 const PCE_URL = process.env.PCE_BRIDGE_URL || PCE_CFG.bridgeUrl || 'http://192.168.30.41:8090';
 const PCE_ENABLED = process.env.PCE_ENABLED ? process.env.PCE_ENABLED !== '0' : PCE_CFG.enabled !== false && !!CONFIG.pce;
 
+const SERVICES = require('./services');
 const SCEN = require('./scenarios')({ pceUrl: PCE_URL, enabled: PCE_ENABLED, mplsCfg: MPLS_CFG, NET, scenariosFile: PCE_CFG.scenariosFile });
 
 function proxyPce(req, res, parsedUrl) {
@@ -1778,6 +1779,10 @@ const server = http.createServer(async (req, res) => {
         req.on('close', () => { clearInterval(hb); sseClients.delete(res); });
     }
 
+    // ── Servizi L2 (VPLS / EVPN) tra i siti di accesso: registro, anteprima, applicazione (services.js) ──
+    else if (parsedUrl.pathname.startsWith('/api/services')) {
+        await SERVICES.handle(req, res, parsedUrl);
+    }
     // ── PCE (Pola) via pce-bridge ────────────────────────────────────────────
     // /api/pce/*  →  proxy verso il pce-bridge (REST + SSE, vedi SMART-GRID-DEMO/pce/bridge).
     // Se la sezione "pce" di config.json è disabilitata (lab senza PCE) risponde 503.

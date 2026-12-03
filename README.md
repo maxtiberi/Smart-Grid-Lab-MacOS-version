@@ -2,9 +2,9 @@
 
 Rete IP/MPLS Nokia SR-OS (7 router SR-SIM in containerlab) che trasporta una **teleprotezione IEC 61850 GOOSE** e un canale **SCADA IEC 60870-5-104**, con telemetria gNMI, una dashboard web e un agente AI che gestisce i guasti.
 
-_Aggiornato al 2 dicembre 2026._
+_Aggiornato al 3 dicembre 2026._
 
-**Per partire:** `./lab.sh` (menu per scegliere e avviare il lab standard, con PCE o con PCE + VLAN 200; vedi [§10](#10-avvio-arresto-ripristino)).
+**Per partire:** `./lab.sh` (menu per scegliere e avviare il lab standard, con PCE o con PCE + servizi L2; vedi [§10](#10-avvio-arresto-ripristino)).
 
 ## Indice
 1. [Cosa c'è](#1-cosa-cè)
@@ -158,7 +158,7 @@ show system license                    show port
 
 - **Teleprotezione (`tpt-daemon.py`):** macchina a stati IEC 61850-8-1 (GOOSE su UDP, codifica BER): battito ogni 1000 ms, raffica di ritrasmissioni a ogni trip/clear. Un trip ricevuto dal peer viene specchiato (intertripping); il clear resta un'azione esplicita dell'operatore. API: `/status /log /start /stop /trip /clear /telemetry /load /load/start /load/stop`.
 - **SCADA ↔ RTU1:** IEC 60870-5-104 su TCP/2404; se il collegamento primario cade, `failover.sh` sposta il servizio sul backup (documentazione in `SMART-GRID-DEMO/scada-simulator/README.md`).
-- **VLAN 200 (traffico taggato):** ogni RTU ha anche la sotto-interfaccia `eth1.200` (802.1Q, VLAN 200; RTU1 172.16.200.1/24, RTU2 172.16.200.2/24) sul collegamento `eth1`, creata dalle righe `exec` di `network.yaml`. Sui router il traffico entra nel VPLS 300 e viaggia su LSP del PCE: vedi [`docs/pce/L2-VLAN200.md`](docs/pce/L2-VLAN200.md).
+- **Servizi L2 con VLAN (traffico taggato):** per ogni servizio L2 l'RTU ha una sotto-interfaccia `eth1.<vlan>` (802.1Q) sul collegamento `eth1`, creata dal registro dei servizi (`services/`); oggi c'è la VLAN 200 (RTU1 172.16.200.1/24, RTU2 172.16.200.2/24). Vedi [`services/README.md`](services/README.md).
 - **File montati nei container** (da `network.yaml`): `./scripts/tpt-daemon.py` → `/app/tpt-daemon.py` e `./scada-simulator` → `/opt/scada`, entrambi relativi a **`SMART-GRID-DEMO/`**. Il daemon eseguito è quello di `SMART-GRID-DEMO/scripts/`, non quello di `SmartGrid-Nokia-Dashboard/scripts/`: vedi [rilascio del daemon](#rilasciare-un-nuovo-tpt-daemonpy).
 
 ## 6. Telemetria
@@ -271,18 +271,22 @@ cd SMART-GRID-LAB
 |---|---|
 | **Standard lab** | lab standard (`network.yaml`): 7 router, RTU, SCADA, telemetria, dashboard |
 | **Lab with PCE** | lab con PCE (`network.pce.yaml`): in più Pola, GoBGP (BGP-LS), pce-bridge e la vista `/pce.html` (§14) |
-| **Lab with PCE + L2 (VLAN 200)** | lab con PCE, crea le LSP `RTU-LSP` e `RTU-LSP-BACK` se mancano, applica ai router il servizio L2 della VLAN 200 e verifica il ping tra gli RTU |
+| **Lab with PCE + L2 services** | lab con PCE, poi riapplica tutti i servizi L2 del registro `services/` (LSP del PCE, router, sotto-interfacce degli RTU) e li verifica |
+| **Apply saved L2 services** | riapplica i servizi del registro al lab in esecuzione |
 | **Lab status** | router, dashboard, GOOSE, sessioni PCEP, TED, VLAN 200 |
 | **Repair RTU/SCADA** | se `apk add python3` è fallito o un daemon manca, reinstalla python3 e rilancia solo i daemon mancanti (dalle righe `exec` della topologia) |
 | **Stop the lab** | `clab destroy` senza `--cleanup` (`clab-Smart-Grid/` resta) e ferma il servizio `smartgrid` |
 
-Tasti: **↑/↓** (o j/k) per muoversi, **Invio** per scegliere, **1–7** per saltare a una voce, **q** o **Esc** per uscire. Le conferme si scelgono con **←/→** e partono da **No**, così un Invio distratto non ricrea il lab. Senza un terminale interattivo (per esempio in una pipe) il menu diventa numerato.
+Scegliendo un avvio, «Apply saved L2 services» o «Stop the lab» si apre prima una **pagina di descrizione**: cos'è quel laboratorio, lo schema della topologia, cosa viene avviato, cosa si può fare dopo, i servizi del registro (dove servono) e che cosa succede rispetto al lab in esecuzione (creato, ricreato, sostituito o solo aggiornato). In fondo si sceglie **▶ Start** o **← Back** con ←/→; la pagina vale come conferma. «Lab status» e «Repair RTU/SCADA» partono subito.
+
+Tasti: **↑/↓** (o j/k) per muoversi, **Invio** per scegliere, **1–8** per saltare a una voce, **q** o **Esc** per uscire. Le conferme si scelgono con **←/→** e partono da **No**, così un Invio distratto non ricrea il lab. Senza un terminale interattivo (per esempio in una pipe) il menu diventa numerato.
 
 Gli stessi comandi senza menu, utili negli script:
 ```bash
 ./lab.sh standard [--yes]     # lab standard
 ./lab.sh pce [--yes]          # lab con PCE
-./lab.sh pce-l2 [--yes]       # lab con PCE + VLAN 200
+./lab.sh pce-services [--yes] # lab con PCE + servizi L2 del registro
+./lab.sh services             # riapplica i servizi L2 al lab in esecuzione
 ./lab.sh status               # stato
 ./lab.sh fix                  # controllo e riparazione di RTU1, RTU2 e SCADA
 ./lab.sh stop [--yes]         # ferma il lab
@@ -290,7 +294,7 @@ Gli stessi comandi senza menu, utili negli script:
 
 - **Passare da un tipo di lab all'altro ricrea i router** (dagli startup-config, senza `--cleanup`): le modifiche non salvate sui router (`admin save`) si perdono, e GOOSE, telemetria e dashboard si fermano per alcuni minuti. Per questo `lab.sh` chiede conferma; `--yes` la salta.
 - Dopo ogni avvio controlla RTU1, RTU2 e SCADA e ripara i daemon mancanti.
-- Riusa gli script del progetto (`SMART-GRID-DEMO/pce/pce-up.sh`, `pce-down.sh`, `pce/l2/apply.sh`): i messaggi che stampano durante l'avvio sono in italiano.
+- Riusa gli script del progetto (`SMART-GRID-DEMO/pce/pce-up.sh`, `pce-down.sh`, `SmartGrid-Nokia-Dashboard/services.js`): i messaggi che stampano durante l'avvio sono in italiano.
 
 ### Avvio completo
 ```bash
@@ -373,16 +377,18 @@ SMART-GRID-LAB/
 │   ├── configs/prometheus, configs/grafana   configurazione di Prometheus e Grafana
 │   ├── scada-simulator/               IEC 104: server RTU, client SCADA, failover (montato in /opt/scada)
 │   ├── scripts/tpt-daemon.py          daemon realmente eseguito dagli RTU (montato in /app)
-│   ├── pce/                           variante con PCE: build.py (genera network.pce.yaml), Pola, GoBGP, pce-bridge, l2/ (VLAN 200)
+│   ├── pce/                           variante con PCE: build.py (genera network.pce.yaml), Pola, GoBGP, pce-bridge
 │   ├── clab-Smart-Grid/               stato del lab: config salvate, inventari ansible/nornir
 │   └── network.drawio, *.svg          diagrammi della topologia
 ├── lab.sh                             avvio guidato: sceglie e avvia il lab (standard / PCE / PCE + VLAN 200)
 ├── Makefile                           comandi rapidi (`make help`): PCE, scenari, dashboard
 ├── scenarios/                         scenari PCE: scenarios.json, run.py (§14)
+├── services/                          registro dei servizi L2 (VPLS/EVPN): un JSON per servizio (§14)
 ├── docs/pce/                          guida PCE e report delle fasi di sviluppo
 ├── Traffic-Gen-V1/retrogen/           RETROGEN + lab_traffic.py: traffico verso le interfacce dei router (§8)
 └── SmartGrid-Nokia-Dashboard/         dashboard web e backend
-    ├── ping-service.js                backend (porta 3000): ping, gNMI, TPT, simulazione guasti
+    ├── ping-service.js                backend (porta 3000): ping, gNMI, TPT, simulazione guasti, PCE, servizi L2
+    ├── services.js / services.html    servizi L2: generazione, applicazione, verifica / pagina «Servizi L2»
     ├── smart-grid.html / smart-grid.js / turbine-*.{js,css}   pagina principale
     ├── telemetry.html, network-topology.html, tpt-simulator.html, diagrams.html, …   pagine accessorie
     ├── config.json                    nodi, IP, RTU e servizi
@@ -409,13 +415,15 @@ make pce-down        # torna al lab senza PCE
 ```
 Guida completa, architettura, API, limiti, Codespaces ed esercizi per gli studenti: [`docs/pce/README.md`](docs/pce/README.md). La variante è generata da `SMART-GRID-DEMO/pce/build.py` e non modifica `network.yaml`.
 
-### Servizio L2 della VLAN 200 su LSP del PCE
+### Servizi L2 (VPLS ed EVPN) e pagina «Servizi L2»
 
-Gli RTU mandano traffico con tag VLAN 200 (`eth1.200`); ACCESS1-1 e ACCESS1-3 lo portano in un **VPLS 300 in EVPN-MPLS** dentro LSP SR-TE create dal PCE, una per verso (`RTU-LSP`, `RTU-LSP-BACK`). Il servizio usa solo i tunnel con `admin-tag "PCE"` (tag di tunnel obbligatorio) e le LSP del PCE hanno uno stack massimo di 3 etichette per evitare `LabelStackLimit`.
+La dashboard ha una pagina **Servizi L2** (`http://localhost:3000/services.html`, collegata da `pce.html` e dalla mappa MPLS) che crea un servizio **VPLS** o **EVPN** tra ACCESS1-1 e ACCESS1-3 e applica la configurazione a tutti i livelli: porta di accesso in dot1q, BGP EVPN, tag di tunnel e template del PCE, servizio, LSP del PCE (una per verso) e sotto-interfacce `eth1.<vlan>` degli RTU. Prima di applicare mostra l'anteprima dei comandi per router ed esegue `validate` e `compare`; dopo verifica il servizio e il ping tra gli RTU.
+
+Il processo completo di creazione di servizi e LSP, con gli schemi, è in [`docs/pce/SERVIZI-E-LSP.md`](docs/pce/SERVIZI-E-LSP.md).
+
+I servizi sono salvati nel registro [`services/`](services/README.md) (un JSON per servizio) e `lab.sh` li riapplica dopo l'avvio. Il servizio della VLAN 200 su LSP del PCE (`TELEPROTECTION-PCE-CONTROLLED`) è il primo del registro; come funziona il legame tra il servizio e le LSP del PCE: [`docs/pce/L2-VLAN200.md`](docs/pce/L2-VLAN200.md).
 
 ```bash
-make pce-l2-check    # differenze tra i file SMART-GRID-DEMO/pce/l2/*.cli e la configurazione in esecuzione
-make pce-l2-apply    # commit sui router (poi `admin save` per conservarla)
-docker exec RTU1 ping -c 3 -I eth1.200 172.16.200.2
+make services-check   # anteprima e validate di tutti i servizi del registro
+make services-apply   # riapplica tutti i servizi (router + RTU + LSP)
 ```
-Come si ricrea, perché è fatto così, i problemi incontrati e i limiti (configurazione non salvata sui router, ricostruzione da zero non provata): [`docs/pce/L2-VLAN200.md`](docs/pce/L2-VLAN200.md).

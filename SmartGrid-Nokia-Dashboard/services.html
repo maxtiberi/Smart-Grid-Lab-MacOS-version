@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Grid — Servizi L2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Stessi token di telemetry.html e pce.html */
+:root{
+  --bg-dark:#e8e6e1; --bg-card:#d0cec9; --bg-elevated:#f5f3ef; --surface:#f2f0eb; --surface-2:#e4e1db;
+  --text-primary:#1a1a1a; --text-secondary:#4a4a4a; --text-tertiary:#55524d;
+  --line:#b9b6b0; --hair:#c9c5bb; --ctl:#3a3a3a; --blue:#005AFF;
+  --good:#2f6a4a; --warn:#7a5a0c; --crit:#b0242e; --tp:#5b3fb9; --scada:#86580e;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Archivo',sans-serif;font-size:14px;color:var(--text-primary);background:var(--bg-dark);min-height:100vh}
+.mono,code,pre{font-family:'IBM Plex Mono',monospace}
+header{background:#1a1a2e;color:#fff;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid rgba(0,90,255,.4);position:sticky;top:0;z-index:100;gap:16px;flex-wrap:wrap}
+header h1{font-size:1rem;font-weight:600;letter-spacing:.04em;color:#e8e8f0}
+header .sub{font-size:.75rem;color:#9a9ab8;margin-top:2px}
+.hr{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.lang{font-size:.8rem;color:#9a9ab8}.lang a{color:#cfd0ea;text-decoration:none;padding:2px 4px}.lang a[aria-current="true"]{color:#fff;font-weight:700;border-bottom:2px solid #fff}
+a.btn,button.btn{font:inherit;font-size:.8rem;padding:7px 13px;border:1px solid var(--ctl);background:var(--bg-elevated);color:var(--text-primary);cursor:pointer;border-radius:3px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+header a.btn{background:transparent;color:#e8e8f0;border-color:#666}
+button.btn:hover,a.btn:hover{background:#fff}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}button.primary:hover{background:#1a6bff}
+button.danger{color:var(--crit)}
+button:disabled{opacity:.45;cursor:not-allowed}
+main{max-width:1500px;margin:0 auto;padding:20px 28px 48px;display:grid;gap:18px}
+section.card{background:var(--surface);border:1px solid var(--hair);border-radius:4px;padding:20px;min-width:0}
+section.card>h2{font:400 17px 'Archivo',sans-serif;letter-spacing:.05em;text-transform:uppercase;margin:0 0 14px;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.hint{font:400 12px 'Archivo',sans-serif;letter-spacing:0;text-transform:none;color:var(--text-secondary)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
+@media(max-width:1100px){.cols{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th{font:500 .75rem 'Archivo',sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary);text-align:left;padding:6px 8px;border-bottom:1px solid var(--ctl);white-space:nowrap}
+td{padding:9px 8px;border-bottom:1px solid var(--hair);vertical-align:top}
+td.name{font-weight:600;word-break:break-all}
+.tag{display:inline-block;font:500 .75rem 'IBM Plex Mono',monospace;padding:1px 7px;border:1px solid var(--hair);border-radius:99px;background:var(--surface-2);white-space:nowrap}
+.tag.evpn{border-color:var(--tp);color:var(--tp)}.tag.vpls{border-color:var(--scada);color:var(--scada)}
+.tag.pce{border-color:var(--blue);color:var(--blue)}
+.acts{display:flex;gap:6px;flex-wrap:wrap}
+form{display:grid;gap:12px}
+.f3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:640px){.f3,.f2{grid-template-columns:1fr}}
+label{font-size:.75rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-tertiary);display:grid;gap:4px}
+input,select{font:inherit;font-size:.88rem;padding:7px 9px;border:1px solid var(--line);background:#fff;border-radius:2px;color:var(--text-primary);width:100%;text-transform:none;letter-spacing:0}
+.seg{display:flex;border:1px solid var(--ctl);border-radius:3px;overflow:hidden}
+.seg button{flex:1;font:500 .8rem 'IBM Plex Mono',monospace;padding:8px;border:0;background:var(--surface);cursor:pointer;color:var(--text-primary)}
+.seg button+button{border-left:1px solid var(--ctl)}
+.seg button[aria-pressed="true"]{background:var(--text-primary);color:#fff}
+.seg button:disabled{opacity:.4;cursor:not-allowed}
+.site{display:grid;grid-template-columns:auto 1fr 1.2fr;gap:10px;align-items:center;padding:10px;border:1px solid var(--hair);border-radius:3px;background:var(--bg-elevated)}
+.site b{font-family:'IBM Plex Mono',monospace}
+.site .sub{font-size:.75rem;color:var(--text-secondary)}
+.msg{font-size:.85rem;min-height:1.2em}.msg.err{color:var(--crit)}.msg.ok{color:var(--good)}
+.err-list{color:var(--crit);font-size:.85rem;display:grid;gap:4px;margin-top:6px}
+.layer{border-left:3px solid var(--ctl);padding:6px 10px;margin:8px 0;background:var(--bg-elevated)}
+.layer h4{font:600 .8rem 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.06em}
+.layer .note{font-size:.78rem;color:var(--text-secondary);margin:2px 0 6px}
+.layer.porta{border-color:var(--crit)}.layer.bgp{border-color:var(--scada)}.layer.pce{border-color:var(--blue)}.layer.servizio{border-color:var(--tp)}
+pre{font-size:.75rem;line-height:1.45;white-space:pre-wrap;word-break:break-all;background:#fff;border:1px solid var(--hair);padding:8px;border-radius:2px;max-height:320px;overflow:auto}
+pre .p{color:var(--good)}pre .m{color:var(--crit)}
+details{margin-top:8px}summary{cursor:pointer;font-weight:600;font-size:.85rem}
+#log{font:.78rem 'IBM Plex Mono',monospace;max-height:340px;overflow:auto;background:#fff;border:1px solid var(--hair)}
+#log div{display:grid;grid-template-columns:70px 18px 1fr;gap:6px;padding:4px 10px;border-bottom:1px solid var(--hair)}
+#log .t{color:var(--text-tertiary)}.lv-ok{color:var(--good)}.lv-error{color:var(--crit)}.lv-warn{color:var(--warn)}.lv-info{color:var(--text-secondary)}
+.empty{padding:16px 4px;color:var(--text-tertiary)}
+.state{font:500 .8rem 'IBM Plex Mono',monospace}
+/* ---- mappa: stessa grafica di pce.html e della sezione «Topologia e servizi» dell'Agentic IP Lab ---- */
+:root{--page:#e8e6e1;--tier:#e0ded8;--ink:#1a1a1a;--ink-2:#4a4a4a;--ink-3:#6a6a6a;--accent:#4a4a68;--focus:#4a4a68;--serious:#b4541f}
+.map-scroll{overflow-x:auto}
+.map{min-width:740px;color:var(--ink)}
+.map svg{display:block;width:100%;height:auto}
+.map text{font-family:'Archivo',sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--tier);stroke-width:4px;stroke-linejoin:round}
+.map .chipt{stroke:none}
+.band{fill:var(--tier)}
+.tl1{font-size:15px;font-weight:600}.tl2{font-size:12.5px;fill:var(--ink-2)!important}
+.body{fill:var(--surface);stroke:var(--ctl);stroke-width:1.75}
+.gly{fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.node.down .body{stroke:var(--crit);fill:url(#hatch)}.node.down .gly{stroke:var(--crit)}
+.hbg{fill:var(--surface)}.hln{stroke:var(--crit);stroke-width:2.4;opacity:.35}
+.nn{font-size:15px;font-weight:600}
+.ns,.idt{font-size:12.5px;fill:var(--ink-2)!important}.idt{text-anchor:middle}
+.nd{font-size:13px;font-weight:600}
+.lk{fill:none;stroke:var(--ink-3)}.lk.crit{stroke:var(--crit)}
+.hit{stroke:transparent;stroke-width:16;fill:none;cursor:pointer}
+.chipbg{fill:var(--surface);stroke-width:1.3}.chipt{font-size:13px;text-anchor:middle}
+.lsp-halo{fill:none;stroke-linecap:round}
+.flow{fill:none;stroke-dasharray:9 8;animation:flow 1s linear infinite}
+.flow.rev{animation-direction:reverse}
+.rtl{fill:none;stroke-linecap:round;stroke-dasharray:2 7}
+@keyframes flow{to{stroke-dashoffset:-17}}
+@media (prefers-reduced-motion:reduce){.flow{animation:none}}
+.show{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;font-size:12px;color:var(--ink-2)}
+.show button{min-height:40px;padding:0 12px;border:1px solid var(--ctl);border-radius:2px;background:var(--surface);color:var(--ink);cursor:pointer;font:500 12px 'IBM Plex Mono',monospace}
+.show button:hover{background:var(--surface-2)}
+.show button[aria-pressed="true"]{background:var(--ink);color:var(--page)}
+.show button[aria-pressed="true"]::before{content:'✓ '}
+.show button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:14px;padding:0;border:0;font-size:12px;color:var(--ink-2);list-style:none}
+.legend .lgi{display:inline-flex;align-items:center;gap:6px}
+.legend .lg{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;flex-basis:100%}
+.legend .lg b{font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--ink);min-width:74px}
+.legend svg{width:34px;height:10px;display:inline-block}
+.glyd{fill:var(--ink-3)}.acc{stroke:var(--ink-3);stroke-width:2;fill:none}.hn{font-size:15px;font-weight:600}
+.vchip rect{stroke-width:1.3}.vchip text{font:600 12px 'IBM Plex Mono',monospace;stroke:none}
+.igp{fill:none;stroke-linecap:round;stroke-dasharray:7 6}
+.site-ring{fill:none;stroke-width:3}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 data-t="title">Smart Grid — Servizi L2</h1>
+    <div class="sub" data-t="sub">VPLS ed EVPN tra i siti di accesso · porta dot1q, BGP EVPN, LSP del PCE, sotto-interfacce degli RTU</div>
+  </div>
+  <div class="hr">
+    <span class="lang" id="lang"><a href="#" data-lang="it">IT</a> · <a href="#" data-lang="en">EN</a></span>
+    <a class="btn" href="pce.html">PCE / LSP</a>
+    <a class="btn" href="index.html">← Dashboard</a>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2><span data-t="hList">Servizi configurati</span> <span class="hint" data-t="hListHint">registro: cartella services/ del repository — lab.sh li riapplica dopo ogni avvio</span></h2>
+    <div id="list"></div>
+  </section>
+
+  <div class="cols">
+    <section class="card">
+      <h2><span data-t="hNew">Nuovo servizio</span> <span class="hint" id="pceState"></span></h2>
+      <form id="f" autocomplete="off">
+        <div class="f2">
+          <label><span data-t="lName">Nome</span><input id="f-name" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,39}" placeholder="es. rtu-vlan210"></label>
+          <label><span data-t="lDesc">Descrizione (facoltativa)</span><input id="f-desc" maxlength="120"></label>
+        </div>
+        <label><span data-t="lType">Tipo di servizio</span>
+          <div class="seg" id="f-type"><button type="button" data-v="evpn" aria-pressed="true">EVPN (VPLS + BGP EVPN-MPLS)</button><button type="button" data-v="vpls" aria-pressed="false">VPLS (spoke-SDP statico)</button></div>
+        </label>
+        <div class="f3">
+          <label>VLAN (802.1Q)<input id="f-vlan" type="number" min="2" max="4094" required></label>
+          <label>Service-id<input id="f-sid" type="number" min="2"></label>
+          <label><span data-t="lMetric">Metrica delle LSP</span><select id="f-metric"><option value="te">TE</option><option value="igp">IGP</option><option value="delay">delay</option><option value="hopcount">hopcount</option></select></label>
+        </div>
+        <label><span data-t="lTransport">Trasporto</span>
+          <div class="seg" id="f-tr"><button type="button" data-v="pce" aria-pressed="true" data-t="trPce">LSP del PCE (tag PCE)</button><button type="button" data-v="sr-isis" aria-pressed="false" data-t="trIgp">SR-ISIS (IGP)</button></div>
+        </label>
+        <label><span data-t="lSites">Siti e sotto-interfacce degli RTU</span></label>
+        <div id="sites" style="display:grid;gap:8px"></div>
+        <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <button class="btn" type="button" id="b-prev" data-t="bPrev">Anteprima e verifica</button>
+          <button class="btn primary" type="submit" id="b-apply" disabled data-t="bApply">Applica ai router</button>
+          <span class="msg" id="f-msg"></span>
+        </div>
+        <div class="err-list" id="f-errs"></div>
+      </form>
+    </section>
+
+    <section class="card">
+      <h2><span data-t="hPrev">Anteprima</span> <span class="hint" data-t="hPrevHint">comandi per router e livello; «validate» e «compare» eseguiti sui router senza applicare nulla</span></h2>
+      <div id="preview"><div class="empty" data-t="prevEmpty">Compila il modulo e premi «Anteprima e verifica».</div></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2><span data-t="hOps">Operazioni</span> <span class="hint" id="opState"></span></h2>
+    <div id="log"><div class="empty" data-t="logEmpty" style="display:block">Nessuna operazione in corso.</div></div>
+  </section>
+
+  <section class="card" aria-labelledby="h-map">
+    <h2 id="h-map"><span data-t="hMap">Topologia e servizi</span> <span class="hint" id="mapnote" data-t="mapNote">Clic su un servizio nella tabella per evidenziarlo; durante l'anteprima la mappa mostra il servizio da creare</span></h2>
+    <div class="map-scroll" role="region" aria-label="Mappa della rete" tabindex="0">
+      <div class="map"><svg id="map" viewBox="0 0 880 548" role="group" aria-label="Topologia della rete con i servizi L2"></svg></div>
+    </div>
+    <ul class="legend" id="legend"></ul>
+  </section>
+</main>
+
+<script>
+'use strict';
+// ── Lingua (condivisa con le altre pagine: localStorage «tp-lang») ──
+const LANG = (() => { try { return localStorage.getItem('tp-lang') === 'en' ? 'en' : 'it'; } catch { return 'it'; } })();
+const EN = {
+  title: 'Smart Grid — L2 services', sub: 'VPLS and EVPN between the access sites · dot1q port, BGP EVPN, PCE LSPs, RTU sub-interfaces',
+  hList: 'Configured services', hListHint: 'registry: services/ folder of the repository — lab.sh re-applies them after every start',
+  hNew: 'New service', lName: 'Name', lDesc: 'Description (optional)', lType: 'Service type', lMetric: 'LSP metric', lTransport: 'Transport',
+  trPce: 'PCE LSPs (PCE tag)', trIgp: 'SR-ISIS (IGP)', lSites: 'Sites and RTU sub-interfaces', bPrev: 'Preview and check', bApply: 'Apply to the routers',
+  hMap: 'Topology and services', mapNote: 'Click a service in the table to highlight it; during the preview the map shows the service being created',
+  hPrev: 'Preview', hPrevHint: 'commands per router and layer; «validate» and «compare» run on the routers without applying anything',
+  prevEmpty: 'Fill in the form and press «Preview and check».', hOps: 'Operations', logEmpty: 'No operation running.',
+};
+const IT_JS = {
+  noSvc: 'Nessun servizio nel registro.', cols: ['Servizio', 'Tipo', 'VLAN', 'Id', 'Trasporto', 'Siti', ''], verify: 'Verifica', reapply: 'Riapplica', del: 'Cancella',
+  confDel: n => `Cancellare il servizio ${n} dai router, dagli RTU e dal registro?`, pceOn: 'PCE attivo', pceOff: 'PCE non attivo: solo trasporto SR-ISIS',
+  ifLabel: (h, i) => `${h} · ${i}`, ipPh: 'indirizzo/prefisso', previewing: 'Anteprima in corso (legge la configurazione dei router, 20–40 s)…',
+  prevOk: 'Anteprima valida: puoi applicare.', prevKo: 'Anteprima con errori: correggi e riprova.', running: 'In corso…', done: 'Completato', failed: 'Terminato con errori',
+  layer: { porta: 'Porta di accesso', bgp: 'BGP EVPN', pce: 'Tag e template del PCE', servizio: 'Servizio' }, router: 'Router', hosts: 'Sotto-interfacce degli RTU', lsps: 'LSP del PCE (una per verso)',
+  diff: 'Differenze con la configurazione in esecuzione (compare)', nodiff: 'nessuna differenza: già configurato', vErr: 'validate', sel: 'seleziona almeno due siti', site: 'sito',
+};
+const EN_JS = {
+  noSvc: 'No services in the registry.', cols: ['Service', 'Type', 'VLAN', 'Id', 'Transport', 'Sites', ''], verify: 'Verify', reapply: 'Re-apply', del: 'Delete',
+  confDel: n => `Delete the service ${n} from the routers, the RTUs and the registry?`, pceOn: 'PCE up', pceOff: 'PCE not running: SR-ISIS transport only',
+  ifLabel: (h, i) => `${h} · ${i}`, ipPh: 'address/prefix', previewing: 'Preview running (reads the router configuration, 20–40 s)…',
+  prevOk: 'Preview valid: you can apply.', prevKo: 'Preview has errors: fix and retry.', running: 'Running…', done: 'Completed', failed: 'Finished with errors',
+  layer: { porta: 'Access port', bgp: 'BGP EVPN', pce: 'PCE tag and template', servizio: 'Service' }, router: 'Router', hosts: 'RTU sub-interfaces', lsps: 'PCE LSPs (one per direction)',
+  diff: 'Differences with the running configuration (compare)', nodiff: 'no differences: already configured', vErr: 'validate', sel: 'select at least two sites', site: 'site',
+};
+const S = LANG === 'en' ? EN_JS : IT_JS;
+// messaggi del backend (in italiano): riscritti in inglese con poche regole
+const RULES = [
+  [/^LSP (\S+) già presente$/, 'LSP $1 already present'], [/^LSP (\S+) creata dal PCE \((.+)\)$/, 'LSP $1 created by the PCE ($2)'],
+  [/^(\S+): applico (\d+) comandi \((.*)\)$/, '$1: applying $2 commands ($3)'], [/^(\S+): commit eseguito \((.*)\)$/, (m, n, d) => `${n}: committed (${d.replace('righe cambiate', 'lines changed').replace('nessuna differenza', 'no differences')})`],
+  [/^(\S+): rollback (eseguito|fallito)$/, (m, n, r) => `${n}: rollback ${r === 'eseguito' ? 'done' : 'failed'}`],
+  [/^servizio (\S+) salvato nel registro \((.*)\)$/, 'service $1 saved in the registry ($2)'], [/^servizio (\S+) tolto dal registro$/, 'service $1 removed from the registry'],
+  [/^destinazioni EVPN non ancora risolte: reset della sessione BGP EVPN tra i siti$/, 'EVPN destinations not resolved yet: resetting the BGP EVPN session between the sites'],
+  [/^(\S+): servizio (\w+)(, tunnel (.*))?$/, (m, n, s, x, t) => `${n}: service ${s}${t ? ', tunnel ' + t : ''}`],
+  [/^ping (\S+) → (\S+) su VLAN (\d+): (riuscito|non passa)$/, (m, a, b, v, r) => `ping ${a} → ${b} on VLAN ${v}: ${r === 'riuscito' ? 'succeeded' : 'fails'}`],
+  [/^(\S+): servizio rimosso$/, '$1: service removed'], [/^(\S+): (\S+) rimossa$/, '$1: $2 removed'], [/^LSP (\S+): cancellata$/, 'LSP $1: deleted'],
+];
+const tr = m => { if (LANG !== 'en') return m; for (const [re, to] of RULES) if (re.test(m)) return m.replace(re, to); return m; };
+function i18n() {
+  document.documentElement.lang = LANG;
+  document.querySelectorAll('#lang a').forEach(a => { a.setAttribute('aria-current', String(a.dataset.lang === LANG));
+    a.onclick = ev => { ev.preventDefault(); try { localStorage.setItem('tp-lang', a.dataset.lang); } catch {} location.reload(); }; });
+  if (LANG === 'en') { document.querySelectorAll('[data-t]').forEach(e => { if (EN[e.dataset.t]) e.textContent = EN[e.dataset.t]; }); document.title = EN.title; }
+}
+
+// ── utilità ──
+const $ = id => document.getElementById(id);
+const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+async function api(path, opt) {
+  const r = await fetch('/api/services' + path, opt); let j = null; try { j = await r.json(); } catch {}
+  if (!r.ok && r.status !== 202) throw new Error((j && j.error) || 'HTTP ' + r.status);
+  return j;
+}
+const seg = (id) => ({ get: () => $(id).querySelector('[aria-pressed="true"]').dataset.v,
+  set: (v) => $(id).querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === v))) });
+const fType = seg('f-type'), fTr = seg('f-tr');
+let META = null, lastPreview = null, ipTouched = {};
+
+// ── elenco ──
+async function loadList() {
+  const { services } = await api('');
+  MAP.services = services; drawMap();
+  const box = $('list');
+  if (!services.length) { box.innerHTML = `<div class="empty">${S.noSvc}</div>`; return; }
+  box.innerHTML = `<table><thead><tr>${S.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${services.map(s => `
+    <tr><td class="name">${esc(s.name)}${s.description ? `<div class="hint">${esc(s.description)}</div>` : ''}</td>
+      <td><span class="tag ${s.type}">${s.type.toUpperCase()}</span></td><td class="mono">${s.vlan}</td><td class="mono">${s.service_id}</td>
+      <td><span class="tag ${s.transport === 'pce' ? 'pce' : ''}">${s.transport === 'pce' ? 'PCE · ' + esc(s.metric) : 'SR-ISIS'}</span></td>
+      <td class="mono">${s.sites.map(x => `${esc(x.node)}${x.ip ? ' <span class="hint">' + esc(x.ip) + '</span>' : ''}`).join('<br>')}</td>
+      <td><div class="acts"><button class="btn" data-a="verify" data-n="${esc(s.name)}">${S.verify}</button><button class="btn" data-a="reapply" data-n="${esc(s.name)}">${S.reapply}</button><button class="btn danger" data-a="del" data-n="${esc(s.name)}">${S.del}</button></div></td></tr>`).join('')}</tbody></table>`;
+  box.querySelectorAll('tbody tr').forEach((tr, i) => { tr.style.cursor = 'pointer'; tr.onclick = ev => { if (ev.target.closest('button')) return; const n = services[i].name; MAP.selected = MAP.selected === n ? null : n; MAP.draft = null; drawMap(); box.querySelectorAll('tbody tr').forEach((r, j) => r.style.background = services[j].name === MAP.selected ? 'var(--surface-2)' : ''); }; });
+  box.querySelectorAll('button[data-a]').forEach(b => b.onclick = async () => {
+    const n = b.dataset.n;
+    if (b.dataset.a === 'del' && !confirm(S.confDel(n))) return;
+    const r = b.dataset.a === 'verify' ? await api('/' + encodeURIComponent(n) + '/verify', { method: 'POST' })
+      : b.dataset.a === 'del' ? await api('/' + encodeURIComponent(n), { method: 'DELETE' })
+      : await api('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(services.find(s => s.name === n)) });
+    followJob(r.job, `${b.textContent} ${n}`);
+  });
+}
+
+// ── modulo ──
+function defIp(i) { const v = Number($('f-vlan').value) || 0; return `172.16.${v % 250}.${i + 1}/24`; }
+function drawSites() {
+  const box = $('sites'); box.innerHTML = '';
+  META.sites.forEach((s, i) => {
+    const d = document.createElement('div'); d.className = 'site';
+    d.innerHTML = `<input type="checkbox" checked id="s-${i}" aria-label="${S.site} ${esc(s.node)}" style="width:auto">
+      <div><b>${esc(s.node)}</b> <span class="sub">${esc(s.port)}:<span class="vl">${esc($('f-vlan').value || '?')}</span> · ${esc(s.systemIp)}</span><div class="sub">${esc(S.ifLabel(s.host, s.hostIf + '.' + ($('f-vlan').value || '?')))}</div></div>
+      <input id="ip-${i}" placeholder="${S.ipPh}" value="${ipTouched[i] || defIp(i)}">`;
+    box.appendChild(d);
+    d.querySelector(`#ip-${i}`).oninput = e => { ipTouched[i] = e.target.value; invalidate(); };
+    d.querySelector(`#s-${i}`).onchange = invalidate;
+  });
+}
+function readForm() {
+  return { name: $('f-name').value.trim(), description: $('f-desc').value.trim(), type: fType.get(), vlan: Number($('f-vlan').value),
+    service_id: Number($('f-sid').value) || undefined, transport: fType.get() === 'vpls' ? 'sr-isis' : fTr.get(), metric: $('f-metric').value,
+    sites: META.sites.map((s, i) => ({ node: s.node, ip: $('ip-' + i).value.trim(), on: $('s-' + i).checked })).filter(x => x.on).map(({ node, ip }) => ({ node, ip })) };
+}
+function syncForm() {
+  const vpls = fType.get() === 'vpls';
+  $('f-tr').querySelector('[data-v="pce"]').disabled = vpls || !META.pce;
+  if (vpls || !META.pce) fTr.set('sr-isis');
+  $('f-metric').disabled = fTr.get() !== 'pce';
+}
+function invalidate() { lastPreview = null; $('b-apply').disabled = true; if (MAP.draft) { MAP.draft = null; drawMap(); } }
+['f-name', 'f-desc', 'f-sid', 'f-metric'].forEach(id => $(id).addEventListener('input', invalidate));
+$('f-vlan').addEventListener('input', () => { invalidate(); drawSites(); });
+for (const [id, s] of [['f-type', fType], ['f-tr', fTr]]) $(id).addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; s.set(b.dataset.v); syncForm(); invalidate(); });
+
+function renderPreview(p) {
+  const box = $('preview');
+  if (!p.routers) { box.innerHTML = `<div class="err-list">${(p.errors || []).map(e => `<div>✗ ${esc(tr(e))}</div>`).join('')}</div>`; return; }
+  let h = '';
+  for (const [node, layers] of Object.entries(p.routers)) {
+    const dr = (p.dryRun || {})[node];
+    h += `<h3 style="margin-top:10px">${S.router} ${esc(node)} ${dr ? (dr.ok ? '<span class="tag" style="border-color:var(--good);color:var(--good)">validate ✓</span>' : '<span class="tag" style="border-color:var(--crit);color:var(--crit)">validate ✗</span>') : ''}</h3>`;
+    for (const l of layers) h += `<div class="layer ${l.layer}"><h4>${esc(S.layer[l.layer] || l.layer)}</h4><div class="note">${esc(l.note)}</div><pre>${esc(l.cmds.join('\n'))}</pre></div>`;
+    if (dr) {
+      if (dr.errors.length) h += `<div class="err-list">${dr.errors.map(e => `<div>✗ ${esc(e)}</div>`).join('')}</div>`;
+      h += `<details ${dr.diff.length ? 'open' : ''}><summary>${S.diff}</summary><pre>${dr.diff.length ? dr.diff.map(l => `<span class="${l.trim().startsWith('+') ? 'p' : 'm'}">${esc(l)}</span>`).join('\n') : S.nodiff}</pre></details>`;
+    }
+  }
+  if (p.lsps && p.lsps.length) h += `<div class="layer pce"><h4>${S.lsps}</h4><pre>${p.lsps.map(l => `${esc(l.name)}: ${esc(l.headend)} → ${esc(l.endpoint)}`).join('\n')}</pre></div>`;
+  if (p.hosts && p.hosts.length) h += `<div class="layer"><h4>${S.hosts}</h4><pre>${p.hosts.map(x => `${esc(x.host)}: ${esc(x.ifname)} ${esc(x.ip)}`).join('\n')}</pre></div>`;
+  if (p.errors && p.errors.length) h = `<div class="err-list">${p.errors.map(e => `<div>✗ ${esc(tr(e))}</div>`).join('')}</div>` + h;
+  box.innerHTML = h;
+}
+$('b-prev').onclick = async () => {
+  const spec = readForm(); const m = $('f-msg'); $('f-errs').innerHTML = '';
+  if (spec.sites.length < 2) { m.className = 'msg err'; m.textContent = S.sel; return; }
+  m.className = 'msg'; m.textContent = S.previewing; $('b-prev').disabled = true; invalidate();
+  try {
+    const p = await api('/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(spec) });
+    renderPreview(p);
+    if (p.spec) { MAP.draft = p.spec; drawMap(); }
+    if (p.ok) { lastPreview = spec; $('b-apply').disabled = false; m.className = 'msg ok'; m.textContent = S.prevOk; }
+    else { m.className = 'msg err'; m.textContent = S.prevKo; }
+  } catch (e) { m.className = 'msg err'; m.textContent = e.message; }
+  $('b-prev').disabled = false;
+};
+$('f').onsubmit = async ev => {
+  ev.preventDefault(); if (!lastPreview) return;
+  $('b-apply').disabled = true;
+  try { const r = await api('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(lastPreview) }); followJob(r.job, lastPreview.name); }
+  catch (e) { $('f-msg').className = 'msg err'; $('f-msg').textContent = e.message; }
+};
+
+// ── operazioni (job con log) ──
+let jobTimer = null;
+function followJob(id, label) {
+  clearInterval(jobTimer);
+  const box = $('log'); box.innerHTML = ''; $('opState').textContent = `${label} · ${S.running}`;
+  let seen = 0;
+  const poll = async () => {
+    let j; try { j = await api('/jobs/' + id); } catch { return; }
+    for (const e of j.log.slice(seen)) {
+      const d = document.createElement('div'); const ic = { ok: '✓', error: '✗', warn: '!', info: '·' }[e.level] || '·';
+      d.innerHTML = `<span class="t">${new Date(e.t).toLocaleTimeString(LANG === 'en' ? 'en-GB' : 'it-IT')}</span><span class="lv-${e.level}">${ic}</span><span class="lv-${e.level}">${esc(tr(e.msg))}</span>`;
+      box.appendChild(d); box.scrollTop = box.scrollHeight;
+    }
+    seen = j.log.length;
+    if (j.state !== 'running') { clearInterval(jobTimer); $('opState').textContent = `${label} · ${j.state === 'ok' ? S.done : S.failed}`; loadList(); invalidate(); }
+  };
+  poll(); jobTimer = setInterval(poll, 1200);
+}
+
+
+// ── Mappa: stessa grafica di pce.html (fasce, router, sigle L1–L8, LSP con alone e frecce) + RTU come nell'Agentic IP Lab ──
+const MW = 880, MH = 548, NR = 26, HQ = 20;
+const POS = { 'dc1':[300,146], 'dc2':[700,146], 'SR1-ACC1':[300,258], 'SR1-ACC2':[700,258], 'ACCESS1-1':[300,366], 'ACCESS1-2':[500,366], 'ACCESS1-3':[700,366] };
+const HOSTPOS = { 'ACCESS1-1': ['RTU1', 300, 486], 'ACCESS1-3': ['RTU2', 700, 486] };
+const TIERS = [['core', 'Core', 'IP/MPLS'], ['agg', LANG === 'en' ? 'Aggregation' : 'Aggregazione', 'PE/P, SR-TE'], ['sub', LANG === 'en' ? 'Access' : 'Accesso', 'IS-IS']];
+const roleOf = id => id.startsWith('dc') ? 'core' : id.startsWith('SR1-') ? 'agg' : 'sub';
+const lkey = (a, b) => [a, b].sort().join('~');
+const LINKS0 = [['dc1','SR1-ACC1','L1'],['dc2','SR1-ACC2','L2'],['ACCESS1-1','ACCESS1-2','L3'],['ACCESS1-2','ACCESS1-3','L4'],['SR1-ACC1','ACCESS1-1','L5'],['SR1-ACC2','ACCESS1-3','L6'],['SR1-ACC1','SR1-ACC2','L7'],['dc1','dc2','L8']];
+const LINKID = Object.fromEntries(LINKS0.map(([a, b, id]) => [lkey(a, b), id]));
+const BIG = new Set(['L1', 'L2', 'L7', 'L8']);
+const GLY_R = '<path class="gly" d="M-17 0H-6M-10-4l4 4-4 4M17 0H6M10-4l-4 4 4 4M0-6V-17M-4-13l4-4 4 4M0 6V17M-4 13l4 4 4-4"/>';
+const GLY_RTU = '<circle class="glyd" cx="-10" cy="-9" r="1.7"/><circle class="glyd" cx="-4.5" cy="-9" r="1.7"/><path class="gly" d="M-11-2H11M-11 4H11M-11 10H4"/>';
+const PALETTE = ['#7b5fd9', '#a8741a', '#3f8a74', '#4a4a68', '#b4541f', '#6a6a8a'];   // gli stessi colori delle LSP di pce.html
+let MAP = { state: null, services: [], selected: null, draft: null };
+const MS = LANG === 'en'
+  ? { down: 'down', missing: 'missing from the TED', delay: 'delay', net: 'Network', link: 'link', thick: 'thick = 10 Gbps, thin = 1 Gbps', svc: 'Services', none: 'no services', lspL: 'over PCE LSPs (arrows = direction)', igpL: 'over SR-ISIS (IGP path)', draft: 'service being created (preview)', hosts: 'Devices', noPce: 'PCE not running: link state and LSPs not available' }
+  : { down: 'giù', missing: 'assente dal TED', delay: 'ritardo', net: 'Rete', link: 'collegamento', thick: 'spesso = 10 Gbps, sottile = 1 Gbps', svc: 'Servizi', none: 'nessun servizio', lspL: 'su LSP del PCE (frecce = verso)', igpL: 'su SR-ISIS (percorso IGP)', draft: 'servizio in creazione (anteprima)', hosts: 'Apparati', noPce: 'PCE non attivo: stato dei link e LSP non disponibili' };
+
+function igpPath(links, from, to) {   // percorso IGP stimato (tutti i link hanno metrica 10)
+  const adj = {}; for (const l of links) if (l.up !== false) { (adj[l.a] = adj[l.a] || []).push(l.b); (adj[l.b] = adj[l.b] || []).push(l.a); }
+  const prev = { [from]: null }, qu = [from];
+  while (qu.length) { const n = qu.shift(); if (n === to) break; for (const m of (adj[n] || []).sort()) if (!(m in prev)) { prev[m] = n; qu.push(m); } }
+  if (!(to in prev)) return [];
+  const p = []; for (let n = to; n != null; n = prev[n]) p.unshift(n); return p;
+}
+function svcLspNames(s) {
+  if (s.type !== 'evpn' || s.transport !== 'pce') return [];
+  const short = { 'ACCESS1-1': 'a11', 'ACCESS1-3': 'a13' }, out = [];
+  for (const a of s.sites) for (const b of s.sites) if (a.node !== b.node) out.push((s.lsps && s.lsps[`${a.node}>${b.node}`]) || `${s.name}-${short[a.node]}-${short[b.node]}`.slice(0, 40));
+  return out;
+}
+async function loadMapState() {
+  try { const r = await fetch('/api/pce/state'); MAP.state = r.ok ? await r.json() : null; } catch { MAP.state = null; }
+  drawMap();
+}
+function drawMap() {
+  const st = MAP.state;
+  const links = st && st.links && st.links.length ? st.links.map(l => ({ a: l.a, b: l.b, up: l.up, ab: l.ab })) : LINKS0.map(([a, b]) => ({ a, b, up: null }));
+  const nodesUp = st && st.nodes ? Object.fromEntries(st.nodes.map(n => [n.id, n.up])) : {};
+  const geo = {};
+  for (const l of links) {
+    const A = POS[l.a], B = POS[l.b]; if (!A || !B) continue;
+    const a = { x: A[0], y: A[1] }, b = { x: B[0], y: B[1] }, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+    const id = LINKID[lkey(l.a, l.b)] || '', w = (BIG.has(id) ? 3 : 2) + (l.up === false ? 1 : 0);
+    geo[lkey(l.a, l.b)] = { l, id, a, b, w, px: -dy / len, py: dx / len, ux: dx / len, uy: dy / len };
+  }
+  let h = '<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hbg" width="6" height="6"/><line class="hln" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>';
+  const band = (y0, y1, t, sub) => `<rect class="band" x="8" y="${y0}" width="${MW - 16}" height="${y1 - y0}" rx="4"/><text class="tl1" x="26" y="${y0 + 29}">${t}</text><text class="tl2" x="26" y="${y0 + 46}">${sub}</text>`;
+  for (const [role, name, sub] of TIERS) { const ys = Object.keys(POS).filter(id => roleOf(id) === role).map(id => POS[id][1]); h += band(Math.min(...ys) - 52, Math.max(...ys) + (role === 'sub' ? 66 : 52), name, sub); }
+  h += band(440, MH - 8, MS.hosts, 'RTU');
+  // attacchi degli RTU (come nella mappa dell'Agentic IP Lab)
+  for (const [node, [hid, x, y]] of Object.entries(HOSTPOS)) h += `<line class="acc" x1="${x}" y1="${y - HQ}" x2="${POS[node][0]}" y2="${POS[node][1] + NR}"/>`;
+  for (const g of Object.values(geo)) {
+    const { l, a, b, w } = g;
+    h += `<g><title>${esc(l.a)} ↔ ${esc(l.b)}${l.ab ? `\nIGP ${l.ab.igp || '-'} · TE ${l.ab.te || '-'} · ${MS.delay} ${l.ab.delay_us || '-'} µs` : ''}</title><line class="lk${l.up === false ? ' crit' : ''}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${w}"${l.up === false ? ' stroke-dasharray="7 5"' : ''}/></g>`;
+  }
+  // servizi: tutti, oppure solo quello selezionato o in anteprima
+  let shown = MAP.draft ? [MAP.draft] : MAP.services;
+  const under = [], over = [], chips = [], rings = [];
+  const pols = st && st.policies ? Object.fromEntries(st.policies.map(p => [p.name, p])) : {};
+  const chev = (x, y, ang, col, sz) => `<path d="M${-sz} ${-sz * .85}L${sz * .75} 0L${-sz} ${sz * .85}Z" transform="translate(${x} ${y}) rotate(${ang})" fill="${col}" stroke="var(--surface)" stroke-width="1.4" stroke-linejoin="round"/>`;
+  shown.forEach((s, i) => {
+    const col = MAP.draft ? '#005AFF' : PALETTE[i % PALETTE.length]; s._color = col;
+    const k = MAP.selected && !MAP.draft ? (MAP.selected === s.name ? 1 : .22) : 1, o = (i - (shown.length - 1) / 2) * 8;
+    const seg = (hops, cls, fwdOff) => {
+      for (let j = 0; j < hops.length - 1; j++) {
+        const g = geo[lkey(hops[j], hops[j + 1])]; if (!g) continue;
+        const fwd = g.l.a === hops[j], oo = o + (fwdOff || 0), x1 = g.a.x + g.px * oo, y1 = g.a.y + g.py * oo, x2 = g.b.x + g.px * oo, y2 = g.b.y + g.py * oo;
+        if (cls === 'flow') {
+          under.push(`<line class="lsp-halo" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="9" opacity="${.24 * k}"/>`);
+          over.push(`<line class="flow${fwd ? '' : ' rev'}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3" opacity="${k}"/>`);
+          const f = .35, sx = fwd ? g.a : g.b, ex = fwd ? g.b : g.a;
+          over.push(chev(sx.x + (ex.x - sx.x) * f + g.px * oo, sx.y + (ex.y - sx.y) * f + g.py * oo, Math.atan2(ex.y - sx.y, ex.x - sx.x) * 180 / Math.PI, col, 7));
+        } else over.push(`<line class="igp" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3" opacity="${k}"/>`);
+      }
+    };
+    const names = svcLspNames(s), lsps = names.map(n => pols[n]).filter(p => p && p.hops && p.hops.length > 1);
+    if (lsps.length) lsps.forEach((p, j) => seg(p.hops, 'flow', j === 0 ? 0 : -10));
+    else if (s.sites.length >= 2) seg(igpPath(links, s.sites[0].node, s.sites[1].node), 'igp');
+    s.sites.forEach((x, j) => {
+      const hp = HOSTPOS[x.node]; if (!hp) return;
+      const [hid, hx, hy] = hp, txt = `eth1.${s.vlan}`, w = txt.length * 7.6 + 16, cx = hx + (hx < 500 ? -88 : 88) , cy = hy - 46 + (i % 3) * 22;
+      chips.push(`<g class="vchip" opacity="${k}"><title>${esc(s.name)} · ${esc(hid)} ${txt} ${esc(x.ip || '')}</title><rect x="${cx - w / 2}" y="${cy - 10}" width="${w}" height="20" rx="3" fill="var(--surface)" stroke="${col}"/><text x="${cx}" y="${cy + 4.5}" text-anchor="middle" fill="${col}">${txt}</text></g>`);
+      rings.push(`<circle class="site-ring" cx="${POS[x.node][0]}" cy="${POS[x.node][1]}" r="${NR + 6}" stroke="${col}" opacity="${.55 * k}"/>`);
+    });
+  });
+  h += under.join('') + over.join('');
+  // sigle dei link
+  for (const g of Object.values(geo)) {
+    const { l, a, b } = g, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, hz = Math.abs(g.ux) > Math.abs(g.uy);
+    if (l.up === false) { const txt = `${g.id} ${MS.down}`, w = Math.max(64, txt.length * 6.9 + 34); h += `<g><rect class="chipbg" x="${mx - w / 2}" y="${my - 12}" width="${w}" height="24" rx="3" stroke="var(--crit)"/><text class="chipt" x="${mx}" y="${my + 4.5}"><tspan fill="var(--crit)">✕</tspan> ${esc(txt)}</text></g>`; }
+    else h += `<text class="idt" x="${hz ? mx : mx + 16}" y="${hz ? my + 20 : my + 4.5}">${esc(g.id)}</text>`;
+  }
+  h += rings.join('');
+  const side = x => x < 460 ? 'l' : x > 540 ? 'r' : 'b';
+  for (const [id, [x, y]] of Object.entries(POS)) {
+    const up = nodesUp[id] !== false, sd = side(x), tx = sd === 'l' ? x - 36 : sd === 'r' ? x + 36 : x, ty = sd === 'b' ? y + 45 : y + 5, ta = sd === 'l' ? 'end' : sd === 'r' ? 'start' : 'middle';
+    h += `<g class="node ${roleOf(id)}${up ? '' : ' down'}"><circle class="body" cx="${x}" cy="${y}" r="${NR}"/><g transform="translate(${x} ${y})">${GLY_R}</g><text class="nn" x="${tx}" y="${ty}" text-anchor="${ta}">${esc(id)}</text>`
+      + (up ? '' : `<text class="nd" x="${tx}" y="${ty + 15}" text-anchor="${ta}"><tspan style="fill:var(--crit)">✕</tspan> ${MS.missing}</text>`) + '</g>';
+  }
+  for (const [node, [hid, x, y]] of Object.entries(HOSTPOS)) {
+    const lft = x < 500;
+    h += `<g class="node"><rect class="body" x="${x - HQ}" y="${y - HQ}" width="${2 * HQ}" height="${2 * HQ}" rx="5"/><g transform="translate(${x} ${y})">${GLY_RTU}</g><text class="hn" x="${lft ? x + 30 : x - 30}" y="${y + 5}" text-anchor="${lft ? 'start' : 'end'}">${hid}</text></g>`;
+  }
+  h += chips.join('');
+  $('map').innerHTML = h;
+  const sw = (c, extra) => `<svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${c}" stroke-width="3" stroke-linecap="round" ${extra || ''}/></svg>`;
+  const items = shown.map(s => `<span class="lgi">${sw(s._color, s.transport === 'pce' && s.type === 'evpn' ? '' : 'stroke-dasharray="7 6"')}${esc(s.name)} <span class="hint">${s.type.toUpperCase()} · VLAN ${s.vlan}</span></span>`).join('') || `<span>${MS.none}</span>`;
+  $('legend').innerHTML = `<li class="lg"><b>${MS.net}</b><span class="lgi">${sw('var(--ink-3)')}${MS.link}</span><span>${MS.thick}</span>${st ? '' : `<span class="hint">${MS.noPce}</span>`}</li>`
+    + `<li class="lg"><b>${MS.svc}</b>${items}</li>`
+    + `<li class="lg"><b>·</b><span class="lgi"><svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="#7b5fd9" stroke-width="11" opacity=".24" stroke-linecap="round"/><line x1="3" y1="7" x2="31" y2="7" stroke="#7b5fd9" stroke-width="3" stroke-dasharray="9 8"/></svg>${MS.lspL}</span><span class="lgi">${sw('#a8741a', 'stroke-dasharray="7 6"')}${MS.igpL}</span>${MAP.draft ? `<span class="lgi">${sw('#005AFF')}${MS.draft}</span>` : ''}</li>`;
+}
+
+(async function init() {
+  i18n();
+  try {
+    META = await api('/meta');
+    $('f-sid').value = META.next_service_id || '';
+    $('f-vlan').value = 210;
+    $('pceState').textContent = META.pce ? S.pceOn : S.pceOff;
+    drawSites(); syncForm(); await loadList(); loadMapState(); setInterval(loadMapState, 10000);
+  } catch (e) { $('list').innerHTML = `<div class="err-list">✗ ${esc(e.message)}</div>`; }
+})();
+</script>
+</body>
+</html>
