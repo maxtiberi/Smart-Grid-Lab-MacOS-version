@@ -3752,7 +3752,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const A11_LINKS  = ['link-acc1-a1-1', 'link-a1-1-a1-2', 'link-a1-1-rtu1'];
         const NODE_ID    = 'mpls-a1-1';
-        const BASE_URL   = window.smartGrid?.pingServiceUrl || 'http://localhost:3000';
+        const BASE_URL   = window.smartGrid?.pingServiceUrl || PING_SERVICE_BASE;
         window._mplsSimFaults = new Set();
 
         const panel    = document.getElementById('mpls-sim-panel');
@@ -3871,7 +3871,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // ═══════════════════════════════════════════════════════════════════════
     (function initTptScenario() {
 
-        const BASE_URL = window.smartGrid?.pingServiceUrl || 'http://localhost:3000';
+        const BASE_URL = window.smartGrid?.pingServiceUrl || PING_SERVICE_BASE;
         // Grace period before an asymmetric isolation is declared "failed".
         // Well beyond the real GOOSE burst (~100-200ms) and a few poll cycles,
         // so Scenario A never misfires into "failed" due to poll granularity.

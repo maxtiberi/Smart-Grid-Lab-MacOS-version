@@ -258,6 +258,52 @@ Il riavvio interrompe il GOOSE per qualche secondo e ferma il carico di fondo.
 
 ## 10. Avvio, arresto, ripristino
 
+### Due script, due compiti: `lab.sh` e `start-all.sh`
+
+Il progetto ha due parti che si avviano separatamente:
+
+- **il laboratorio di rete**: i container di containerlab (7 router SR-SIM, RTU1, RTU2, SCADA, telemetria e, nella variante con PCE, Pola, GoBGP e pce-bridge);
+- **le applicazioni web**: la Smart Grid Dashboard (`ping-service.js`, porta 3000) e l'Agentic IP Lab con la Home del progetto (`server.js`, porta 3100), processi Node.js che girano sull'host e parlano con il laboratorio.
+
+| | `lab.sh` | `start-all.sh` |
+|---|---|---|
+| **Che cosa avvia** | il **laboratorio di rete** (containerlab) | le **applicazioni web** (dashboard e Agentic IP Lab / Home) |
+| **Che cosa sceglie** | il tipo di lab: standard, con PCE, con PCE + servizi L2 | l'indirizzo su cui pubblicare i web server (`LAB_BIND`) |
+| **Che cosa fa in più** | stato del lab, riparazione di RTU/SCADA, riapplicazione dei servizi L2 dal registro, arresto del lab | apre il browser; resta in primo piano e con Ctrl+C ferma i servizi che ha avviato (l'Agentic IP Lab prima ripristina il lab) |
+| **Come si usa** | menu interattivo a frecce (in inglese) o comandi diretti: `./lab.sh pce` | `bash start-all.sh` (opzioni `--host`, `--reconfigure`, `--no-open`, `--sim`, `--supervised`) |
+| **Quanto dura** | minuti: crea o ricrea i router | secondi |
+| **Script che usa** | `SMART-GRID-DEMO/pce/pce-up.sh`, `pce-down.sh`, `SmartGrid-Nokia-Dashboard/services.js` | `ping-service.js`, `agentic-ip-lab/server.js` |
+| **Quando** | per scegliere o cambiare il laboratorio, dopo un riavvio dell'host | sempre, perché la dashboard e la Home siano raggiungibili |
+
+Come lavorano insieme:
+
+- **Prima installazione:** `./lab.sh` per avviare il laboratorio, poi `bash start-all.sh` per le applicazioni web. Alla prima esecuzione `start-all.sh` chiede l'indirizzo di ascolto e lo salva in `.env`.
+- **Servizio systemd (consigliato su un server):** `start-all.sh` può girare come servizio utente, così le applicazioni web ripartono da sole se si fermano e all'avvio della macchina:
+  ```ini
+  # ~/.config/systemd/user/smartgrid.service
+  [Unit]
+  Description=Smart Grid Dashboard + Agentic IP Lab
+  After=network-online.target
+
+  [Service]
+  Type=simple
+  WorkingDirectory=%h/SMART-GRID-LAB
+  ExecStart=/bin/bash %h/SMART-GRID-LAB/start-all.sh --no-open --supervised
+  Restart=always
+  RestartSec=5
+  TimeoutStopSec=60
+
+  [Install]
+  WantedBy=default.target
+  ```
+  ```bash
+  systemctl --user daemon-reload && systemctl --user enable --now smartgrid
+  sudo loginctl enable-linger $USER          # il servizio parte anche senza una sessione aperta
+  ```
+  Il servizio non può fare domande: l'indirizzo va scelto prima, una volta, con `bash start-all.sh` interattivo oppure con `--host <IP>`.
+- **Cambio di laboratorio:** quando `lab.sh` ricrea i router (attraverso `pce-up.sh`/`pce-down.sh`) ferma il servizio `smartgrid` e lo riavvia alla fine; senza il servizio, dopo `lab.sh` si rilancia `start-all.sh` se le applicazioni web non sono in esecuzione.
+- **Arresto:** «Stop the lab» di `lab.sh` ferma il laboratorio e anche il servizio `smartgrid`; `start-all.sh` avviato a mano si ferma con Ctrl+C.
+
 ### Avvio guidato (consigliato)
 
 `lab.sh` è un'applicazione da terminale (in inglese, a colori) che chiede quale laboratorio avviare e lo avvia con le configurazioni giuste.
@@ -295,6 +341,29 @@ Gli stessi comandi senza menu, utili negli script:
 - **Passare da un tipo di lab all'altro ricrea i router** (dagli startup-config, senza `--cleanup`): le modifiche non salvate sui router (`admin save`) si perdono, e GOOSE, telemetria e dashboard si fermano per alcuni minuti. Per questo `lab.sh` chiede conferma; `--yes` la salta.
 - Dopo ogni avvio controlla RTU1, RTU2 e SCADA e ripara i daemon mancanti.
 - Riusa gli script del progetto (`SMART-GRID-DEMO/pce/pce-up.sh`, `pce-down.sh`, `SmartGrid-Nokia-Dashboard/services.js`): i messaggi che stampano durante l'avvio sono in italiano.
+
+### Indirizzo dei web server (installazione su un server remoto)
+
+La dashboard (porta 3000) e la Home / Agentic IP Lab (porta 3100) devono ascoltare su un indirizzo che i client possono raggiungere. **Alla prima esecuzione interattiva** `start-all.sh` elenca gli IP del server (escluse le interfacce interne di Docker e containerlab) e chiede quale usare:
+
+```
+Su quale indirizzo vuoi pubblicare la dashboard (porta 3000) e la Home / Agentic IP Lab (porta 3100)?
+  1) 172.18.172.179   interfaccia eno1
+  2) 0.0.0.0          tutte le interfacce
+  3) 127.0.0.1        solo questo server (nessun accesso remoto)
+  4) un altro indirizzo
+```
+
+La scelta viene salvata in `.env` nella radice (`LAB_BIND=…`, file non versionato; modello in `.env.example`) e riusata ai prossimi avvii, anche dal servizio systemd, che non può fare domande.
+
+```bash
+bash start-all.sh --host 192.0.2.10     # imposta l'indirizzo senza domande (e lo salva)
+bash start-all.sh --reconfigure         # richiede di nuovo l'indirizzo
+```
+
+- Senza `LAB_BIND` (e senza terminale) resta il comportamento precedente: dashboard su tutte le interfacce, Agentic IP Lab su `HOST` di `agentic-ip-lab/.env` (default `127.0.0.1`, solo locale).
+- `lab.sh` e `scenarios/run.py` leggono lo stesso `LAB_BIND` per raggiungere la dashboard. Le pagine web usano sempre l'indirizzo da cui sono state aperte.
+- ⚠ I web server non hanno autenticazione e la dashboard può cambiare la configurazione dei router (servizi L2, LSP del PCE): su una rete condivisa conviene limitare le porte 3000 e 3100 con un firewall.
 
 ### Avvio completo
 ```bash
@@ -353,6 +422,7 @@ Prima di fermare Agentic IP Lab con un guasto attivo usa `SIGTERM` (non `kill -9
 
 | Sintomo | Causa probabile | Rimedio |
 |---|---|---|
+| Da un altro PC la dashboard o la Home non si aprono | i web server ascoltano solo in locale (`127.0.0.1`) o su un indirizzo non raggiungibile | `bash start-all.sh --reconfigure` (o `--host <IP>`) e scegli un IP del server; controlla il firewall sulle porte 3000 e 3100 |
 | La dashboard mostra tutto offline o «Backend checking…» | `ping-service.js` fermo | da `SmartGrid-Nokia-Dashboard/`: `NO_PROXY=localhost,127.0.0.1,192.168.30.*,192.168.100.*,192.168.200.* nohup node ping-service.js > /tmp/ping-service.log 2>&1 &` (`start-lab.sh` rifà anche il deploy del lab) |
 | `peer_alive: false` sugli RTU | GOOSE interrotto (porta spenta, nodo isolato, daemon fermo) | controllare le porte `1/1/c3/1`; `docker exec RTU1 ps` |
 | Daemon di RTU o SCADA non partiti dopo un deploy (`apk add python3` fallito) | proxy momentaneamente irraggiungibile durante il deploy | `./lab.sh fix` (reinstalla python3 e rilancia solo i daemon mancanti) |
@@ -380,6 +450,7 @@ SMART-GRID-LAB/
 │   ├── pce/                           variante con PCE: build.py (genera network.pce.yaml), Pola, GoBGP, pce-bridge
 │   ├── clab-Smart-Grid/               stato del lab: config salvate, inventari ansible/nornir
 │   └── network.drawio, *.svg          diagrammi della topologia
+├── .env.example                       modello di .env: LAB_BIND, indirizzo dei web server
 ├── lab.sh                             avvio guidato: sceglie e avvia il lab (standard / PCE / PCE + VLAN 200)
 ├── Makefile                           comandi rapidi (`make help`): PCE, scenari, dashboard
 ├── scenarios/                         scenari PCE: scenarios.json, run.py (§14)

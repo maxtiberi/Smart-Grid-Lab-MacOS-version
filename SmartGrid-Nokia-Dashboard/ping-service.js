@@ -1896,11 +1896,13 @@ process.on('SIGTERM', () => { cleanupOnExit(); process.exit(0); });
 process.on('SIGINT',  () => { cleanupOnExit(); process.exit(0); });
 
 // Start server, then bootstrap push telemetry in the background
-server.listen(PORT, () => {
-    console.log(`Ping service running on http://localhost:${PORT}`);
+// Indirizzo di ascolto: DASH_HOST (o LAB_BIND), impostato da start-all.sh; default tutte le interfacce.
+const BIND = process.env.DASH_HOST || process.env.LAB_BIND || '0.0.0.0';
+server.listen(PORT, BIND, () => {
+    console.log(`Ping service running on http://${BIND}:${PORT}`);
     console.log(`Monitoring IPs: ${ALLOWED_IPS.join(', ')}`);
     const exampleIp = ALLOWED_IPS[0];
-    console.log(`  curl http://localhost:${PORT}/ping?ip=${exampleIp}`);
+    console.log(`  curl http://${BIND === '0.0.0.0' ? 'localhost' : BIND}:${PORT}/ping?ip=${exampleIp}`);
     // Decide se i router si raggiungono dall'host o via docker exec, poi avvia le sottoscrizioni gNMI ON_CHANGE
     NET.detect(ALLOWED_IPS[0]).then(m => {
         console.log(`Accesso ai router: ${m === 'docker' ? `via docker exec nel container "${NET.container}" (host non raggiunge la rete di management)` : 'diretto dall\'host'}`);

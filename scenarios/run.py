@@ -15,7 +15,19 @@ import time
 import urllib.error
 import urllib.request
 
-BASE = os.environ.get("DASHBOARD_URL", "http://localhost:3000").rstrip("/")
+def _default_base():
+    """Indirizzo della dashboard: LAB_BIND di .env (scelto da start-all.sh), altrimenti localhost."""
+    bind = os.environ.get("LAB_BIND", "")
+    try:
+        for line in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".env")):
+            if line.strip().startswith("LAB_BIND") and "=" in line and not bind:
+                bind = line.split("=", 1)[1].strip().strip("\"'")
+    except OSError:
+        pass
+    return f"http://{bind}:3000" if bind and bind != "0.0.0.0" else "http://localhost:3000"
+
+
+BASE = os.environ.get("DASHBOARD_URL", _default_base()).rstrip("/")
 SETTLE = {"apply": 60, "fault": 120, "restore": 120}  # secondi di attesa massima per fase
 OPENER = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # mai via proxy aziendale: è localhost
 

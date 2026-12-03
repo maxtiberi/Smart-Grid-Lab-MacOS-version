@@ -17,7 +17,8 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEMO="$ROOT/SMART-GRID-DEMO"
 BRIDGE="${PCE_BRIDGE_URL:-http://192.168.30.41:8090}"
-DASH="http://localhost:3000"
+LAB_BIND="${LAB_BIND:-$(grep -E '^[[:space:]]*LAB_BIND[[:space:]]*=' "$ROOT/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"' ")}"
+case "${LAB_BIND:-}" in ""|0.0.0.0) DASH="http://localhost:3000" ;; *) DASH="http://$LAB_BIND:3000" ;; esac   # dove ascolta la dashboard (start-all.sh)
 YES=0
 for a in "$@"; do [[ "$a" == "--yes" || "$a" == "-y" ]] && YES=1; done
 [[ -f "$DEMO/.env" ]] && { set -a; . "$DEMO/.env"; set +a; }
