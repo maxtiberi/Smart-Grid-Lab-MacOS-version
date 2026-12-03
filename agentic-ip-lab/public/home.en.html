@@ -17,17 +17,21 @@ body{margin:0;background:var(--page);color:var(--ink);font:15px/1.55 var(--sans)
 h1,h2,h3,p,ul{margin:0;padding:0}ul{list-style:none}
 a{color:var(--accent)}
 :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.wrap{max-width:1180px;margin:0 auto;padding:0 32px}
+.wrap{max-width:1720px;margin:0 auto;padding:0 48px}
 header{border-bottom:1px solid var(--ink);padding:40px 0 28px}
 .eyebrow{font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2)}
 h1{font:300 clamp(32px,5vw,52px)/1.08 var(--sans);letter-spacing:-.02em;margin-top:10px;border-left:4px solid var(--ink);padding-left:18px}
-.lead{max-width:68ch;margin-top:18px;color:var(--ink-2);font-size:16px}
+.lead{max-width:96ch;margin-top:18px;color:var(--ink-2);font-size:16px}
 main.wrap{padding-top:36px;padding-bottom:36px}
 .sec{font:500 12px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--ink-2);border-bottom:1px solid var(--hair);padding-bottom:8px;margin-bottom:20px}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px}
+.cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px}
+@media (max-width:1280px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:720px){.cards{grid-template-columns:1fr}}
 .card{background:var(--surface);border:1px solid var(--ink);display:flex;flex-direction:column}
 .card .top{height:8px}
 .card .body{padding:22px 22px 18px;display:flex;flex-direction:column;gap:12px;flex:1}
+.card .head{display:flex;align-items:center;gap:14px}
+.card .ico{width:46px;height:46px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .card .num{font:500 12px var(--mono);letter-spacing:.08em;color:var(--ink-3)}
 .card h2{font:600 22px/1.2 var(--sans)}
 .card p{color:var(--ink-2)}
@@ -42,12 +46,13 @@ main.wrap{padding-top:36px;padding-bottom:36px}
 .st{font:500 12px var(--mono);display:inline-flex;align-items:center;gap:6px;color:var(--ink-2)}
 .st i{width:9px;height:9px;border-radius:50%;background:var(--hair);border:1px solid var(--ink-3)}
 .st.on i{background:var(--good);border-color:var(--good)}.st.off i{background:var(--crit);border-color:var(--crit)}
-.path{margin-top:36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:0;border:1px solid var(--ink);background:var(--surface)}
+.path{margin-top:36px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border:1px solid var(--ink);background:var(--surface)}
 .path div{padding:18px 20px;border-right:1px solid var(--hair)}.path div:last-child{border-right:0}
 .path b{display:block;font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:4px}
 .path span{color:var(--ink-2);font-size:14px}
 footer{border-top:1px solid var(--hair);padding:20px 0 40px;color:var(--ink-3);font-size:13px}
-@media (max-width:600px){.wrap{padding:0 16px}.path div{border-right:0;border-bottom:1px solid var(--hair)}}
+@media (max-width:1280px){.path{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.path{grid-template-columns:1fr}.wrap{padding:0 16px}.path div{border-right:0;border-bottom:1px solid var(--hair)}}
 </style>
 </head>
 <body>
@@ -55,17 +60,17 @@ footer{border-top:1px solid var(--hair);padding:20px 0 40px;color:var(--ink-3);f
   <div class="eyebrow" style="float:right">Language: <a href="/" onclick="try{localStorage.setItem('tp-lang','it')}catch(e){}">IT</a> · <b>EN</b></div>
   <div class="eyebrow">Teaching laboratory · Nokia SR OS · containerlab</div>
   <h1>Smart Grid and teleprotection over IP/MPLS</h1>
-  <p class="lead">A single project in three parts: understand <b>why</b> a power grid needs a highly reliable IP/MPLS network, watch a <b>real</b> network at work, and see an <b>AI agent</b> manage it when something breaks. Choose where to start.</p>
+  <p class="lead">A single project in four parts: understand <b>why</b> a power grid needs a highly reliable IP/MPLS network, watch a <b>real</b> network at work, see an <b>AI agent</b> manage it when something breaks, and <b>build</b> services and paths with a PCE controller. Choose where to start.</p>
 </div></header>
 
 <main class="wrap">
-  <h2 class="sec">Three ways in</h2>
+  <h2 class="sec">Four ways in</h2>
   <div class="cards">
 
     <section class="card" aria-labelledby="c1">
       <div class="top" style="background:var(--tp)"></div>
       <div class="body">
-        <span class="num">01 · UNDERSTAND</span>
+        <div class="head"><svg class="ico" viewBox="0 0 48 48" style="color:var(--tp)" aria-hidden="true"><circle cx="24" cy="27" r="15"/><path d="M24 7.5v4.5M19.5 7.5h9M36 15.5l2.6-2.6"/><path d="M26.5 17.5 19.5 28.5h5.5l-2.5 8.5 8-12h-5.5z"/></svg><span class="num">01 · UNDERSTAND</span></div>
         <h2 id="c1">Smart Grid and teleprotection over IP/MPLS</h2>
         <p>The teaching design that explains how it works: why grid protections must exchange a command within a few milliseconds, and what changes when moving from the old dedicated links to IP/MPLS.</p>
         <ul>
@@ -84,7 +89,7 @@ footer{border-top:1px solid var(--hair);padding:20px 0 40px;color:var(--ink-3);f
     <section class="card" aria-labelledby="c2">
       <div class="top" style="background:var(--scada)"></div>
       <div class="body">
-        <span class="num">02 · OBSERVE</span>
+        <div class="head"><svg class="ico" viewBox="0 0 48 48" style="color:var(--scada)" aria-hidden="true"><rect x="5" y="7" width="38" height="27" rx="2.5"/><path d="M17 42h14M24 34v8"/><path d="M13.5 26.5 23.5 15.5l11 9"/><circle cx="13.5" cy="26.5" r="2.6"/><circle cx="23.5" cy="15.5" r="2.6"/><circle cx="34.5" cy="24.5" r="2.6"/></svg><span class="num">02 · OBSERVE</span></div>
         <h2 id="c2">Smart Grid Dashboard</h2>
         <p>The dashboard of the real network in containerlab: seven Nokia SR-SIM routers with backbone, aggregation and access, queried live via gNMI and SNMP.</p>
         <ul>
@@ -103,7 +108,7 @@ footer{border-top:1px solid var(--hair);padding:20px 0 40px;color:var(--ink-3);f
     <section class="card" aria-labelledby="c3">
       <div class="top" style="background:var(--accent)"></div>
       <div class="body">
-        <span class="num">03 · ACT</span>
+        <div class="head"><svg class="ico" viewBox="0 0 48 48" style="color:var(--accent)" aria-hidden="true"><path d="M38.5 19A15.5 15.5 0 0 0 11 14"/><path d="M10.5 7.5V14h6.5"/><path d="M9.5 29A15.5 15.5 0 0 0 37 34"/><path d="M37.5 40.5V34H31"/><path d="M24 17.5v3.5M24 27v3.5M17.5 24H21M27 24h3.5"/><circle cx="24" cy="24" r="1.6"/></svg><span class="num">03 · ACT</span></div>
         <h2 id="c3">Agentic IP Lab</h2>
         <p>The AI agent demo: you cause a failure or a degradation and watch the agent reason through the cycle <i>intent → observe → decide → act → verify</i>, on the simulated or the real network.</p>
         <ul>
@@ -118,6 +123,26 @@ footer{border-top:1px solid var(--hair);padding:20px 0 40px;color:var(--ink-3);f
         </div>
       </div>
     </section>
+
+    <section class="card" aria-labelledby="c4">
+      <div class="top" style="background:var(--good)"></div>
+      <div class="body">
+        <div class="head"><svg class="ico" viewBox="0 0 48 48" style="color:var(--good)" aria-hidden="true"><circle cx="10" cy="33" r="4"/><circle cx="37" cy="11" r="4"/><path d="M14 32c9-1.5 10-17.5 19-20" stroke-dasharray="3.2 3.4"/><circle cx="35.5" cy="35.5" r="8"/><path d="M35.5 31v9M31 35.5h9"/></svg><span class="num">04 · CREATE</span></div>
+        <h2 id="c4">Services and LSPs with the PCE</h2>
+        <p>The place to design: you define a service between substations and the path it must follow, and the lab applies the configuration at every layer of the real network.</p>
+        <ul>
+          <li><b>L2 services:</b> VPLS or EVPN between ACCESS1-1 and ACCESS1-3 on a dedicated VLAN. Dot1q port, BGP EVPN, service and RTU sub-interfaces are generated together, with a preview of the commands and a check on the routers before applying.</li>
+          <li><b>LSPs with the PCE:</b> the Pola controller computes dynamic (IGP, TE, delay) or explicit SR-TE paths, installs them with PCEP and recomputes them when a link fails. EVPN services can run on these LSPs only.</li>
+          <li><b>Ready-made scenarios:</b> low latency, disjoint 1+1 paths, forward/return symmetry, failure and re-optimisation.</li>
+        </ul>
+        <p class="use"><b>Start here if</b> you want to try designing: create a service, choose how to route it and watch the PCE adapt it when the network changes. Requires the lab with PCE.</p>
+        <div class="go">
+          <a class="btn" id="svc-link" href="#">L2 services</a>
+          <a class="btn alt" id="pce-link" href="#">PCE and LSPs</a>
+          <span class="st" id="pce-st"><i></i>checking…</span>
+        </div>
+      </div>
+    </section>
   </div>
 
   <h2 class="sec" style="margin-top:44px">Suggested path</h2>
@@ -125,6 +150,7 @@ footer{border-top:1px solid var(--hair);padding:20px 0 40px;color:var(--ink-3);f
     <div><b>1 · Theory</b><span>Read “Teleprotection” and try the simulator: see why milliseconds matter.</span></div>
     <div><b>2 · Network</b><span>Open the dashboard and look at the real path of the teleprotection LSP.</span></div>
     <div><b>3 · Failure</b><span>In the Agentic IP Lab cause a failure and watch the agent’s decision.</span></div>
+    <div><b>4 · Create</b><span>Create an L2 service on a new VLAN, put it on PCE LSPs and watch the path change when a link fails.</span></div>
   </div>
 </main>
 
@@ -141,6 +167,18 @@ footer{border-top:1px solid var(--hair);padding:20px 0 40px;color:var(--ink-3);f
   }).catch(function(){
     st.className = 'st off'; st.lastChild.textContent = 'unreachable';
   }).finally(function(){ clearTimeout(t); });
+})();
+(function(){
+  // scheda «Create»: pagine della dashboard (porta 3000) e stato del PCE (la dashboard risponde con CORS)
+  var base = location.protocol + '//' + location.hostname + ':3000/';
+  document.getElementById('svc-link').href = base + 'services.html';
+  document.getElementById('pce-link').href = base + 'pce.html';
+  var st = document.getElementById('pce-st');
+  var c = new AbortController(), t = setTimeout(function(){ c.abort(); }, 3000);
+  fetch(base + 'api/pce/health', { signal: c.signal }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
+    var up = j && j.pola_up;
+    st.className = 'st ' + (up ? 'on' : 'off'); st.lastChild.textContent = up ? 'PCE up' : 'PCE not running: start the lab with PCE';
+  }).catch(function(){ st.className = 'st off'; st.lastChild.textContent = 'dashboard unreachable'; }).finally(function(){ clearTimeout(t); });
 })();
 </script>
 </body>
