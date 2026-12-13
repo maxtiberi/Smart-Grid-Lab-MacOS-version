@@ -1,0 +1,936 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Smart Grid Lab · Story and user guide</title>
+<meta name="description" content="How the Smart Grid over IP/MPLS lab was born and grew: teleprotection, a real Nokia SR OS network, an AI agent and a PCE controller. With a hands-on user guide.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+:root{
+  --sans:'Archivo',system-ui,-apple-system,"Segoe UI",sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+  --page:#e8e6e1; --surface:#f2f0eb; --ink:#1a1a1a; --ink-2:#4a4a4a; --ink-3:#5a5a5a; --hair:#c9c5bb;
+  --accent:#4a4a68; --on-accent:#f2f0eb; --tp:#7b5fd9; --scada:#a8741a; --good:#3f7a5a; --crit:#c0303a; --focus:#4a4a68;
+  --tp-ink:#5b3fc0; --scada-ink:#835a10; --good-ink:#2f6a4a; --night-num:#6a6a8a;
+  --night:#15151c; --night-2:#1f1f2a; --night-ink:#ecebe6; --night-ink-2:#a9a8b4; --night-hair:#34344a;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:64px}
+body{margin:0;background:var(--page);color:var(--ink);font:16px/1.6 var(--sans);-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p,ul,ol,figure{margin:0;padding:0}ul,ol{list-style:none}
+a{color:var(--accent)}
+code,kbd{font:500 .88em var(--mono);background:rgba(74,74,104,.1);padding:1px 6px;border-radius:3px}
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 40px}
+.mono{font-family:var(--mono)}
+.eyebrow{font:500 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--ink-2)}
+.skip{position:absolute;left:-9999px}.skip:focus{left:16px;top:16px;z-index:100;background:var(--surface);padding:8px 12px}
+
+/* ── top bar ─────────────────────────────────────────── */
+.bar{position:fixed;inset:0 0 auto 0;z-index:50;height:56px;display:flex;align-items:center;transition:background .3s,border-color .3s,color .3s;border-bottom:1px solid transparent;color:var(--night-ink)}
+.bar.solid{background:rgba(242,240,235,.94);backdrop-filter:blur(8px);border-color:var(--hair);color:var(--ink)}
+.bar .wrap{display:flex;align-items:center;gap:24px;width:100%}
+.brand{font:600 15px var(--sans);text-decoration:none;color:inherit;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.brand svg{width:22px;height:22px}
+.bar nav{display:flex;gap:4px;margin-left:auto;overflow-x:auto;scrollbar-width:none}
+.bar nav::-webkit-scrollbar{display:none}
+.bar nav a{font:500 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:inherit;opacity:.72;text-decoration:none;padding:8px 10px;white-space:nowrap;border-bottom:2px solid transparent}
+.bar nav a:hover{opacity:1}
+.bar nav a.on{opacity:1;border-bottom-color:var(--tp)}
+.progress{position:absolute;left:0;bottom:-1px;height:2px;background:var(--tp);width:0}
+
+/* ── hero ────────────────────────────────────────────── */
+.hero{background:var(--night);color:var(--night-ink);position:relative;overflow:hidden;min-height:100vh;display:flex;align-items:center;padding:96px 0 64px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:48px;align-items:center;position:relative;z-index:1}
+.hero .eyebrow{color:var(--night-ink-2)}
+.hero h1{font:300 clamp(40px,6.2vw,84px)/1.0 var(--sans);letter-spacing:-.03em;margin-top:18px}
+.hero h1 b{font-weight:700;color:#c3b5ff}
+.hero .lead{font-size:clamp(17px,1.5vw,20px);color:var(--night-ink-2);max-width:54ch;margin-top:24px}
+.hero .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:32px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:0 20px;background:var(--ink);color:var(--on-accent);border:1px solid var(--ink);font:600 15px var(--sans);text-decoration:none;cursor:pointer;transition:background .2s,color .2s,border-color .2s,transform .2s}
+.btn:hover{background:var(--accent);border-color:var(--accent)}
+.btn.alt{background:transparent;color:var(--ink)}.btn.alt:hover{background:var(--ink);color:var(--on-accent)}
+.hero .btn{background:var(--night-ink);color:var(--night);border-color:var(--night-ink)}
+.hero .btn:hover{background:#fff;transform:translateY(-1px)}
+.hero .btn.alt{background:transparent;color:var(--night-ink);border-color:var(--night-hair)}
+.hero .btn.alt:hover{border-color:var(--night-ink)}
+.hero-viz{position:relative}
+.hero-viz svg{width:100%;height:auto;display:block}
+.glow{position:absolute;width:640px;height:640px;border-radius:50%;filter:blur(90px);opacity:.28;pointer-events:none}
+.glow.a{background:var(--tp);top:-200px;right:-120px}.glow.b{background:var(--scada);bottom:-320px;left:-200px;opacity:.16}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--night-hair);border:1px solid var(--night-hair);margin-top:44px}
+.stats div{background:var(--night);padding:14px 16px}
+.stats b{display:block;font:300 34px/1 var(--sans);letter-spacing:-.02em;color:var(--night-ink)}
+.stats span{font:500 11px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--night-ink-2)}
+.scroll-hint{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);font:500 11px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--night-ink-2);display:flex;flex-direction:column;align-items:center;gap:8px;text-decoration:none}
+.scroll-hint i{width:1px;height:34px;background:linear-gradient(var(--night-ink-2),transparent);animation:drip 2s infinite}
+@keyframes drip{0%{transform:scaleY(0);transform-origin:top}50%{transform:scaleY(1);transform-origin:top}51%{transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+
+/* ── chapters ────────────────────────────────────────── */
+section.ch{padding:120px 0;border-bottom:1px solid var(--hair);position:relative}
+section.ch.dark{background:var(--night);color:var(--night-ink);border-color:var(--night-hair)}
+section.ch.dark .eyebrow,section.ch.dark .sub{color:var(--night-ink-2)}
+section.ch.paper{background:var(--surface)}
+.ch-head{display:grid;grid-template-columns:120px minmax(0,1fr);gap:24px;margin-bottom:56px}
+.ch-num{font:200 88px/.85 var(--sans);letter-spacing:-.04em;color:#85806f}
+.dark .ch-num{color:var(--night-num)}
+.ch-head h2{font:300 clamp(32px,4.2vw,56px)/1.05 var(--sans);letter-spacing:-.025em;margin-top:10px}
+.ch-head h2 b{font-weight:700}
+.sub{font-size:18px;color:var(--ink-2);max-width:68ch;margin-top:16px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px;align-items:start}
+.prose p+p{margin-top:16px}
+.prose p{color:var(--ink-2);font-size:17px}
+.dark .prose p{color:var(--night-ink-2)}
+.prose strong{color:var(--ink)}.dark .prose strong{color:var(--night-ink)}
+.pull{font:300 26px/1.3 var(--sans);letter-spacing:-.01em;border-left:4px solid var(--tp);padding-left:20px;margin:28px 0;color:var(--ink)}
+.dark .pull{color:var(--night-ink)}
+
+/* reveal */
+.rv{opacity:0;transform:translateY(28px);transition:opacity .8s cubic-bezier(.2,.7,.2,1),transform .8s cubic-bezier(.2,.7,.2,1)}
+.rv.in{opacity:1;transform:none}
+.rv.d1{transition-delay:.08s}.rv.d2{transition-delay:.16s}.rv.d3{transition-delay:.24s}
+
+/* ── panel (widgets) ─────────────────────────────────── */
+.panel{background:var(--surface);border:1px solid var(--ink)}
+.dark .panel{background:var(--night-2);border-color:var(--night-hair)}
+.panel-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-bottom:1px solid var(--hair);font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--ink-2)}
+.dark .panel-h{border-color:var(--night-hair);color:var(--night-ink-2)}
+.panel-b{padding:20px}
+.tag{font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:3px 8px;border:1px solid currentColor;border-radius:2px}
+.tag.ok{color:var(--good-ink)}.dark .tag.ok{color:#7fd4a0}.dark .tag.ko{color:#ff8a92}.tag.ko{color:var(--crit)}
+
+/* delay widget */
+.dl-row{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.dl-row label{font:500 13px var(--mono);white-space:nowrap}
+input[type=range]{flex:1;accent-color:var(--tp);height:28px}
+.dl-val{font:600 22px var(--mono);min-width:80px;text-align:right}
+.tl{position:relative;height:56px;border:1px solid var(--hair);background:var(--page);display:flex;overflow:hidden}
+.tl span{padding:0 6px;display:flex;align-items:center;justify-content:center;font:500 11px var(--mono);color:#fff;white-space:nowrap;overflow:hidden;transition:flex-basis .25s}
+.tl .s1{background:var(--accent)}.tl .s2{background:var(--tp)}.tl .s3{background:var(--scada);color:#000}
+.tl-legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:10px;font:500 12px var(--mono);color:var(--ink-2)}
+.tl-legend i{display:inline-block;width:10px;height:10px;margin-right:6px;vertical-align:-1px}
+.verdict{margin-top:18px;padding:14px 16px;border-left:4px solid var(--good);background:rgba(63,122,90,.08);font-weight:500;transition:all .25s}
+.verdict.bad{border-color:var(--crit);background:rgba(192,48,58,.08)}
+.note{font-size:13px;color:var(--ink-3);margin-top:12px}
+
+/* compare: old vs new */
+.vs{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--hair);border:1px solid var(--ink);margin-top:28px}
+.vs div{background:var(--surface);padding:18px 20px}
+.vs h3{font:500 12px var(--mono);letter-spacing:.08em;text-transform:uppercase;margin-bottom:8px}
+.vs p{font-size:15px;color:var(--ink-2)}
+
+/* ── topology ────────────────────────────────────────── */
+.topo-wrap{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:stretch}
+.topo svg{width:100%;height:auto;display:block}
+.topo .ln{stroke:var(--night-hair);stroke-width:3;transition:stroke .3s}
+.topo .ln.path{stroke:var(--tp);stroke-width:5}
+.topo .ln.cut{stroke:var(--crit);stroke-dasharray:8 7;stroke-width:3}
+.topo .ln.mgmt{stroke:var(--scada);stroke-dasharray:3 5;stroke-width:2;opacity:.8}
+.topo .lbl{font:500 11px var(--mono);fill:var(--night-ink-2)}
+.topo .lnk{cursor:pointer}
+.topo .lnk:hover .ln:not(.cut){stroke:var(--night-ink-2)}
+.topo .lnk .hit{stroke:transparent;stroke-width:22}
+.node{cursor:pointer}
+.node rect{fill:var(--night-2);stroke:var(--night-ink-2);stroke-width:1.5;transition:fill .2s,stroke .2s}
+.node text{font:600 13px var(--sans);fill:var(--night-ink);pointer-events:none}
+.node.host rect{stroke:var(--scada)}
+.node:hover rect,.node.sel rect{fill:#2c2c3e;stroke:var(--tp)}
+.node:focus{outline:none}.node:focus-visible rect{stroke:#fff;stroke-width:3}
+.tier{font:500 10px var(--mono);letter-spacing:.14em;fill:var(--night-ink-2);text-transform:uppercase}
+.pkt{fill:#fff;filter:drop-shadow(0 0 6px var(--tp))}
+.info h3{font:600 26px var(--sans);margin:6px 0 4px}
+.info dl{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin-top:16px;font-size:14px}
+.info dt{font:500 12px var(--mono);color:var(--night-ink-2);text-transform:uppercase;letter-spacing:.06em;padding-top:2px}
+.info dd{margin:0}
+.ctrls{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.chip{font:500 13px var(--mono);padding:8px 12px;border:1px solid var(--night-hair);background:transparent;color:var(--night-ink);cursor:pointer;min-height:40px}
+.chip:hover{border-color:var(--night-ink-2)}
+.chip[aria-pressed=true]{background:var(--crit);border-color:var(--crit);color:#fff}
+.status-line{margin-top:16px;font:500 13px var(--mono);color:var(--night-ink-2);min-height:3em}
+.status-line b{color:var(--night-ink)}
+
+/* ── timeline ────────────────────────────────────────── */
+.tline{position:relative;margin-left:8px}
+.tline:before{content:"";position:absolute;left:150px;top:6px;bottom:6px;width:2px;background:var(--hair)}
+.tline .fill{position:absolute;left:150px;top:6px;width:2px;background:var(--tp);height:0}
+.ev{display:grid;grid-template-columns:150px minmax(0,1fr);gap:0;position:relative;padding-bottom:44px}
+.ev:last-child{padding-bottom:0}
+.ev time{font:500 13px var(--mono);color:var(--ink-2);padding-top:4px;padding-right:28px;text-align:right}
+.ev .dot{position:absolute;left:144px;top:6px;width:14px;height:14px;border-radius:50%;background:var(--page);border:2px solid var(--ink-3);transition:background .3s,border-color .3s,transform .3s}
+.ev.in .dot{background:var(--tp);border-color:var(--tp);transform:scale(1.15)}
+.ev .body{padding-left:36px}
+.ev h3{font:600 22px/1.25 var(--sans)}
+.ev p{color:var(--ink-2);margin-top:8px;max-width:70ch}
+.ev ul{margin-top:10px;display:flex;flex-direction:column;gap:6px;color:var(--ink-2);font-size:15px}
+.ev li{padding-left:16px;position:relative}.ev li:before{content:"";position:absolute;left:0;top:.62em;width:7px;height:7px;background:var(--ink)}
+.ev .kicker{font:500 11px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--tp-ink)}
+.ev.big h3{font-size:28px}
+
+/* ── four parts ──────────────────────────────────────── */
+.parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.part{background:var(--surface);border:1px solid var(--ink);display:flex;flex-direction:column;transition:transform .25s,box-shadow .25s}
+.part:hover{transform:translateY(-4px);box-shadow:0 14px 0 -6px var(--ink)}
+.part .top{height:8px}
+.part .in{padding:22px;display:flex;flex-direction:column;gap:10px;flex:1}
+.part .n{font:500 12px var(--mono);letter-spacing:.08em;color:var(--ink-3)}
+.part h3{font:600 22px/1.2 var(--sans)}
+.part p{color:var(--ink-2);font-size:15px}
+.part .go{margin-top:auto;padding-top:10px;display:flex;flex-wrap:wrap;gap:8px}
+.part .btn{min-height:40px;font-size:14px;padding:0 14px}
+
+/* control loop */
+.loop{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0;border:1px solid var(--night-hair);margin-top:8px}
+.loop button{all:unset;cursor:pointer;padding:16px 14px;border-right:1px solid var(--night-hair);display:flex;flex-direction:column;gap:6px;transition:background .25s;position:relative}
+.loop button:last-child{border-right:0}
+.loop button:focus-visible{outline:3px solid var(--night-ink);outline-offset:-3px}
+.loop button b{font:600 17px var(--sans);color:var(--night-ink)}
+.loop button span{font:500 11px var(--mono);letter-spacing:.1em;color:var(--night-ink-2)}
+.loop button[aria-selected=true]{background:var(--tp)}
+.loop button[aria-selected=true] span{color:#efeaff}
+.loop button .bar-t{position:absolute;left:0;bottom:0;height:3px;background:#fff;width:0}
+.loop-out{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;margin-top:24px;min-height:190px}
+.loop-out h3{font:600 26px var(--sans);margin-bottom:10px}
+.loop-out p{color:var(--night-ink-2);font-size:17px}
+.term{background:#0d0d12;border:1px solid var(--night-hair);font:400 13px/1.65 var(--mono);color:#cfcde0;padding:16px 18px;white-space:pre-wrap;overflow-x:auto}
+.term .c{color:#8f8da5}.term .g{color:#7fd4a0}.term .y{color:#e8c26b}.term .p{color:#b6a4ff}
+.loop-ctrl{display:flex;gap:10px;align-items:center;margin-top:16px}
+
+/* scenarios */
+.scen{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin-top:40px}
+.sc{border-top:3px solid var(--good);padding-top:16px}
+.sc h3{font:600 18px var(--sans);margin-bottom:6px}
+.sc p{color:var(--ink-2);font-size:15px}
+.stack{display:flex;flex-direction:column;gap:0;border:1px solid var(--ink);margin-top:8px}
+.stack div{display:grid;grid-template-columns:150px 1fr;gap:16px;padding:14px 18px;border-bottom:1px solid var(--hair);background:var(--surface);transition:background .2s}
+.stack div:last-child{border-bottom:0}
+.stack div:hover{background:#fff}
+.stack b{font:500 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;padding-top:2px}
+.stack span{color:var(--ink-2);font-size:15px}
+
+/* ── guide ───────────────────────────────────────────── */
+.steps{counter-reset:s;display:flex;flex-direction:column;gap:0;border-left:2px solid var(--ink);margin-left:18px}
+.step{position:relative;padding:0 0 36px 44px}
+.step:last-child{padding-bottom:0}
+.step:before{counter-increment:s;content:counter(s);position:absolute;left:-19px;top:-4px;width:36px;height:36px;border-radius:50%;background:var(--ink);color:var(--on-accent);font:600 15px var(--mono);display:flex;align-items:center;justify-content:center}
+.step h3{font:600 21px var(--sans)}
+.step p{color:var(--ink-2);margin-top:6px;max-width:72ch}
+.cmd{position:relative;margin-top:12px;background:var(--night);color:#e7e5f0;font:400 14px/1.6 var(--mono);padding:14px 56px 14px 18px;white-space:pre;overflow-x:auto}
+.cmd .c{color:#8f8da5}
+.copy{position:absolute;top:8px;right:8px;font:500 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;background:transparent;color:#a9a8b4;border:1px solid #34344a;padding:5px 8px;cursor:pointer}
+.copy:hover{color:#fff;border-color:#a9a8b4}
+table{width:100%;border-collapse:collapse;font-size:15px;background:var(--surface);border:1px solid var(--ink)}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--hair);vertical-align:top}
+th{font:500 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--ink-2);background:var(--page)}
+td a{font-family:var(--mono);font-size:14px}
+.faq details{border-top:1px solid var(--hair)}
+.faq details:last-child{border-bottom:1px solid var(--hair)}
+.faq summary{cursor:pointer;list-style:none;padding:18px 40px 18px 0;font:600 18px var(--sans);position:relative}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary:after{content:"+";position:absolute;right:6px;top:12px;font:300 30px var(--sans);transition:transform .25s}
+.faq details[open] summary:after{transform:rotate(45deg)}
+.faq .a{padding:0 0 20px;color:var(--ink-2);max-width:80ch}
+.faq .a p+p{margin-top:10px}
+.callout{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:start;border:1px solid var(--ink);background:var(--surface);padding:18px 20px;margin-top:28px}
+.callout svg{width:28px;height:28px;stroke:var(--scada);fill:none;stroke-width:2}
+.callout p{color:var(--ink-2)}
+
+/* ── finale ──────────────────────────────────────────── */
+.finale{background:var(--night);color:var(--night-ink);padding:120px 0 64px;text-align:center;position:relative;overflow:hidden}
+.finale h2{font:300 clamp(36px,5vw,68px)/1.05 var(--sans);letter-spacing:-.03em}
+.finale h2 b{font-weight:700}
+.finale p{color:var(--night-ink-2);font-size:19px;max-width:60ch;margin:20px auto 0}
+.finale .cta{display:flex;justify-content:center;flex-wrap:wrap;gap:12px;margin-top:36px}
+.finale .btn{background:var(--night-ink);color:var(--night);border-color:var(--night-ink)}
+.finale .btn.alt{background:transparent;color:var(--night-ink);border-color:var(--night-hair)}
+.finale footer{margin-top:96px;font:500 12px var(--mono);color:var(--night-ink-2);letter-spacing:.04em}
+.finale footer a{color:var(--night-ink)}
+
+/* ── responsive ──────────────────────────────────────── */
+@media (max-width:1100px){
+  .hero .wrap,.two,.topo-wrap,.loop-out{grid-template-columns:1fr}
+  .parts,.scen{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .hero-viz{max-width:620px}
+}
+@media (max-width:720px){
+  .wrap{padding:0 18px}
+  section.ch{padding:80px 0}
+  .ch-head{grid-template-columns:1fr;gap:0}.ch-num{font-size:56px}
+  .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .parts,.scen,.vs{grid-template-columns:1fr}
+  .loop{grid-template-columns:1fr}.loop button{border-right:0;border-bottom:1px solid var(--night-hair)}
+  .tline:before,.tline .fill{left:8px}.ev{grid-template-columns:1fr}.ev time{text-align:left;padding:0 0 4px 36px}.ev .dot{left:2px}
+  .stack div{grid-template-columns:1fr;gap:4px}
+  .brand span{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .rv{opacity:1;transform:none;transition:none}
+  .scroll-hint i{animation:none}
+  .part:hover{transform:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#why">Skip to content</a>
+
+<!-- ═════════ TOP BAR ═════════ -->
+<header class="bar" id="bar">
+  <div class="wrap">
+    <a class="brand" href="/home.en.html" title="Back to the project Home">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
+      <span>Smart Grid Lab</span>
+    </a>
+    <nav aria-label="Chapters">
+      <a href="#why">Why</a>
+      <a href="#network">Network</a>
+      <a href="#journey">Journey</a>
+      <a href="#parts">Four parts</a>
+      <a href="#agent">Agent</a>
+      <a href="#pce">PCE</a>
+      <a href="#guide">User guide</a>
+    </nav>
+  </div>
+  <div class="progress" id="progress"></div>
+</header>
+
+<!-- ═════════ HERO ═════════ -->
+<section class="hero" aria-labelledby="hero-t">
+  <div class="glow a"></div><div class="glow b"></div>
+  <div class="wrap">
+    <div>
+      <div class="eyebrow">The story of the Smart Grid Lab · Nov–Dec 2026</div>
+      <h1 id="hero-t">When a power line fails, <b>milliseconds</b> decide.</h1>
+      <p class="lead">This is the story of a teaching lab that started from one question: can a modern IP/MPLS network carry teleprotection, the command that tells a substation to open a breaker, as reliably as the dedicated links it replaces? It became a real Nokia SR OS network, a live dashboard, an AI agent that handles failures and a PCE controller that designs paths. This page tells how it was built and how to use it.</p>
+      <div class="cta">
+        <a class="btn" href="#why">Start the story ↓</a>
+        <a class="btn alt" href="#guide">Jump to the user guide</a>
+      </div>
+      <div class="stats" aria-label="The lab in numbers">
+        <div><b data-count="7">7</b><span>SR OS routers</span></div>
+        <div><b data-count="8">8</b><span>backbone links</span></div>
+        <div><b>~<span data-count="35" style="font:inherit;color:inherit;letter-spacing:inherit;text-transform:none">35</span></b><span>ms TI-LFA switch</span></div>
+        <div><b data-count="1000">1000</b><span>ms GOOSE heartbeat</span></div>
+      </div>
+    </div>
+    <div class="hero-viz" aria-hidden="true">
+      <svg viewBox="0 0 520 440" id="heroSvg">
+        <defs>
+          <radialGradient id="hg" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#7b5fd9" stop-opacity=".55"/><stop offset="1" stop-color="#7b5fd9" stop-opacity="0"/></radialGradient>
+        </defs>
+        <g stroke="#34344a" stroke-width="2" fill="none">
+          <path d="M140 70H380M140 70V190M380 70V190M140 190H380M140 190 80 320M380 190 440 320M80 320H260M260 320H440"/>
+        </g>
+        <path id="hp1" d="M80 400 80 320 260 320 440 320 440 400" fill="none" stroke="#7b5fd9" stroke-width="3" stroke-dasharray="6 8" opacity=".9"><animate attributeName="stroke-dashoffset" from="0" to="-28" dur="1s" repeatCount="indefinite"/></path>
+        <g fill="#1f1f2a" stroke="#a9a8b4" stroke-width="1.5">
+          <rect x="112" y="56" width="56" height="28" rx="3"/><rect x="352" y="56" width="56" height="28" rx="3"/>
+          <rect x="96" y="176" width="88" height="28" rx="3"/><rect x="336" y="176" width="88" height="28" rx="3"/>
+          <rect x="44" y="306" width="72" height="28" rx="3"/><rect x="224" y="306" width="72" height="28" rx="3"/><rect x="404" y="306" width="72" height="28" rx="3"/>
+        </g>
+        <g fill="#1f1f2a" stroke="#a8741a" stroke-width="1.5"><rect x="56" y="390" width="48" height="26" rx="3"/><rect x="416" y="390" width="48" height="26" rx="3"/></g>
+        <g font-family="IBM Plex Mono,monospace" font-size="10" fill="#ecebe6" text-anchor="middle">
+          <text x="140" y="74">dc1</text><text x="380" y="74">dc2</text><text x="140" y="194">Aggregation-1</text><text x="380" y="194">Aggregation-2</text>
+          <text x="80" y="324">ACCESS1-1</text><text x="260" y="324">ACCESS1-2</text><text x="440" y="324">ACCESS1-3</text>
+          <text x="80" y="407">RTU1</text><text x="440" y="407">RTU2</text>
+        </g>
+        <circle r="22" fill="url(#hg)"><animateMotion dur="2.4s" repeatCount="indefinite" path="M80 400 80 320 260 320 440 320 440 400"/></circle>
+        <circle r="5" fill="#fff"><animateMotion dur="2.4s" repeatCount="indefinite" path="M80 400 80 320 260 320 440 320 440 400"/></circle>
+        <g font-family="IBM Plex Mono,monospace" font-size="10" fill="#a9a8b4"><text x="190" y="300">GOOSE · VPLS 100 · SR-TE</text></g>
+      </svg>
+    </div>
+  </div>
+  <a class="scroll-hint" href="#why">Scroll<i></i></a>
+</section>
+
+<main id="main">
+
+<!-- ═════════ 01 WHY ═════════ -->
+<section class="ch" id="why" aria-labelledby="why-t">
+  <div class="wrap">
+    <div class="ch-head rv">
+      <div class="ch-num">01</div>
+      <div>
+        <div class="eyebrow">Origins · the question</div>
+        <h2 id="why-t">A grid that protects itself <b>needs a network it can trust.</b></h2>
+        <p class="sub">When a fault hits a transmission line, the protection relays at both ends must agree within a few milliseconds to open their breakers. The message they exchange is called <em>teleprotection</em>. For decades it travelled on dedicated copper and SDH links. Utilities are now moving it onto shared IP/MPLS networks.</p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="prose rv">
+        <p>The lab was born to show, on a real network rather than on slides, what that move involves. The tripping command is an <strong>IEC 61850 GOOSE</strong> message: tiny, multicast and repeated every second as a heartbeat, then in a fast burst the moment something happens.</p>
+        <p>Bandwidth hardly matters for GOOSE. <strong>Delay and jitter</strong> do: every millisecond the command spends in the network is a millisecond the fault stays on the line. A good teleprotection network does three things. It is <strong>predictable</strong>, it <strong>heals in tens of milliseconds</strong> and it <strong>keeps traffic separated</strong> from everything else.</p>
+        <p class="pull">“Bandwidth hardly matters for GOOSE. Delay and jitter do.”</p>
+        <p>Try it: drag the slider to add network delay and watch how long the fault stays on the line before the far-end breaker opens.</p>
+      </div>
+
+      <div class="panel rv d1" id="delayWidget">
+        <div class="panel-h"><span>Fault-clearing time · interactive</span><span class="tag ok" id="dlTag">within budget</span></div>
+        <div class="panel-b">
+          <div class="dl-row">
+            <label for="dl">Network delay</label>
+            <input type="range" id="dl" min="0" max="40" step="1" value="4" aria-describedby="dlVerdict">
+            <span class="dl-val" id="dlVal">4 ms</span>
+          </div>
+          <div class="dl-row">
+            <label for="jt">Jitter</label>
+            <input type="range" id="jt" min="0" max="20" step="1" value="1">
+            <span class="dl-val" id="jtVal">1 ms</span>
+          </div>
+          <div class="tl" aria-hidden="true">
+            <span class="s1" id="seg1">relay</span><span class="s2" id="seg2">network</span><span class="s3" id="seg3">breaker</span>
+          </div>
+          <div class="tl-legend">
+            <span><i style="background:var(--accent)"></i>relay decision</span>
+            <span><i style="background:var(--tp)"></i>teleprotection transfer (delay + jitter)</span>
+            <span><i style="background:var(--scada)"></i>breaker opening</span>
+          </div>
+          <div class="verdict" id="dlVerdict" aria-live="polite"></div>
+          <p class="note">Illustrative values for teaching: relay decision 15 ms, breaker opening 40 ms, teleprotection transfer budget 10 ms. The <a href="/design/teleprotezioni.en.dc.html">Teleprotection page</a> explains the real schemes (POTT, PUTT, DCB, GOOSE) and has a step-by-step simulator.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="vs rv">
+      <div><h3 style="color:var(--ink-3)">Yesterday · dedicated links</h3><p>One circuit per protection, fixed path, predictable but rigid and costly. When the circuit fails, the protection is blind until someone repairs it.</p></div>
+      <div><h3 style="color:var(--tp-ink)">Today · IP/MPLS</h3><p>One shared network with Segment Routing, delay-aware Flex-Algo, TI-LFA fast reroute and isolated L2/L3 services. A fibre cut is repaired by the network itself in about 35 ms.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 02 NETWORK ═════════ -->
+<section class="ch dark" id="network" aria-labelledby="net-t">
+  <div class="wrap">
+    <div class="ch-head rv">
+      <div class="ch-num">02</div>
+      <div>
+        <div class="eyebrow">The network · a real one, in containers</div>
+        <h2 id="net-t">Seven Nokia routers, <b>one teleprotection channel.</b></h2>
+        <p class="sub">Everything runs in <strong>containerlab</strong>: seven Nokia SR-SIM routers (7750 SR-1, SR OS 25.10) in three tiers, two RTUs that exchange GOOSE, a SCADA master speaking IEC 60870-5-104, and a telemetry stack (gNMIc, Prometheus, Grafana). Click a router, or cut a link and watch the teleprotection find another way.</p>
+      </div>
+    </div>
+
+    <div class="topo-wrap">
+      <div class="panel topo rv">
+        <div class="panel-h"><span>Smart-Grid topology · click nodes and links</span><span id="pathTag" class="tag ok">path: L3 → L4</span></div>
+        <svg viewBox="0 0 900 560" id="topo" role="group" aria-label="Lab topology. Routers and links are selectable.">
+          <text class="tier" x="18" y="134">Core</text>
+          <text class="tier" x="18" y="274">Aggregation</text>
+          <text class="tier" x="18" y="414">Access</text>
+          <g id="links"></g>
+          <g id="nodes"></g>
+          <circle class="pkt" r="6" id="pkt"/>
+        </svg>
+      </div>
+
+      <div class="panel info rv d1" aria-live="polite">
+        <div class="panel-h"><span>Inspector</span><span id="infoKind">router</span></div>
+        <div class="panel-b" id="info"></div>
+        <div class="panel-b" style="border-top:1px solid var(--night-hair)">
+          <div class="eyebrow">Simulate a failure</div>
+          <div class="ctrls" id="cutBtns"></div>
+          <p class="status-line" id="cutStatus"></p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 03 JOURNEY ═════════ -->
+<section class="ch" id="journey" aria-labelledby="jr-t">
+  <div class="wrap">
+    <div class="ch-head rv">
+      <div class="ch-num">03</div>
+      <div>
+        <div class="eyebrow">Development · four weeks, one layer at a time</div>
+        <h2 id="jr-t">From a lab in containers <b>to a network that designs itself.</b></h2>
+        <p class="sub">The project grew in steps. Each step answered a new question, and each answer is still in the lab today.</p>
+      </div>
+    </div>
+
+    <ol class="tline" id="tline">
+      <div class="fill" id="tfill"></div>
+      <li class="ev big rv"><time datetime="2026-11-05">5 Nov 2026</time><span class="dot"></span><div class="body">
+        <div class="kicker">Day one</div>
+        <h3>The lab, the dashboard and the agent, all at once</h3>
+        <p>The first commit already holds the three pillars: the containerlab topology with seven SR-SIM routers, the <strong>Smart Grid Dashboard</strong> that ties an animated power grid to the live network, and the first <strong>Agentic IP Lab</strong>, where an AI agent follows the cycle <em>intent → observe → decide → act → verify</em>.</p>
+      </div></li>
+      <li class="ev rv"><time datetime="2026-11-06">6 Nov</time><span class="dot"></span><div class="body">
+        <div class="kicker">Make delay a first-class metric</div>
+        <h3>Flex-Algo 128 and SR-TE LSPs</h3>
+        <p>Teleprotection cares about delay, not hop count. Flex-Algo 128 with a <code>delay</code> metric goes on every router, and the VPLS 100 that carries GOOSE is bound to SR-TE LSPs with a dynamic, delay-optimised primary path and a standby.</p>
+        <ul><li>Lesson learned: IS-IS links must be point-to-point, and every link must be in both <code>mpls</code> and <code>rsvp</code>, or the CSPF cannot see the alternative path.</li><li>An SR-TE LSP does not re-optimise on its own when delay changes: the agent triggers an explicit <code>resignal</code>.</li></ul>
+      </div></li>
+      <li class="ev rv"><time datetime="2026-11-09">9 Nov</time><span class="dot"></span><div class="body">
+        <div class="kicker">Explain, then undo</div>
+        <h3>Teaching design pages and automatic rollback</h3>
+        <p>The theory moves inside the lab: pages on teleprotection and on the architecture of the grid. The agent learns to <strong>roll back its own changes</strong> once a failure is repaired, and the project gets its entry page, the Home.</p>
+      </div></li>
+      <li class="ev rv"><time datetime="2026-11-12">12 Nov</time><span class="dot"></span><div class="body">
+        <div class="kicker">Reproducible, portable, smarter</div>
+        <h3>Saved configurations, macOS support and Claude as the brain</h3>
+        <ul>
+          <li>Router configurations are saved in <code>saved-configs/</code>: every start-up returns the same network.</li>
+          <li>Dashboard and agent reach the routers via <code>docker exec</code> when the host cannot, so the lab works on macOS with OrbStack.</li>
+          <li>Claude becomes an optional brain for the agent, with read-only “Ask Claude” prompts to check the network.</li>
+        </ul>
+      </div></li>
+      <li class="ev rv"><time datetime="2026-11-14">14–15 Nov</time><span class="dot"></span><div class="body">
+        <div class="kicker">See everything at a glance</div>
+        <h3>The synoptic panel, the MPLS map and one-command start-up</h3>
+        <p>The dashboard gets a control-room <strong>synoptic panel</strong> with a status annunciator and a new MPLS map that shows the real path of the SR-TE LSPs. <code>start-all.sh</code> starts dashboard and agent together.</p>
+      </div></li>
+      <li class="ev big rv"><time datetime="2026-12-01">1 Dec</time><span class="dot"></span><div class="body">
+        <div class="kicker">The controller arrives</div>
+        <h3>A stateful PCE, in five phases in one day</h3>
+        <p>The biggest leap: the open-source <strong>Pola</strong> PCE joins the lab and the network starts being designed from outside.</p>
+        <ul>
+          <li><b>Phase 0–1:</b> baseline, a missing node-SID fixed on SR1-ACC2, PCEP smoke test between SR OS 25.10 and Pola.</li>
+          <li><b>Phase 2:</b> BGP-LS with GoBGP feeds the TED; seven PCCs; paths recomputed on failure.</li>
+          <li><b>Phase 3:</b> the pce-bridge (REST and live events) and the PCE / LSP view in the dashboard.</li>
+          <li><b>Phase 4–5:</b> smart-grid scenarios, a guide for students, <code>make</code> targets and tests.</li>
+        </ul>
+        <p>Same day: RETROGEN traffic towards router interfaces, English versions of the pages, and the first <strong>L2 service on PCE LSPs</strong> (VLAN 200 over EVPN-MPLS).</p>
+      </div></li>
+      <li class="ev rv"><time datetime="2026-12-02">2 Dec</time><span class="dot"></span><div class="body">
+        <div class="kicker">One menu to rule them all</div>
+        <h3><code style="font-size:.85em">lab.sh</code>, the guided launcher</h3>
+        <p>An arrow-key menu that starts the standard lab, the PCE lab or the PCE lab with L2 services. It explains each option before doing it, checks the result and repairs the RTU daemons if needed.</p>
+      </div></li>
+      <li class="ev big rv"><time datetime="2026-12-03">3 Dec</time><span class="dot"></span><div class="body">
+        <div class="kicker">From observing to creating</div>
+        <h3>L2 services designed from the browser</h3>
+        <p>A fourth door opens on the Home: <strong>Create</strong>. The new Services page builds a VPLS or EVPN service between substations, generates the configuration for every layer, previews it, validates it on the routers and puts it on PCE LSPs. Services are kept in a registry and re-applied at every start-up.</p>
+      </div></li>
+    </ol>
+  </div>
+</section>
+
+<!-- ═════════ 04 FOUR PARTS ═════════ -->
+<section class="ch paper" id="parts" aria-labelledby="pt-t">
+  <div class="wrap">
+    <div class="ch-head rv">
+      <div class="ch-num">04</div>
+      <div>
+        <div class="eyebrow">What you can do · four ways in</div>
+        <h2 id="pt-t">Understand. Observe. Act. <b>Create.</b></h2>
+        <p class="sub">The lab is one project with four doors. Each takes you one step further, from theory to designing services on a live network.</p>
+      </div>
+    </div>
+    <div class="parts">
+      <article class="part rv"><div class="top" style="background:var(--tp)"></div><div class="in">
+        <span class="n">01 · UNDERSTAND</span><h3>Teleprotection and architecture</h3>
+        <p>Why protections need milliseconds, the four phases of grid evolution, POTT/PUTT/DCB/GOOSE, the effect of delay and jitter, a simulator and a glossary.</p>
+        <div class="go"><a class="btn" href="/design/teleprotezioni.en.dc.html">Teleprotection</a><a class="btn alt" href="/design/architettura.dc.html">Architecture (IT)</a></div>
+      </div></article>
+      <article class="part rv d1"><div class="top" style="background:var(--scada)"></div><div class="in">
+        <span class="n">02 · OBSERVE</span><h3>Smart Grid Dashboard</h3>
+        <p>The live network: the MPLS map with the real LSP paths, GOOSE trip and clear, link telemetry, IS-IS and Segment Routing for each node, and a power grid that reacts to the network.</p>
+        <div class="go"><a class="btn" data-dash="" href="#">Open the dashboard</a></div>
+      </div></article>
+      <article class="part rv d2"><div class="top" style="background:var(--accent)"></div><div class="in">
+        <span class="n">03 · ACT</span><h3>Agentic IP Lab</h3>
+        <p>Cause a fibre cut, a silent optical degradation, added latency or jitter, and watch an AI agent reason, ask for approval, fix the problem and roll back once it is repaired.</p>
+        <div class="go"><a class="btn" href="/lab">Open the Agentic IP Lab</a></div>
+      </div></article>
+      <article class="part rv d3"><div class="top" style="background:var(--good)"></div><div class="in">
+        <span class="n">04 · CREATE</span><h3>Services and LSPs with the PCE</h3>
+        <p>Design a VPLS or EVPN service between substations, choose how the PCE routes it (IGP, TE, delay or explicit) and watch it adapt when a link fails.</p>
+        <div class="go"><a class="btn" data-dash="services.html" href="#">L2 services</a><a class="btn alt" data-dash="pce.html" href="#">PCE and LSPs</a></div>
+      </div></article>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 05 AGENT ═════════ -->
+<section class="ch dark" id="agent" aria-labelledby="ag-t">
+  <div class="wrap">
+    <div class="ch-head rv">
+      <div class="ch-num">05</div>
+      <div>
+        <div class="eyebrow">The Agentic IP Lab · a closed control loop</div>
+        <h2 id="ag-t">An agent that thinks <b>before it touches the network.</b></h2>
+        <p class="sub">The agent never acts on impulse. Every change is tested on a digital twin, checked against guardrails, approved according to the autonomy level, then verified on the real routers and undone when it is no longer needed. Step through a real scenario: a fibre cut on link L4.</p>
+      </div>
+    </div>
+
+    <div class="rv">
+      <div class="loop" role="tablist" aria-label="Control loop" id="loop"></div>
+      <div class="loop-out" id="loopOut" role="tabpanel" aria-live="polite"></div>
+      <div class="loop-ctrl"><button class="chip" id="loopPlay" aria-pressed="false" style="border-color:var(--night-ink-2)">▶ Play the loop</button><span class="mono" style="font-size:12px;color:var(--night-ink-2)">or use ← → on the steps</span></div>
+    </div>
+
+    <div class="two" style="margin-top:64px">
+      <div class="prose rv">
+        <p><strong>Real failures, safely.</strong> When you cause a failure in the interface, the lab really does it: ports are shut via gNMI, <code>tc netem</code> adds loss, delay or jitter, and <code>iperf3</code> floods the SCADA channel. Every action is recorded and reversible. Reset, “Repair” or simply stopping the server puts the network back as it was.</p>
+      </div>
+      <div class="prose rv d1">
+        <p><strong>Sometimes the best action is none.</strong> When latency rises on L3, Flex-Algo and the LSP re-computation already move the teleprotection to the 1.3 ms path via SR1-ACC1 and SR1-ACC2. The agent waits, verifies and documents. It changes the network only when the network cannot fix itself.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 06 PCE ═════════ -->
+<section class="ch" id="pce" aria-labelledby="pce-t">
+  <div class="wrap">
+    <div class="ch-head rv">
+      <div class="ch-num">06</div>
+      <div>
+        <div class="eyebrow">The PCE variant · Pola, PCEP, BGP-LS</div>
+        <h2 id="pce-t">A controller that sees the whole network <b>and draws the paths.</b></h2>
+        <p class="sub">In the PCE variant the routers keep IS-IS, Segment Routing and TI-LFA, and a stateful controller is added on top. It learns the topology over BGP-LS, computes SR-TE paths and installs them on the routers with PCEP. When a link fails, it computes them again.</p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="stack rv" aria-label="PCE architecture, from top to bottom">
+        <div><b style="color:var(--good-ink)">Browser</b><span><code>pce.html</code> and <code>services.html</code>: map, LSPs, scenarios, service designer</span></div>
+        <div><b>Dashboard</b><span><code>ping-service.js</code> proxies <code>/api/pce/*</code> and keeps the service registry</span></div>
+        <div><b>pce-bridge</b><span>REST and live events (SSE) in front of the controller</span></div>
+        <div><b style="color:var(--tp-ink)">Pola PCE</b><span>stateful PCE: TED, path computation, LSP delegation</span></div>
+        <div><b>GoBGP</b><span>BGP-LS speaker that feeds the topology to the TED</span></div>
+        <div><b style="color:var(--scada-ink)">7 × SR OS</b><span>PCCs over PCEP; IS-IS + SR + TI-LFA stay underneath as the safety net</span></div>
+      </div>
+      <div class="prose rv d1">
+        <p>The PCE does not replace the routers' own protection. It adds <strong>intent</strong>: lowest delay, disjoint paths, the same route in both directions. TI-LFA still repairs a failure locally in milliseconds, and the PCE then finds the new best path with the whole network in view.</p>
+        <p>L2 services built on the Services page ride on these LSPs. Each service gets one LSP per direction, coloured so that the service and its paths stay bound together.</p>
+        <p class="pull" style="border-color:var(--good)">Local repair in milliseconds, global optimisation in seconds.</p>
+      </div>
+    </div>
+
+    <div class="scen">
+      <div class="sc rv"><h3>Low latency</h3><p>The teleprotection takes the path with the lowest measured delay, not the fewest hops.</p></div>
+      <div class="sc rv d1"><h3>1+1 disjoint</h3><p>Two paths that share no link, so that a single failure cannot take down both.</p></div>
+      <div class="sc rv d2"><h3>Symmetry</h3><p>Forward and return follow the same route, so delay is the same both ways, as protection relays expect.</p></div>
+      <div class="sc rv d3"><h3>Failure and re-optimisation</h3><p>Cut a link: TI-LFA saves the traffic, then the PCE recomputes and moves the LSP to the new best path.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═════════ 07 GUIDE ═════════ -->
+<section class="ch paper" id="guide" aria-labelledby="gd-t">
+  <div class="wrap">
+    <div class="ch-head rv">
+      <div class="ch-num">07</div>
+      <div>
+        <div class="eyebrow">User guide · from zero to a running lab</div>
+        <h2 id="gd-t">Your turn. <b>Start the lab in four steps.</b></h2>
+        <p class="sub">Two scripts do everything. <code>lab.sh</code> starts the network, which takes minutes. <code>start-all.sh</code> starts the web applications, which takes seconds. Run them from the repository root, on the machine (or devcontainer) where containerlab runs.</p>
+      </div>
+    </div>
+
+    <div class="two">
+      <div class="steps rv">
+        <div class="step">
+          <h3>Check the requirements</h3>
+          <p>The Nokia SR-SIM image is not part of the project. Load it, with exactly the name and tag <code>localhost/nokia/srsim:25.10.R1</code>, and copy the licence to <code>SMART-GRID-DEMO/license.txt</code>. Plan for plenty of memory: containerlab asks for 4 GB per SR-SIM router.</p>
+          <div class="cmd"><button class="copy">Copy</button>docker load -i srsim-25.10.R1.tar
+docker images | grep srsim     <span class="c"># must show 25.10.R1</span></div>
+        </div>
+        <div class="step">
+          <h3>Start the network</h3>
+          <p>Choose <em>Standard lab</em>, <em>Lab with PCE</em> or <em>Lab with PCE + L2 services</em>. Each option opens a description page first; confirm with <kbd>→</kbd> and <kbd>Enter</kbd>. Routers need a few minutes to boot.</p>
+          <div class="cmd"><button class="copy">Copy</button>./lab.sh</div>
+        </div>
+        <div class="step">
+          <h3>Start the web applications</h3>
+          <p>The first time, the script asks which address to publish on and saves it in <code>.env</code>. Keep the terminal open: <kbd>Ctrl</kbd>+<kbd>C</kbd> stops the services, and the agent restores the network first.</p>
+          <div class="cmd"><button class="copy">Copy</button>bash start-all.sh</div>
+        </div>
+        <div class="step">
+          <h3>Check, then explore</h3>
+          <p>Routers, dashboard, GOOSE, PCEP sessions and L2 services in one report. Then open the Home and follow the suggested path: theory, network, failure, create.</p>
+          <div class="cmd"><button class="copy">Copy</button>./lab.sh status</div>
+        </div>
+      </div>
+
+      <div class="rv d1">
+        <table aria-label="Addresses">
+          <thead><tr><th>What</th><th>Where</th></tr></thead>
+          <tbody>
+            <tr><td>Project Home</td><td><a href="/home.en.html">:3100/</a></td></tr>
+            <tr><td>Agentic IP Lab</td><td><a href="/lab">:3100/lab</a></td></tr>
+            <tr><td>Smart Grid Dashboard</td><td><a data-dash="" href="#">:3000/</a></td></tr>
+            <tr><td>PCE and LSPs</td><td><a data-dash="pce.html" href="#">:3000/pce.html</a></td></tr>
+            <tr><td>L2 services</td><td><a data-dash="services.html" href="#">:3000/services.html</a></td></tr>
+            <tr><td>Grafana</td><td><a data-port="3001" href="#">:3001</a></td></tr>
+            <tr><td>Prometheus</td><td><a data-port="9090" href="#">:9090</a></td></tr>
+          </tbody>
+        </table>
+        <div class="callout">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 21h20z"/><path d="M12 10v5M12 18v.5"/></svg>
+          <p>The web servers have no authentication, and the dashboard can change the routers' configuration. On a shared network, publish them only on <code>127.0.0.1</code> or protect ports 3000 and 3100 with a firewall.</p>
+        </div>
+      </div>
+    </div>
+
+    <h3 class="eyebrow rv" style="margin:72px 0 8px">Troubleshooting · the questions people actually ask</h3>
+    <div class="faq rv">
+      <details><summary>The routers boot with an empty configuration</summary><div class="a">
+        <p>Look at the router log: <code>docker logs dc1 | grep -i "load failed"</code>. If it says <em>Configuration load failed</em>, the SR OS version does not match the configuration. The project is written for <strong>25.10.R1</strong>: an older image renamed to 25.10.R1 boots, but rejects commands it does not know and falls back to the factory configuration.</p>
+      </div></details>
+      <details><summary>“Failed to pull image localhost/nokia/srsim… connection refused”</summary><div class="a">
+        <p>The SR-SIM image is not in the Docker that containerlab uses, so Docker tries to download it from a registry at <code>localhost</code>. Load it with <code>docker load</code> <strong>in the same environment where containerlab runs</strong>. In a devcontainer that is the devcontainer's own Docker, not the host's.</p>
+      </div></details>
+      <details><summary>“Minimum available memory requirement of 4 GB”</summary><div class="a">
+        <p>containerlab checks free memory before starting each SR-SIM router. With seven routers the full lab needs a lot of RAM. Close other containers, raise the memory limit of your Docker VM (OrbStack, Docker Desktop) or use a larger host.</p>
+      </div></details>
+      <details><summary>The dashboard is up but shows no GOOSE, no PCEP, “ACCESS1-1 unreachable”</summary><div class="a">
+        <p>The dashboard backend must run where it can reach the lab's management network (<code>192.168.30.0/24</code>), the pce-bridge and <code>docker exec</code>. In other words, on the host or devcontainer where containerlab runs. A second copy started on your laptop takes port 3000 and sees nothing. Stop it, and reach the real one through port forwarding.</p>
+        <p>Right after a start-up the alerts are normal: wait a couple of minutes for gNMI to answer, then reload the page.</p>
+      </div></details>
+      <details><summary>GOOSE is not up between RTU1 and RTU2</summary><div class="a">
+        <p>Run <code>./lab.sh fix</code>. It checks RTU1, RTU2 and SCADA, reinstalls <code>python3</code> if the package download failed at deploy time, and restarts only the missing daemons.</p>
+      </div></details>
+      <details><summary>I changed a router by hand and lost the change</summary><div class="a">
+        <p>Switching lab type recreates the routers from their startup configurations. Changes not saved with <code>admin save</code> are lost. To keep a change permanently, save it on the router and in <code>SMART-GRID-DEMO/saved-configs/</code>.</p>
+      </div></details>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<!-- ═════════ FINALE ═════════ -->
+<section class="finale" aria-labelledby="fin-t">
+  <div class="glow a" style="top:auto;bottom:-360px;right:auto;left:30%"></div>
+  <div class="wrap" style="position:relative">
+    <div class="eyebrow" style="color:var(--night-ink-2)">What's next is up to you</div>
+    <h2 id="fin-t">Break the network. <b>Watch it heal.</b></h2>
+    <p>Cut a fibre, add jitter, design a disjoint service. Every experiment teaches something about how the grid of the future will be protected.</p>
+    <div class="cta">
+      <a class="btn" href="/home.en.html">Go to the project Home</a>
+      <a class="btn alt" href="/lab">Cause a failure in the Agentic IP Lab</a>
+    </div>
+    <footer>Smart Grid over IP/MPLS · teaching laboratory · Nokia SR OS · containerlab · Pola PCE · IEC 61850 GOOSE<br><br>Full technical reference: <code>README.md</code> and <code>docs/pce/README.md</code> in the repository.</footer>
+  </div>
+</section>
+
+<script>
+(function(){
+  'use strict';
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ── links to the dashboard (port 3000) and other services ── */
+  var base = location.protocol + '//' + location.hostname;
+  document.querySelectorAll('[data-dash]').forEach(function(a){ a.href = base + ':3000/' + a.getAttribute('data-dash'); });
+  document.querySelectorAll('[data-port]').forEach(function(a){ a.href = base + ':' + a.getAttribute('data-port') + '/'; });
+
+  /* ── top bar: solid on scroll, progress, active chapter ── */
+  var bar = document.getElementById('bar'), prog = document.getElementById('progress');
+  var navLinks = Array.prototype.slice.call(document.querySelectorAll('.bar nav a'));
+  var chapters = navLinks.map(function(a){ return document.querySelector(a.getAttribute('href')); });
+  function onScroll(){
+    var y = window.scrollY, h = document.documentElement.scrollHeight - innerHeight;
+    bar.classList.toggle('solid', y > innerHeight * 0.85);
+    prog.style.width = (h > 0 ? (y / h) * 100 : 0) + '%';
+    var cur = -1;
+    chapters.forEach(function(c, i){ if (c && c.getBoundingClientRect().top < 140) cur = i; });
+    navLinks.forEach(function(a, i){ a.classList.toggle('on', i === cur); if (i === cur) a.setAttribute('aria-current','true'); else a.removeAttribute('aria-current'); });
+    // timeline fill
+    var tl = document.getElementById('tline'), fill = document.getElementById('tfill');
+    if (tl){ var r = tl.getBoundingClientRect(); var p = Math.min(1, Math.max(0, (innerHeight * 0.6 - r.top) / r.height)); fill.style.height = (p * (r.height - 12)) + 'px'; }
+  }
+  addEventListener('scroll', onScroll, { passive: true }); onScroll();
+
+  /* ── reveal on scroll ── */
+  var rv = document.querySelectorAll('.rv, .ev');
+  if ('IntersectionObserver' in window && !reduce){
+    var io = new IntersectionObserver(function(es){ es.forEach(function(e){ if (e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); } }); }, { rootMargin: '0px 0px -12% 0px' });
+    rv.forEach(function(el){ io.observe(el); });
+  } else rv.forEach(function(el){ el.classList.add('in'); });
+
+  /* ── counters in the hero ── */
+  if (!reduce) document.querySelectorAll('[data-count]').forEach(function(el){
+    var to = +el.getAttribute('data-count'), t0 = null;
+    function step(t){ if (!t0) t0 = t; var p = Math.min(1, (t - t0) / 1400); el.textContent = Math.round(to * (1 - Math.pow(1 - p, 3))); if (p < 1) requestAnimationFrame(step); }
+    el.textContent = '0'; requestAnimationFrame(step);
+  });
+
+  /* ── copy buttons ── */
+  document.querySelectorAll('.copy').forEach(function(b){
+    b.addEventListener('click', function(){
+      var txt = b.parentNode.textContent.replace(/^Copy|^Copied/, '').replace(/\s+#.*$/gm, '').trim();
+      (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function(){ b.textContent = 'Copied'; setTimeout(function(){ b.textContent = 'Copy'; }, 1500); }, function(){ b.textContent = 'Select & copy'; });
+    });
+  });
+
+  /* ── 01 · delay widget ── */
+  var dl = document.getElementById('dl'), jt = document.getElementById('jt');
+  var RELAY = 15, BREAKER = 40, BUDGET = 10;
+  function delay(){
+    var d = +dl.value, j = +jt.value, net = d + j, tot = RELAY + net + BREAKER, max = RELAY + 60 + BREAKER;
+    document.getElementById('dlVal').textContent = d + ' ms';
+    document.getElementById('jtVal').textContent = j + ' ms';
+    document.getElementById('seg1').style.flexBasis = (RELAY / max * 100) + '%';
+    document.getElementById('seg2').style.flexBasis = (net / max * 100) + '%';
+    document.getElementById('seg3').style.flexBasis = (BREAKER / max * 100) + '%';
+    document.getElementById('seg2').textContent = net >= 6 ? net + ' ms' : '';
+    var ok = net <= BUDGET, v = document.getElementById('dlVerdict'), tag = document.getElementById('dlTag');
+    v.className = 'verdict' + (ok ? '' : ' bad');
+    v.textContent = ok
+      ? 'Fault cleared after ' + tot + ' ms. The command arrived within the ' + BUDGET + ' ms budget: the far end trips in time.'
+      : 'Fault cleared after ' + tot + ' ms. The command took ' + net + ' ms, over the ' + BUDGET + ' ms budget: equipment stays exposed longer and the protection scheme may fall back to slower stages.';
+    tag.className = 'tag ' + (ok ? 'ok' : 'ko'); tag.textContent = ok ? 'within budget' : 'over budget';
+  }
+  dl.addEventListener('input', delay); jt.addEventListener('input', delay); delay();
+
+  /* ── 02 · interactive topology ── */
+  var NS = 'http://www.w3.org/2000/svg';
+  var N = {
+    SCADA:      { x: 450, y: 40,  w: 96,  host: true, title: 'SCADA', kind: 'host', role: 'SCADA master (IEC 60870-5-104 client) with primary/backup failover', dl: [['Mgmt','192.168.30.50'],['Primary','eth2 → dc2 · 192.168.200.1/29'],['Backup','eth1 → dc1'],['Daemon','scada_server.py']] },
+    dc1:        { x: 250, y: 130, w: 96, title: 'dc1', kind: 'router · core', role: 'Core / data centre router and SCADA VPRN gateway', dl: [['System IP','10.0.0.1'],['Node-SID','20001'],['Mgmt','192.168.30.2'],['Services','VPRN 200 (SCADA)']] },
+    dc2:        { x: 650, y: 130, w: 96, title: 'dc2', kind: 'router · core', role: 'Core / data centre router, primary SCADA gateway', dl: [['System IP','10.0.0.2'],['Node-SID','20002'],['Mgmt','192.168.30.3'],['Services','VPRN 200 (SCADA)']] },
+    'SR1-ACC1': { x: 250, y: 270, w: 140, title: 'Aggregation-1', kind: 'router · aggregation', role: 'Aggregation router, west side', dl: [['Router name','SR1-ACC1'],['System IP','100.0.0.1'],['Node-SID','20003'],['Mgmt','192.168.30.4']] },
+    'SR1-ACC2': { x: 650, y: 270, w: 140, title: 'Aggregation-2', kind: 'router · aggregation', role: 'Aggregation router, east side. Its node-SID was added on 1 Dec 2026, during PCE phase 0.', dl: [['Router name','SR1-ACC2'],['System IP','100.0.0.2'],['Node-SID','20004'],['Mgmt','192.168.30.5']] },
+    'ACCESS1-1':{ x: 170, y: 410, w: 124, title: 'ACCESS1-1', kind: 'router · access', role: 'Access router of substation A: RTU1, teleprotection VPLS 100 and SCADA VPRN 200', dl: [['System IP','100.10.0.1'],['Node-SID','20010'],['Mgmt','192.168.30.11'],['Services','VPLS 100 · VPRN 200']] },
+    'ACCESS1-2':{ x: 450, y: 410, w: 124, title: 'ACCESS1-2', kind: 'router · access', role: 'Access router in transit on the normal teleprotection path', dl: [['System IP','100.10.0.2'],['Node-SID','20011'],['Mgmt','192.168.30.12']] },
+    'ACCESS1-3':{ x: 730, y: 410, w: 124, title: 'ACCESS1-3', kind: 'router · access', role: 'Access router of substation B: RTU2 and teleprotection VPLS 100', dl: [['System IP','100.10.0.3'],['Node-SID','20013'],['Mgmt','192.168.30.13'],['Services','VPLS 100']] },
+    RTU1:       { x: 170, y: 515, w: 80, host: true, title: 'RTU1', kind: 'host · substation A', role: 'Remote terminal unit: GOOSE teleprotection daemon and IEC 104 responder', dl: [['Teleprotection','eth1 · 192.168.100.3/24'],['SCADA','eth2 · 192.168.200.20/29'],['Mgmt','192.168.30.6'],['Daemons','tpt-daemon.py · rtu_responder.py']] },
+    RTU2:       { x: 730, y: 515, w: 80, host: true, title: 'RTU2', kind: 'host · substation B', role: 'Remote terminal unit: GOOSE peer of RTU1 (intertripping)', dl: [['Teleprotection','eth1 · 192.168.100.4/24'],['Mgmt','192.168.30.7'],['Daemons','tpt-daemon.py · rtu_responder.py']] }
+  };
+  var L = [
+    { id:'L1', a:'dc1', b:'SR1-ACC1', net:'192.168.10.0/29' },
+    { id:'L2', a:'dc2', b:'SR1-ACC2', net:'192.168.20.0/29' },
+    { id:'L3', a:'ACCESS1-1', b:'ACCESS1-2', net:'192.168.70.0/29' },
+    { id:'L4', a:'ACCESS1-2', b:'ACCESS1-3', net:'192.168.80.0/29' },
+    { id:'L5', a:'SR1-ACC1', b:'ACCESS1-1', net:'192.168.50.0/29' },
+    { id:'L6', a:'SR1-ACC2', b:'ACCESS1-3', net:'192.168.60.0/29' },
+    { id:'L7', a:'SR1-ACC1', b:'SR1-ACC2', net:'192.168.10.24/29' },
+    { id:'L8', a:'dc1', b:'dc2', net:'172.10.0.0/29' }
+  ];
+  var X = [ { a:'RTU1', b:'ACCESS1-1' }, { a:'RTU2', b:'ACCESS1-3' }, { a:'SCADA', b:'dc2', mg:1 }, { a:'SCADA', b:'dc1', mg:1 } ];
+  var gL = document.getElementById('links'), gN = document.getElementById('nodes');
+  function el(n, at){ var e = document.createElementNS(NS, n); for (var k in at) e.setAttribute(k, at[k]); return e; }
+  L.concat(X).forEach(function(l){
+    var A = N[l.a], B = N[l.b], g = el('g', l.id ? { class: 'lnk', tabindex: '0', role: 'button', 'aria-label': 'Link ' + l.id + ' between ' + N[l.a].title + ' and ' + N[l.b].title } : {});
+    if (l.id) g.appendChild(el('line', { class: 'hit', x1: A.x, y1: A.y, x2: B.x, y2: B.y }));
+    var ln = el('line', { class: 'ln' + (l.mg ? ' mgmt' : ''), x1: A.x, y1: A.y, x2: B.x, y2: B.y });
+    g.appendChild(ln); l.el = ln;
+    if (l.id){
+      var t = el('text', { class: 'lbl', x: (A.x + B.x) / 2 + 8, y: (A.y + B.y) / 2 - 8 }); t.textContent = l.id; g.appendChild(t);
+      g.addEventListener('click', function(){ showLink(l); });
+      g.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); showLink(l); } });
+    }
+    gL.appendChild(g);
+  });
+  Object.keys(N).forEach(function(k){
+    var n = N[k], g = el('g', { class: 'node' + (n.host ? ' host' : ''), tabindex: '0', role: 'button', 'aria-label': n.title + ', ' + n.kind });
+    g.appendChild(el('rect', { x: n.x - n.w / 2, y: n.y - 17, width: n.w, height: 34, rx: 4 }));
+    var t = el('text', { x: n.x, y: n.y + 5, 'text-anchor': 'middle' }); t.textContent = n.title; g.appendChild(t);
+    g.addEventListener('click', function(){ showNode(k); });
+    g.addEventListener('keydown', function(e){ if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); showNode(k); } });
+    n.g = g; gN.appendChild(g);
+  });
+  var info = document.getElementById('info'), infoKind = document.getElementById('infoKind');
+  function esc(s){ return String(s).replace(/[&<>"]/g, function(c){ return { '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]; }); }
+  function showNode(k){
+    var n = N[k];
+    Object.keys(N).forEach(function(x){ N[x].g.classList.toggle('sel', x === k); });
+    infoKind.textContent = n.kind;
+    info.innerHTML = '<div class="eyebrow">' + esc(n.kind) + '</div><h3>' + esc(n.title) + '</h3><p style="color:var(--night-ink-2)">' + esc(n.role) + '</p><dl>' +
+      n.dl.map(function(d){ return '<dt>' + esc(d[0]) + '</dt><dd class="mono">' + esc(d[1]) + '</dd>'; }).join('') + '</dl>';
+  }
+  function showLink(l){
+    Object.keys(N).forEach(function(x){ N[x].g.classList.remove('sel'); });
+    infoKind.textContent = 'link';
+    var onPath = pathLinks().indexOf(l.id) >= 0;
+    info.innerHTML = '<div class="eyebrow">link · IS-IS metric 10</div><h3>' + l.id + '</h3><p style="color:var(--night-ink-2)">' + esc(N[l.a].title) + ' ↔ ' + esc(N[l.b].title) + '</p><dl><dt>Subnet</dt><dd class="mono">' + l.net + '</dd><dt>State</dt><dd>' + (cut[l.id] ? '<span class="tag ko">cut</span>' : '<span class="tag ok">up</span>') + '</dd><dt>Teleprotection</dt><dd>' + (onPath ? 'on the current GOOSE path' : 'not used now') + '</dd></dl>';
+  }
+  showNode('ACCESS1-1');
+
+  // teleprotection path and failures
+  var cut = {};
+  var PRIMARY = { nodes: ['RTU1','ACCESS1-1','ACCESS1-2','ACCESS1-3','RTU2'], links: ['L3','L4'], ms: '1.2' };
+  var ALT     = { nodes: ['RTU1','ACCESS1-1','SR1-ACC1','SR1-ACC2','ACCESS1-3','RTU2'], links: ['L5','L7','L6'], ms: '1.3' };
+  function current(){
+    if (!cut.L3 && !cut.L4) return PRIMARY;
+    if (!cut.L5 && !cut.L7 && !cut.L6) return ALT;
+    return null;
+  }
+  function pathLinks(){ var p = current(); return p ? p.links : []; }
+  function paint(){
+    var p = current();
+    L.forEach(function(l){ l.el.setAttribute('class', 'ln' + (cut[l.id] ? ' cut' : (p && p.links.indexOf(l.id) >= 0 ? ' path' : ''))); });
+    X.forEach(function(x){ if (!x.mg) x.el.setAttribute('class', 'ln' + (p ? ' path' : '')); });
+    var tag = document.getElementById('pathTag'), st = document.getElementById('cutStatus');
+    if (p){ tag.className = 'tag ok'; tag.textContent = 'path: ' + p.links.join(' → '); }
+    else { tag.className = 'tag ko'; tag.textContent = 'no path'; }
+    var n = Object.keys(cut).filter(function(k){ return cut[k]; });
+    if (!n.length) st.innerHTML = 'Normal path <b>ACCESS1-1 → ACCESS1-2 → ACCESS1-3</b> (L3, L4), delay <b>1.2 ms</b>. GOOSE heartbeat every 1000 ms.';
+    else if (p === ALT) st.innerHTML = '<b>' + n.join(', ') + ' cut.</b> TI-LFA moves the traffic to the backup in <b>~35 ms</b>, then the LSP settles on L5 → L7 → L6 via Aggregation-1 and Aggregation-2: <b>1.3 ms</b>. GOOSE never misses a heartbeat.';
+    else if (p === PRIMARY) st.innerHTML = '<b>' + n.join(', ') + ' cut</b>, but the teleprotection path is untouched: GOOSE keeps flowing on L3 → L4.';
+    else st.innerHTML = '<b>' + n.join(', ') + ' cut: both paths are broken.</b> RTU1 and RTU2 lose each other. The dashboard raises <b>GOOSE comm-loss</b>, and in the Agentic IP Lab the agent escalates.';
+    if (info.querySelector('h3') && /^L\d$/.test(info.querySelector('h3').textContent)) showLink(L.filter(function(l){ return l.id === info.querySelector('h3').textContent; })[0]);
+  }
+  var cb = document.getElementById('cutBtns');
+  ['L3','L4','L5','L7'].forEach(function(id){
+    var b = document.createElement('button'); b.className = 'chip'; b.type = 'button'; b.setAttribute('aria-pressed', 'false'); b.textContent = 'Cut ' + id;
+    b.addEventListener('click', function(){ cut[id] = !cut[id]; b.setAttribute('aria-pressed', String(!!cut[id])); b.textContent = (cut[id] ? 'Repair ' : 'Cut ') + id; paint(); });
+    cb.appendChild(b);
+  });
+  paint();
+
+  // moving GOOSE packet
+  var pkt = document.getElementById('pkt'), t0 = null;
+  function along(nodes, f){
+    var pts = nodes.map(function(k){ return [N[k].x, N[k].y]; }), seg = [], tot = 0;
+    for (var i = 1; i < pts.length; i++){ var d = Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]); seg.push(d); tot += d; }
+    var s = f * tot;
+    for (i = 0; i < seg.length; i++){ if (s <= seg[i]){ var r = s / seg[i]; return [pts[i][0] + (pts[i+1][0] - pts[i][0]) * r, pts[i][1] + (pts[i+1][1] - pts[i][1]) * r]; } s -= seg[i]; }
+    return pts[pts.length - 1];
+  }
+  function anim(t){
+    if (!t0) t0 = t;
+    var p = current();
+    if (!p){ pkt.style.display = 'none'; }
+    else { pkt.style.display = ''; var f = ((t - t0) % 2600) / 2600, xy = along(p.nodes, f); pkt.setAttribute('cx', xy[0]); pkt.setAttribute('cy', xy[1]); }
+    requestAnimationFrame(anim);
+  }
+  if (!reduce) requestAnimationFrame(anim); else pkt.style.display = 'none';
+
+  /* ── 05 · control loop ── */
+  var STEPS = [
+    { k:'Intent', s:'01', h:'Intent: what must stay true', p:'The intent is written down, not implied: the teleprotection between RTU1 and RTU2 must stay up, with low delay and jitter, and SCADA must keep reaching RTU1.',
+      t:'<span class="c"># service intent</span>\n<span class="p">S-TP</span>    teleprotection  RTU1 ↔ RTU2  VPLS 100\n        max delay  · low jitter · always up\n<span class="p">S-SCADA</span> IEC 104  SCADA ↔ RTU1  VPRN 200' },
+    { k:'Observe', s:'02', h:'Observe: something broke', p:'Telemetry from the routers shows L4 down. The alarm centre shows the cascade a single fibre cut produces: port down, IS-IS adjacency lost, LSP path change.',
+      t:'<span class="y">ALARM</span>  port 1/1/c2/1 ACCESS1-2  oper-down\n<span class="y">ALARM</span>  IS-IS adjacency ACCESS1-2 ↔ ACCESS1-3 lost\n<span class="y">EVENT</span>  LSP to-ACCESS1-3 path changed\n<span class="c"># GOOSE heartbeat: still arriving</span>' },
+    { k:'Decide', s:'03', h:'Decide: twin first, guardrails always', p:'The agent tries its options on a digital twin of the network before touching anything. Guardrails reject actions that would break another service. Depending on the autonomy level, a human approves.',
+      t:'<span class="c"># digital twin</span>\noption A  wait: TI-LFA already rerouted   <span class="g">intent OK</span>\noption B  force standby LSP path        <span class="g">intent OK</span>\n<span class="c"># guardrails</span>  no impact on S-SCADA     <span class="g">pass</span>\n<span class="p">decision</span>  B, approval requested' },
+    { k:'Act', s:'04', h:'Act: a minimal, reversible change', p:'The change goes to the real routers in one atomic request, and only the deviation from the baseline is written. Every command appears in the “Real lab” tab.',
+      t:'<span class="c"># gNMI set, atomic</span>\nACCESS1-1  sr-te-lsp to-ACCESS1-3  primary  admin-state disable\nACCESS1-3  sr-te-lsp TO-ACCESS1-1  primary  admin-state disable\n<span class="g">applied</span>  2 routers' },
+    { k:'Verify', s:'05', h:'Verify, then roll back when it is repaired', p:'The agent checks the result on the routers, not on its model: the real LSP path, the GOOSE peer heartbeat. When L4 is repaired, it undoes its own change, again through the twin, the guardrails and approval.',
+      t:'LSP path read from router  L5 → L7 → L6   <span class="g">OK</span>\nGOOSE peer_alive RTU1/RTU2             <span class="g">true</span>\n<span class="c"># later: L4 repaired</span>\n<span class="p">incident</span> “Restore”  primary LSP re-enabled  <span class="g">done</span>' }
+  ];
+  var loop = document.getElementById('loop'), out = document.getElementById('loopOut'), cur = 0, timer = null;
+  STEPS.forEach(function(s, i){
+    var b = document.createElement('button'); b.setAttribute('role', 'tab'); b.id = 'lp' + i; b.setAttribute('aria-controls', 'loopOut');
+    b.innerHTML = '<span>' + s.s + '</span><b>' + s.k + '</b><i class="bar-t"></i>';
+    b.addEventListener('click', function(){ stop(); go(i); });
+    b.addEventListener('keydown', function(e){ if (e.key === 'ArrowRight' || e.key === 'ArrowLeft'){ e.preventDefault(); stop(); var n = (cur + (e.key === 'ArrowRight' ? 1 : STEPS.length - 1)) % STEPS.length; go(n); loop.children[n].focus(); } });
+    loop.appendChild(b);
+  });
+  function go(i){
+    cur = i;
+    Array.prototype.forEach.call(loop.children, function(b, j){ b.setAttribute('aria-selected', String(j === i)); b.tabIndex = j === i ? 0 : -1; b.querySelector('.bar-t').style.width = '0'; });
+    out.setAttribute('aria-labelledby', 'lp' + i);
+    var s = STEPS[i];
+    out.innerHTML = '<div><h3>' + s.h + '</h3><p>' + s.p + '</p></div><div class="term">' + s.t + '</div>';
+  }
+  var playBtn = document.getElementById('loopPlay'), raf = null, ts = null, DUR = 4200;
+  function tick(t){
+    if (!ts) ts = t;
+    var f = (t - ts) / DUR; loop.children[cur].querySelector('.bar-t').style.width = Math.min(100, f * 100) + '%';
+    if (f >= 1){ ts = t; go((cur + 1) % STEPS.length); }
+    raf = requestAnimationFrame(tick);
+  }
+  function play(){ playBtn.setAttribute('aria-pressed', 'true'); playBtn.textContent = '❚❚ Pause'; ts = null; raf = requestAnimationFrame(tick); timer = 1; }
+  function stop(){ if (raf) cancelAnimationFrame(raf); raf = null; timer = null; playBtn.setAttribute('aria-pressed', 'false'); playBtn.textContent = '▶ Play the loop'; }
+  playBtn.addEventListener('click', function(){ timer ? stop() : play(); });
+  playBtn.style.background = 'transparent';
+  go(0);
+})();
+</script>
+</body>
+</html>
