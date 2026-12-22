@@ -1,0 +1,30 @@
+{
+  "nome": "RTU1",
+  "rete": "ACCESS1-1 · 192.168.200.20",
+  "porte_scada_tcp": [2404],
+  "carico": "lampada condivisa (ramo A)",
+  "indirizzo": "0.0.0.0",
+  "porta": 502,
+  "seriale": "/dev/ttyUSB0",
+  "baud": 19200,
+  "ied": [
+    1,
+    3
+  ],
+  "periodo_s": 0.5,
+  "timeout_risposta_s": 0.3,
+  "file_stato": "/run/rtu/stato.json",
+  "display": {
+    "pagine": [
+      "stato",
+      "schema",
+      "immagine"
+    ],
+    "periodo_pagina_s": 60,
+    "immagine": "/opt/rtu/immagini/banco.png",
+    "didascalia": "Lab Smart Grid su IP/MPLS",
+    "intervallo_minimo_s": 3,
+    "parziali_prima_del_completo": 30,
+    "ruota_180": false
+  }
+}

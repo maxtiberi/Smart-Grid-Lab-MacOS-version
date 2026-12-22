@@ -1,0 +1,60 @@
+# =====================================================================
+# RTU fisiche (UNO Q) collegate al lab che gira sul Mac con OrbStack.
+#
+# OrbStack non porta una porta fisica del Mac dentro la VM, quindi niente
+# macvlan. Ogni RTU arriva al suo router con un tunnel VXLAN:
+#
+#   UNO Q vx-lab (10.50.1.10) --UDP 14789--> Mac 192.168.77.1:14789
+#     --porta pubblicata da OrbStack--> container ponte-a:14789
+#     --bridge br0--> eth1 --> pe1:1/1/c3/1 (10.50.1.1)
+#
+# Per la RTU non cambia nulla: vede pe1 come gateway sulla stessa rete /24.
+# Lato UNO Q: deploy/tunnel-rtu.sh (servizio rtu-tunnel).
+# Lato Mac: l'adattatore USB-C Ethernet con IP manuale 192.168.77.1/24.
+# Senza cavo il tunnel passa dal Wi-Fi di casa: remote = IP Wi-Fi della UNO Q
+# qui sotto, e sulla UNO Q PORTA_FISICA=wlan0, IP_FISICO=, IP_MAC=<IP Wi-Fi del Mac>.
+#
+# Sostituisce i nodi rtu-a / rtu-b emulati di smartgrid-rtu.clab.yml:
+# unisci al lab questi nodi al posto di quelli. Lo scada resta uguale.
+# =====================================================================
+name: smartgrid-rtu-mac
+
+topology:
+  nodes:
+    ponte-a:
+      kind: linux
+      image: python:3.12-alpine
+      ports:
+        - "14789:14789/udp"              # RTU A -> Mac -> ponte-a
+      cmd: sleep infinity
+      exec:
+        - apk add --no-cache iproute2
+        # VNI 50; remote = la RTU A sulla rete dell'adattatore del Mac.
+        # Senza cavo, via Wi-Fi: metti qui l'IP Wi-Fi della UNO Q (es. 192.168.1.86)
+        - ip link add vx-rtu type vxlan id 50 remote 192.168.77.10 dstport 14789 dev eth0
+        - ip link add br0 type bridge
+        - ip link set vx-rtu master br0
+        - ip link set eth1 master br0
+        - ip link set vx-rtu up
+        - ip link set eth1 up
+        - ip link set br0 up
+
+    ponte-b:
+      kind: linux
+      image: python:3.12-alpine
+      ports:
+        - "14790:14790/udp"              # RTU B -> Mac -> ponte-b
+      cmd: sleep infinity
+      exec:
+        - apk add --no-cache iproute2
+        - ip link add vx-rtu type vxlan id 51 remote 192.168.77.11 dstport 14790 dev eth0
+        - ip link add br0 type bridge
+        - ip link set vx-rtu master br0
+        - ip link set eth1 master br0
+        - ip link set vx-rtu up
+        - ip link set eth1 up
+        - ip link set br0 up
+
+  links:
+    - endpoints: ["ponte-a:eth1", "pe1:1/1/c3/1"]
+    - endpoints: ["ponte-b:eth1", "pe2:1/1/c3/1"]

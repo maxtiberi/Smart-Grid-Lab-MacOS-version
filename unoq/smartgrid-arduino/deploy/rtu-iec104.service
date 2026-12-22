@@ -1,0 +1,16 @@
+# RTU IEC 60870-5-104 per lo SCADA del lab (rtu_responder.py di scada-simulator),
+# in ascolto su 192.168.200.20:2404 dentro il tunnel. Lo installa installa-unoq.sh.
+[Unit]
+Description=RTU IEC 104 per lo SCADA del lab Smart-Grid
+After=rtu-tunnel.service
+Requires=rtu-tunnel.service
+
+[Service]
+Environment=RTU_BIND=192.168.200.20 PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/rtu/iec104/rtu_responder.py
+WorkingDirectory=/opt/rtu/iec104
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

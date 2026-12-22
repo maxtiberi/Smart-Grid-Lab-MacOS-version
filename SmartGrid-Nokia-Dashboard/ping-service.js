@@ -1362,6 +1362,28 @@ const server = http.createServer(async (req, res) => {
         return; // response sent by child event handlers
     }
     // ── IEC 60870-5-104 SCADA status ────────────────────────────────────────────
+    // GET /api/rtu1/mode — is the SCADA channel of RTU1 served by the physical Arduino UNO Q?
+    // "fisica" when RTU1 has the br-uno bridge (unoq/unoq.sh su), else "virtuale".
+    // "configured" is RTU1_MODE from the project .env (./lab.sh rtu fisica|virtuale).
+    else if (parsedUrl.pathname === '/api/rtu1/mode' && req.method === 'GET') {
+        const now = Date.now();
+        if (!global.__rtu1Mode || now - global.__rtu1Mode.ts > 5000) {
+            const live = await new Promise(resolve => {
+                const proc = spawn('docker', ['exec', 'RTU1', 'ip', 'link', 'show', 'br-uno']);
+                proc.on('error', () => resolve(null));
+                proc.on('close', code => resolve(code === 0));
+            });
+            let configured = 'virtuale';
+            try {
+                const env = fs.readFileSync(path.join(__dirname, '..', '.env'), 'utf8');
+                const m = env.match(/^\s*RTU1_MODE\s*=\s*["']?(\w+)/m);
+                if (m && m[1] === 'fisica') configured = 'fisica';
+            } catch (e) { /* no .env */ }
+            global.__rtu1Mode = { ts: now, data: { mode: live ? 'fisica' : 'virtuale', configured, detected: live !== null } };
+        }
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(global.__rtu1Mode.data));
+    }
     // GET /api/scada/status
     // Reads the tail of /tmp/scada.log from the SCADA container and parses it into
     // structured state: session up/down, active interface, last M_ME_TF_1 measurement.

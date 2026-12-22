@@ -1,0 +1,16 @@
+# RTU IEC 104 con quadro simulato (Modulino Pixels + OLED). Lo installa installa-quadro.sh.
+# Ascolta su tutte le interfacce: tunnel del lab (192.168.200.x) e Wi-Fi di casa.
+[Unit]
+Description=RTU IEC 104 con quadro simulato
+After=network-online.target rtu-tunnel.service arduino-router.service
+Wants=network-online.target
+
+[Service]
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/usr/bin/python3 /opt/rtu/rtu_quadro.py --config /opt/rtu/rtu.json
+WorkingDirectory=/opt/rtu
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

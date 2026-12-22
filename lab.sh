@@ -9,6 +9,8 @@
 #   ./lab.sh status             lab status
 #   ./lab.sh fix                check RTU1/RTU2/SCADA and restart missing daemons
 #   ./lab.sh stop [--yes]       stop the lab (clab-Smart-Grid/ is kept)
+#   ./lab.sh rtu [fisica|virtuale|stato]  RTU1 for the SCADA: physical Arduino UNO Q (VXLAN tunnel,
+#                               unoq/unoq.sh) or virtual (container). Saved in .env, re-applied at every start
 #
 # It reuses the project scripts: SMART-GRID-DEMO/pce/pce-up.sh (PCE), pce-down.sh (standard),
 # SmartGrid-Nokia-Dashboard/services.js (L2 services). Switching lab type RECREATES the routers: changes not
@@ -18,6 +20,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEMO="$ROOT/SMART-GRID-DEMO"
 BRIDGE="${PCE_BRIDGE_URL:-http://192.168.30.41:8090}"
 LAB_BIND="${LAB_BIND:-$(grep -E '^[[:space:]]*LAB_BIND[[:space:]]*=' "$ROOT/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"' ")}"
+RTU1_MODE="${RTU1_MODE:-$(grep -E '^[[:space:]]*RTU1_MODE[[:space:]]*=' "$ROOT/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"' ")}"
+[[ "${RTU1_MODE:-}" == fisica ]] || RTU1_MODE=virtuale   # fisica = UNO Q via unoq/unoq.sh, virtuale = container
+UNOQ="$ROOT/unoq/unoq.sh"
 case "${LAB_BIND:-}" in ""|0.0.0.0) DASH="http://localhost:3000" ;; *) DASH="http://$LAB_BIND:3000" ;; esac   # dove ascolta la dashboard (start-all.sh)
 YES=0
 for a in "$@"; do [[ "$a" == "--yes" || "$a" == "-y" ]] && YES=1; done
@@ -112,6 +117,7 @@ fix_hosts() {
     for node in RTU1 RTU2 SCADA; do
         running "$node" || { warn "$node is not running"; continue; }
         case "$node" in SCADA) need="scada_server";; *) need="tpt-daemon rtu_responder";; esac
+        [[ "$node" == RTU1 && "$RTU1_MODE" == fisica ]] && need="tpt-daemon"   # IEC 104 served by the UNO Q
         missing=""
         P="$(procs "$node")"; for pat in $need; do grep -q -- "$pat" <<<"$P" || missing="$missing $pat"; done
         if [[ -z "$missing" ]]; then ok "$node: daemons running ($need)"; continue; fi
@@ -158,6 +164,7 @@ start_variant() {   # start_variant standard|pce
     say "Starting the $(variant_label "$want") lab (a few minutes: SR-SIM routers are slow to boot)"
     bash "$script" || { err "start-up failed: see the messages above"; return 1; }
     fix_hosts "$topo"
+    apply_rtu_mode
     [[ "$want" == pce ]] && { say "PCE status"; pce_status; }
     return 0
 }
@@ -208,6 +215,48 @@ print(f"  {D}·{N} LSPs managed by the PCE: {mine}; router LSPs (left untouched)
 PY
 }
 
+# ── RTU1: physical (Arduino UNO Q) or virtual (container) ───────────────────
+set_rtu_mode() {   # save RTU1_MODE in .env
+    RTU1_MODE="$1"
+    local f="$ROOT/.env"
+    if grep -qE '^[[:space:]]*RTU1_MODE[[:space:]]*=' "$f" 2>/dev/null; then
+        sed -i.bak -E "s/^[[:space:]]*RTU1_MODE[[:space:]]*=.*/RTU1_MODE=$1/" "$f" && rm -f "$f.bak"
+    else
+        printf 'RTU1_MODE=%s\n' "$1" >> "$f"
+    fi
+}
+rtu_label() { [[ "$RTU1_MODE" == fisica ]] && echo "physical (Arduino UNO Q)" || echo "virtual (container)"; }
+apply_rtu_mode() {   # apply the saved mode to the running lab
+    running RTU1 || { warn "RTU1 is not running: RTU1 mode not applied"; return 0; }
+    say "RTU1 for the SCADA: $(rtu_label)"
+    if [[ "$RTU1_MODE" == fisica ]]; then
+        [[ -x "$UNOQ" || -f "$UNOQ" ]] || { err "missing $UNOQ"; return 1; }
+        bash "$UNOQ" su && ok "SCADA channel of RTU1 handed over to the UNO Q (tunnel + relay)" \
+            || { err "unoq.sh failed: see above"; return 1; }
+    else
+        if docker exec RTU1 ip link show br-uno >/dev/null 2>&1; then
+            bash "$UNOQ" giu && ok "RTU1 container is the SCADA RTU again"
+        else
+            ok "RTU1 container is the SCADA RTU"
+        fi
+    fi
+}
+rtu_cmd() {   # rtu_cmd fisica|virtuale|stato|toggle
+    case "${1:-stato}" in
+        fisica|physical)  set_rtu_mode fisica ;;
+        virtuale|virtual) set_rtu_mode virtuale ;;
+        toggle) [[ "$RTU1_MODE" == fisica ]] && set_rtu_mode virtuale || set_rtu_mode fisica ;;
+        stato|status)
+            say "RTU1 for the SCADA: $(rtu_label)"
+            [[ "$RTU1_MODE" == fisica && "$(variant)" != off ]] && bash "$UNOQ" stato
+            return 0 ;;
+        *) err "use: ./lab.sh rtu fisica|virtuale|stato"; return 2 ;;
+    esac
+    ok "RTU1 mode saved: $(rtu_label) (.env)"
+    if [[ "$(variant)" != off ]]; then apply_rtu_mode
+    else info "the lab is stopped: it will be applied at the next start"; fi
+}
+
 # ── status and stop ──────────────────────────────────────────────────────────
 status() {
     local v; v="$(variant)"
@@ -219,6 +268,8 @@ status() {
     local st; st="$(curl_ "$DASH/api/tpt/status")"
     if [[ -n "$st" ]] && python3 -c "import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if all((x.get('data') or x).get('peer_alive') for x in d.values()) else 1)" "$st" 2>/dev/null; then
         ok "GOOSE up between RTU1 and RTU2"; else warn "GOOSE not up (menu: «Repair RTU/SCADA»)"; fi
+    info "RTU1 for the SCADA: $(rtu_label)"
+    [[ "$RTU1_MODE" == fisica ]] && bash "$UNOQ" stato
     if [[ "$v" == pce ]]; then
         pce_status
     fi
@@ -239,6 +290,7 @@ fix_current() {
     local v; v="$(variant)"
     [[ "$v" == off ]] && { warn "the lab is stopped"; return 0; }
     fix_hosts "$([[ "$v" == pce ]] && echo network.pce.yaml || echo network.yaml)"
+    apply_rtu_mode
 }
 
 
@@ -380,7 +432,7 @@ detail_page() {   # detail_page index → 0 = go, 1 = back
 }
 
 # ── menu ─────────────────────────────────────────────────────────────────────
-ITEMS=(  "Standard lab" "Lab with PCE" "Lab with PCE + L2 services" "Apply saved L2 services" "Lab status" "Repair RTU/SCADA" "Stop the lab" "Quit")
+ITEMS=(  "Standard lab" "Lab with PCE" "Lab with PCE + L2 services" "Apply saved L2 services" "Lab status" "Repair RTU/SCADA" "Stop the lab" "RTU1: physical/virtual" "Quit")
 DESCS=(  "7 Nokia SR-SIM routers, RTUs, SCADA, telemetry, dashboard"
          "standard lab + Pola (PCE), GoBGP (BGP-LS), pce-bridge, /pce.html view"
          "lab with PCE + re-apply the L2 services of the registry (services/)"
@@ -388,13 +440,15 @@ DESCS=(  "7 Nokia SR-SIM routers, RTUs, SCADA, telemetry, dashboard"
          "routers, dashboard, GOOSE, PCEP sessions, TED, L2 services"
          "reinstall python3 and restart missing daemons"
          "containerlab destroy (clab-Smart-Grid/ is kept)"
+         ""
          "")
-ICONS=(  "▣" "◆" "◈" "⇄" "ℹ" "✚" "■" "⏻")
-COLS=(   "$G" "$M" "$BL" "$BL" "$C" "$Y" "$R" "$D")
-ACTIONS=("start_variant standard" "start_variant pce" "start_with_services" "apply_services" "status" "fix_current" "stop_lab" "quit")
+ICONS=(  "▣" "◆" "◈" "⇄" "ℹ" "✚" "■" "⇆" "⏻")
+COLS=(   "$G" "$M" "$BL" "$BL" "$C" "$Y" "$R" "$W" "$D")
+ACTIONS=("start_variant standard" "start_variant pce" "start_with_services" "apply_services" "status" "fix_current" "stop_lab" "rtu_cmd toggle" "quit")
 
 draw_menu() {   # draw_menu selected-index current-variant
     local sel="$1" v="$2" i
+    DESCS[7]="now: $(rtu_label) — Enter switches"
     printf '\033[H\033[2J'
     printf '\n  %s╔══════════════════════════════════════════════════════════╗%s\n' "$C" "$N"
     printf '  %s║%s  %s⚡ Smart-Grid IP/MPLS lab%s                                %s║%s\n' "$C" "$N" "$W" "$N" "$C" "$N"
@@ -408,7 +462,7 @@ draw_menu() {   # draw_menu selected-index current-variant
             printf '    %s%s%s %-30s  %s%s%s\n' "${COLS[$i]}" "${ICONS[$i]}" "$N" "${ITEMS[$i]}" "$D" "${DESCS[$i]}" "$N"
         fi
     done
-    printf '\n  %s↑/↓ move · Enter select · 1-8 jump · q quit%s\n' "$D" "$N"
+    printf '\n  %s↑/↓ move · Enter select · 1-9 jump · q quit%s\n' "$D" "$N"
 }
 
 run_action() {   # run_action index
@@ -429,9 +483,10 @@ menu_plain() {   # fallback without a terminal: numbered prompt
     local i c
     while true; do
         printf '\nSmart-Grid IP/MPLS lab — current state: %s\n' "$(variant_label "$(variant)")"
+        DESCS[7]="now: $(rtu_label)"
         for i in "${!ITEMS[@]}"; do printf '  %d) %s  %s\n' $((i + 1)) "${ITEMS[$i]}" "${DESCS[$i]}"; done
         read -r -p "Choice: " c || exit 0
-        [[ "$c" =~ ^[1-8]$ ]] && run_action $((c - 1)) || { [[ "$c" =~ ^[qQ]$ ]] && exit 0; echo "invalid choice"; }
+        [[ "$c" =~ ^[1-9]$ ]] && run_action $((c - 1)) || { [[ "$c" =~ ^[qQ]$ ]] && exit 0; echo "invalid choice"; }
     done
 }
 
@@ -447,7 +502,7 @@ menu() {
             up|k)     sel=$(( (sel - 1 + n) % n )) ;;
             down|j)   sel=$(( (sel + 1) % n )) ;;
             enter)    run_action "$sel" ;;
-            [1-8])    sel=$((k - 1)); draw_menu "$sel" "$v"; run_action "$sel" ;;
+            [1-9])    sel=$((k - 1)); draw_menu "$sel" "$v"; run_action "$sel" ;;
             q|Q|esc)  cursor_on; printf '\n'; exit 0 ;;
         esac
     done
@@ -462,6 +517,7 @@ case "${1:-menu}" in
     status) status ;;
     stop) stop_lab ;;
     fix) fix_current ;;
-    -h|--help|help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    rtu) rtu_cmd "${2:-stato}" ;;
+    -h|--help|help) sed -n '2,17p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) echo "unknown command: $1 (./lab.sh --help)"; exit 2 ;;
 esac

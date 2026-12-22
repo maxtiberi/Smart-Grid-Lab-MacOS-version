@@ -1,0 +1,18 @@
+# Ponte tra rtu.py e lo sketch firmware/rtu_unoq_stato (LED Modulino Pixels e OLED).
+#   sudo cp ../scada/*.py /opt/rtu/
+#   sudo cp rtu-led.service /etc/systemd/system/
+#   sudo systemctl enable --now rtu-led
+#   journalctl -u rtu-led -f
+[Unit]
+Description=Stato della RTU verso LED e OLED (Bridge UNO Q)
+After=rtu.service arduino-router.service
+Wants=rtu.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/rtu/ponte_led.py --config /opt/rtu/rtu.json
+WorkingDirectory=/opt/rtu
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

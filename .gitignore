@@ -18,3 +18,10 @@ SMART-GRID-DEMO/clab-Smart-Grid/
 SMART-GRID-DEMO/pce/__pycache__/
 SMART-GRID-DEMO/*.annotations.json
 SmartGrid-Nokia-Dashboard/.impeccable/
+
+# Immagini e licenze Nokia: non vanno nel repository
+srsim*.tar*
+SMART-GRID-DEMO/license.txt
+
+# Configurazione locale dello strumento di controllo del design
+.impeccable/

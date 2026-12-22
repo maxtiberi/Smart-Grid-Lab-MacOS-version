@@ -1,0 +1,61 @@
+# =====================================================================
+# Frammento da unire alla topologia del lab Smart Grid.
+#
+# Due sottostazioni e un centro di controllo:
+#   pe1  10.50.1.1/24  sottostazione A  ->  RTU A (IED 1 interruttore, IED 3 sezionatore)
+#   pe2  10.51.1.1/24  sottostazione B  ->  RTU B (IED 4 interruttore, IED 2 misure)
+#   pe3  10.60.1.1/24  centro di controllo -> SCADA
+# Sui router: una VPRN "scada" con queste tre interfacce, trasportata in SR-MPLS.
+#
+# Senza hardware le RTU sono container con l'emulatore (stessa logica di rtu.py).
+# Con le UNO Q fisiche togli rtu-a / rtu-b e usa gli endpoint macvlan in fondo.
+#
+# Dal container scada:
+#   docker exec -it clab-<lab>-scada python3 /scada/scada_client.py --host 10.50.1.10 monitor
+#   docker exec -it clab-<lab>-scada python3 /scada/scada_client.py --host 10.51.1.10 monitor
+#   docker exec -it clab-<lab>-scada python3 /scada/automazione.py --rtu-a 10.50.1.10 --rtu-b 10.51.1.10
+# =====================================================================
+name: smartgrid-rtu
+
+topology:
+  nodes:
+    rtu-a:
+      kind: linux
+      image: python:3.12-alpine
+      binds:
+        - ../scada:/scada
+      cmd: python3 /scada/rtu_emulator.py --porta 502 --ied 1,3
+      exec:
+        - ip addr add 10.50.1.10/24 dev eth1
+        - ip route add 10.60.0.0/16 via 10.50.1.1
+
+    rtu-b:
+      kind: linux
+      image: python:3.12-alpine
+      binds:
+        - ../scada:/scada
+      cmd: python3 /scada/rtu_emulator.py --porta 502 --ied 4,2
+      exec:
+        - ip addr add 10.51.1.10/24 dev eth1
+        - ip route add 10.60.0.0/16 via 10.51.1.1
+
+    scada:
+      kind: linux
+      image: python:3.12-alpine
+      binds:
+        - ../scada:/scada
+      cmd: sleep infinity
+      exec:
+        - ip addr add 10.60.1.10/24 dev eth1
+        - ip route add 10.50.0.0/15 via 10.60.1.1
+
+  links:
+    - endpoints: ["rtu-a:eth1", "pe1:1/1/c3/1"]
+    - endpoints: ["rtu-b:eth1", "pe2:1/1/c3/1"]
+    - endpoints: ["scada:eth1", "pe3:1/1/c3/1"]
+
+    # ---- RTU fisiche su UNO Q (solo host Linux) ----
+    # Togli rtu-a e rtu-b e collega le porte dei router alle interfacce fisiche
+    # del mini PC con endpoint macvlan (nomi delle interfacce: vedi `ip link`).
+    # - endpoints: ["pe2:1/1/c3/1", "macvlan:eth1"]   # RTU B, 10.51.1.10
+    # - endpoints: ["pe1:1/1/c3/1", "macvlan:eth2"]   # RTU A, 10.50.1.10
