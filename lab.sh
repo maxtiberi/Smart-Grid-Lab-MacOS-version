@@ -300,7 +300,7 @@ stop_lab() {
     [[ "$(variant)" == off ]] && { ok "The lab is already stopped"; return 0; }
     warn "Stopping the lab (containerlab destroy WITHOUT --cleanup: clab-Smart-Grid/ is kept). Unsaved router changes are lost."
     confirm "Proceed?" || { info "Cancelled."; return 1; }
-    if systemctl --user is-active --quiet smartgrid 2>/dev/null; then
+    if [[ -d /run/systemd/system ]] && systemctl --user is-active --quiet smartgrid 2>/dev/null; then
         say "Stopping the smartgrid service (dashboard and Agentic IP Lab)"; systemctl --user stop smartgrid
     fi
     say "Stopping the lab"
