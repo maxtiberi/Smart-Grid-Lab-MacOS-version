@@ -43,6 +43,6 @@ dashboard: ## avvia dashboard (3000) e Agentic IP Lab (3100) in primo piano
 	bash start-all.sh
 
 test: ## test e controlli che non richiedono il lab (gli stessi della CI su GitHub)
-	node --test SmartGrid-Nokia-Dashboard/test/
+	node --test SmartGrid-Nokia-Dashboard/test/*.test.js
 	for f in SmartGrid-Nokia-Dashboard/*.js SmartGrid-Nokia-Dashboard/lib/*.js; do node --check "$$f" || exit 1; done
 	git ls-files '*.py' | xargs python3 -c 'import sys; [compile(open(f).read(), f, "exec") for f in sys.argv[1:]]'

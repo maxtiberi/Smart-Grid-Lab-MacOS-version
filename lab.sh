@@ -62,6 +62,7 @@ ok()   { printf '  %s[ OK ]%s %s\n' "$G" "$N" "$*"; }
 warn() { printf '  %s[WARN]%s %s\n' "$Y" "$N" "$*"; }
 err()  { printf '  %s[FAIL]%s %s\n' "$R" "$N" "$*"; }
 info() { printf '  %s[ ·· ]%s %s\n' "$D" "$N" "$*"; }
+upper() { printf '%s' "$1" | tr '[:lower:]' '[:upper:]'; }   # no ${x^^}: macOS ships bash 3.2
 curl_() { curl -s --noproxy '*' -m 5 "$@"; }
 
 # ── keyboard (arrow keys) ────────────────────────────────────────────────────
@@ -432,12 +433,12 @@ detail_page() {   # detail_page index → 0 = go, 1 = back
     cursor_off
     while true; do
         printf '\033[H\033[2J\n'
-        printf '  %s▓▒░%s %s%s %s%s %s░▒▓%s   %s[%02d]%s\n' "$M" "$N" "${COLS[$i]}$B" "${ICONS[$i]}" "${PAGE_TITLES[$i]^^}" "$N" "$M" "$N" "$D" $((i + 1)) "$N"
+        printf '  %s▓▒░%s %s%s %s%s %s░▒▓%s   %s[%02d]%s\n' "$M" "$N" "${COLS[$i]}$B" "${ICONS[$i]}" "$(upper "${PAGE_TITLES[$i]}")" "$N" "$M" "$N" "$D" $((i + 1)) "$N"
         hr
         page_body "$i"
         impact "${PAGE_IMPACT[$i]}"
         printf '\n'; hr
-        local go=" ▶▶ ${PAGE_GO[$i]^^} " back=" ◀ BACK TO THE GRID "
+        local go=" ▶▶ $(upper "${PAGE_GO[$i]}") " back=" ◀ BACK TO THE GRID "
         if (( sel == 0 )); then printf '\n   %s%s%s   %s%s%s' "$HL$B" "$go" "$N" "$D" "$back" "$N"
         else printf '\n   %s%s%s   %s%s%s' "$D" "$go" "$N" "$HL2$B" "$back" "$N"; fi
         printf '      %s←/→ select · ENTER execute · ESC abort%s\n' "$D" "$N"
@@ -505,7 +506,7 @@ draw_menu() {   # draw_menu selected-index current-variant
     printf '\n  %s▌%s %sSYS.STATE%s %s▸%s %s\n\n' "$M" "$N" "$D" "$N" "$M" "$N" "$(variant_badge "$v")"
     for i in "${!ITEMS[@]}"; do
         if (( i == sel )); then
-            printf '  %s▶▶ %02d %s %-30s %s %s%s%s\n' "$HL$B" $((i + 1)) "${ICONS[$i]}" "${ITEMS[$i]^^}" "$N" "$C" "${DESCS[$i]}" "$N"
+            printf '  %s▶▶ %02d %s %-30s %s %s%s%s\n' "$HL$B" $((i + 1)) "${ICONS[$i]}" "$(upper "${ITEMS[$i]}")" "$N" "$C" "${DESCS[$i]}" "$N"
         else
             printf '     %s%02d%s %s%s%s %-30s  %s%s%s\n' "$D" $((i + 1)) "$N" "${COLS[$i]}" "${ICONS[$i]}" "$N" "${ITEMS[$i]}" "$D" "${DESCS[$i]}" "$N"
         fi
@@ -523,7 +524,7 @@ run_action() {   # run_action index
     fi
     cursor_on
     printf '\033[H\033[2J'
-    printf '\n  %s▓▒░%s %s%s %s%s %s░▒▓%s\n' "$M" "$N" "${COLS[$1]}$B" "${ICONS[$1]}" "${ITEMS[$1]^^}" "$N" "$M" "$N"
+    printf '\n  %s▓▒░%s %s%s %s%s %s░▒▓%s\n' "$M" "$N" "${COLS[$1]}$B" "${ICONS[$1]}" "$(upper "${ITEMS[$1]}")" "$N" "$M" "$N"
     $a
     pause
 }

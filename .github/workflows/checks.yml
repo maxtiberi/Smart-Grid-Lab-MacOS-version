@@ -39,7 +39,7 @@ jobs:
           done
 
       - name: Test dei servizi L2 (node:test)
-        run: node --test SmartGrid-Nokia-Dashboard/test/
+        run: node --test SmartGrid-Nokia-Dashboard/test/*.test.js
 
       - name: Python (compilazione)
         run: git ls-files '*.py' | xargs python3 -m py_compile
