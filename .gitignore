@@ -25,3 +25,7 @@ SMART-GRID-DEMO/license.txt
 
 # Configurazione locale dello strumento di controllo del design
 .impeccable/
+
+# Python: bytecode generato
+__pycache__/
+*.pyc

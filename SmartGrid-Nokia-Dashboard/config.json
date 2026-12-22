@@ -56,6 +56,31 @@
     }
   },
 
+  "topology": {
+    "_comment": "Unica fonte della topologia per le mappe (pce.html, services.html) e per i servizi L2 (services.js). Servita da /api/topology (senza credenziali). Coordinate nella tela 880x548 delle mappe.",
+    "map": {
+      "dc1": [300, 146], "dc2": [700, 146],
+      "SR1-ACC1": [300, 258], "SR1-ACC2": [700, 258],
+      "ACCESS1-1": [300, 366], "ACCESS1-2": [500, 366], "ACCESS1-3": [700, 366]
+    },
+    "tiers": { "core": ["dc1", "dc2"], "agg": ["SR1-ACC1", "SR1-ACC2"], "sub": ["ACCESS1-1", "ACCESS1-2", "ACCESS1-3"] },
+    "links": [
+      { "id": "L1", "a": "dc1",       "b": "SR1-ACC1",  "gbps": 10 },
+      { "id": "L2", "a": "dc2",       "b": "SR1-ACC2",  "gbps": 10 },
+      { "id": "L3", "a": "ACCESS1-1", "b": "ACCESS1-2", "gbps": 1 },
+      { "id": "L4", "a": "ACCESS1-2", "b": "ACCESS1-3", "gbps": 1 },
+      { "id": "L5", "a": "SR1-ACC1",  "b": "ACCESS1-1", "gbps": 1 },
+      { "id": "L6", "a": "SR1-ACC2",  "b": "ACCESS1-3", "gbps": 1 },
+      { "id": "L7", "a": "SR1-ACC1",  "b": "SR1-ACC2",  "gbps": 10 },
+      { "id": "L8", "a": "dc1",       "b": "dc2",       "gbps": 10 }
+    ],
+    "sites": {
+      "_comment": "Siti dei servizi L2: router di accesso, porta verso l'RTU, interfaccia dell'RTU, posizione dell'RTU sulla mappa.",
+      "ACCESS1-1": { "port": "1/1/c3/1", "host": "RTU1", "hostIf": "eth1", "short": "a11", "hostPos": [300, 486] },
+      "ACCESS1-3": { "port": "1/1/c3/1", "host": "RTU2", "hostIf": "eth1", "short": "a13", "hostPos": [700, 486] }
+    }
+  },
+
   "pce": {
     "_comment": "Pola (PCE stateful) + pce-bridge, variante di laboratorio 'network.pce.yaml'. enabled=false (o sezione assente) nasconde la vista e fa rispondere 503 a /api/pce/*. Il bridge gira nel container di Pola.",
     "enabled": true,

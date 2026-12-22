@@ -3,7 +3,10 @@
 #
 # Usage:
 #   bash start-lab.sh          # deploy + start ping-service
-#   bash start-lab.sh --redeploy   # destroy existing lab first, then deploy
+#   bash start-lab.sh --redeploy   # destroy existing lab first (clab-Smart-Grid/ is kept), then deploy
+#
+# Preferred today: ./lab.sh from the repository root (lab standard / with PCE / with L2 services, status,
+# repair, stop) and start-all.sh for the web applications. This script is kept for compatibility.
 
 set -euo pipefail
 
@@ -29,7 +32,8 @@ echo ""
 # ── 1. Optional redeploy ──────────────────────────────────────────────────────
 if [[ "${1:-}" == "--redeploy" ]]; then
     echo -e "${YELLOW}▶ Destroying existing lab...${RESET}"
-    sudo --preserve-env=LAB_HTTP_PROXY clab destroy -t "$TOPOLOGY" --cleanup 2>/dev/null || true
+    # senza --cleanup: --cleanup cancellerebbe clab-Smart-Grid/ con le configurazioni salvate dei router
+    sudo --preserve-env=LAB_HTTP_PROXY clab destroy -t "$TOPOLOGY" 2>/dev/null || true
     echo -e "${GREEN}✓ Existing lab destroyed${RESET}"
 fi
 

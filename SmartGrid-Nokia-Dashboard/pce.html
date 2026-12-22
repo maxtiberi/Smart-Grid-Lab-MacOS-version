@@ -220,11 +220,13 @@ input,select{font:inherit;font-size:.84rem;padding:6px 8px;border:1px solid var(
   </section>
 </main>
 
+<script src="i18n.js"></script>
+<script src="topo-map.js"></script>
 <script>
 'use strict';
 
 // ── Lingua (IT/EN): la scelta è condivisa con le altre pagine (localStorage «tp-lang») ──
-const LANG = (() => { try { return localStorage.getItem('tp-lang') === 'en' ? 'en' : 'it'; } catch { return 'it'; } })();
+const LANG = I18N.lang;
 const DICT = {
   'Pola (PCE stateful) · PCEP · BGP-LS → TED · Nokia SR OS': 'Pola (stateful PCE) · PCEP · BGP-LS → TED · Nokia SR OS',
   '◌ CONNESSIONE': '◌ CONNECTING', '← Dashboard': '← Dashboard', 'Servizi L2': 'L2 services',
@@ -268,7 +270,7 @@ const DICT = {
 };
 const T = s => (LANG === 'en' && DICT[s] !== undefined) ? DICT[s] : s;
 // Messaggi che arrivano dal server (sempre in italiano): in inglese si riscrivono con queste regole
-const RULES = [
+const trMsg = I18N.rules([
   [/^Bridge collegato a Pola: (\d+) sessioni PCEP, (\d+) LSP, (\d+) nodi nel TED$/, 'Bridge connected to Pola: $1 PCEP sessions, $2 LSPs, $3 nodes in the TED'],
   [/^Pola non raggiungibile(?:: (.*))?$/, (m, e) => 'Pola unreachable' + (e ? ': ' + e : '')],
   [/^Sessione PCEP con (.+): (\S+) → (\S+)$/, 'PCEP session with $1: $2 → $3'],
@@ -298,57 +300,20 @@ const RULES = [
   [/^JSON non valido: (.*)$/, 'invalid JSON: $1'], [/^metodo non consentito$/, 'method not allowed'],
   [/^PCE non abilitato.*$/, 'PCE not enabled ("pce" section of config.json)'], [/^pce-bridge non raggiungibile: (.*)$/, 'pce-bridge unreachable: $1'],
   [/^scenario sconosciuto$/, 'unknown scenario'], [/^questo scenario non ha un guasto$/, 'this scenario has no failure'], [/^scenarios\.json illeggibile: (.*)$/, 'scenarios.json unreadable: $1'],
-];
-const trMsg = m => { if (LANG !== 'en') return m; for (const [re, to] of RULES) if (re.test(m)) return m.replace(re, to); return m; };
+]);
 // testo localizzato di un campo dello scenario (title/summary/why/text hanno la variante «_en» nel JSON)
 const L = (o, k) => (LANG === 'en' && o[k + '_en']) ? o[k + '_en'] : o[k];
-function translateDom() {
-  document.documentElement.lang = LANG;
-  if (LANG !== 'en') return;
-  const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentNode.closest('script,style') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
-  const nodes = []; while (w.nextNode()) nodes.push(w.currentNode);
-  for (const n of nodes) { const t = n.nodeValue.trim(); if (t && DICT[t] !== undefined) n.nodeValue = n.nodeValue.replace(t, DICT[t]); }
-  for (const a of ['aria-label', 'placeholder', 'title']) document.querySelectorAll('[' + a + ']').forEach(e => { const v = e.getAttribute(a); if (DICT[v] !== undefined) e.setAttribute(a, DICT[v]); });
-  document.title = 'Smart Grid — PCE / LSP';
-}
-function initLang() {
-  document.querySelectorAll('#lang a').forEach(a => {
-    a.setAttribute('aria-current', String(a.dataset.lang === LANG));
-    a.addEventListener('click', ev => { ev.preventDefault(); try { localStorage.setItem('tp-lang', a.dataset.lang); } catch {} location.reload(); });
-  });
-  translateDom();
-}
-// ── Layout dei sette router: le stesse posizioni della mappa «Topologia e servizi» dell'Agentic IP Lab ──
-const MW = 880, MH = 440, NR = 26;
-const POS = {
-  'dc1':[300,146], 'dc2':[700,146],
-  'SR1-ACC1':[300,258], 'SR1-ACC2':[700,258],
-  'ACCESS1-1':[300,366], 'ACCESS1-2':[500,366], 'ACCESS1-3':[700,366],
-};
-const TIERS = [['core', 'Core', 'IP/MPLS'], ['agg', 'Aggregazione', 'PE/P, SR-TE'], ['sub', 'Accesso', 'IS-IS']];
-const roleOf = id => id.startsWith('dc') ? 'core' : id.startsWith('SR1-') ? 'agg' : 'sub';
-const lkey = (a, b) => [a, b].sort().join('~');
-const LINKID = Object.fromEntries([['dc1','SR1-ACC1','L1'],['dc2','SR1-ACC2','L2'],['ACCESS1-1','ACCESS1-2','L3'],['ACCESS1-2','ACCESS1-3','L4'],
-  ['SR1-ACC1','ACCESS1-1','L5'],['SR1-ACC2','ACCESS1-3','L6'],['SR1-ACC1','SR1-ACC2','L7'],['dc1','dc2','L8']].map(([a, b, id]) => [lkey(a, b), id]));
-const BIG = new Set(['L1', 'L2', 'L7', 'L8']);          // 10 Gbps: linea più spessa
-const GLY_R = '<path class="gly" d="M-17 0H-6M-10-4l4 4-4 4M17 0H6M10-4l-4 4 4 4M0-6V-17M-4-13l4-4 4 4M0 6V17M-4 13l4 4 4-4"/>';
+// ── Mappa: topologia da /api/topology (config.json «topology»), disegno condiviso in topo-map.js ──
+let TOPO = null;
+const lkey = TopoMap.lkey;
 const COLORS = ['--tp', '--scada', '--k-acc', '--accent', '--serious', '--k-core'];
 const SHOW = { pce: true, pcc: false, met: false };
 const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
 const $ = id => document.getElementById(id);
-const NS = 'http://www.w3.org/2000/svg';
 let state = null, selected = null;
-const esc = x => String(x == null ? '' : x).replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+const esc = TopoMap.esc;
 const events = [];
 
-function el(tag, attrs, text, parent) {
-  const e = document.createElementNS(tag === 'svg' || NS_TAGS.has(tag) ? NS : 'http://www.w3.org/1999/xhtml', tag);
-  for (const k in (attrs || {})) e.setAttribute(k, attrs[k]);
-  if (text != null) e.textContent = text;
-  if (parent) parent.appendChild(e);
-  return e;
-}
-const NS_TAGS = new Set(['g','rect','line','path','text','circle','polyline','title']);
 const h = (tag, attrs, text, parent) => { const e = document.createElement(tag); for (const k in (attrs||{})) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; };
 
 // ── Accesso alla API (stesso host del dashboard; /api/pce/* è un proxy verso il pce-bridge) ──
@@ -358,8 +323,6 @@ async function api(path, opt) {
   if (!r.ok) { const e = new Error(trMsg((j && j.error) || ('HTTP ' + r.status))); e.status = r.status; e.body = j; throw e; }
   return j;
 }
-
-function policyColor(p, i) { return css(COLORS[i % COLORS.length]); }
 
 // ── Rendering ────────────────────────────────────────────────────────────────
 function render() {
@@ -379,79 +342,38 @@ function render() {
 }
 
 function drawMap() {
+  if (!TOPO) return;
   const svg = $('map'), byId = Object.fromEntries(state.nodes.map(n => [n.id, n]));
-  const lk = Object.fromEntries(state.links.map(l => [lkey(l.a, l.b), l]));
-  const geo = {};
-  for (const l of state.links) {
-    const A = POS[l.a], B = POS[l.b]; if (!A || !B) continue;
-    const a = { x:A[0], y:A[1] }, b = { x:B[0], y:B[1] }, dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
-    const id = LINKID[lkey(l.a, l.b)] || '', w = (BIG.has(id) ? 3 : 2) + (l.up ? 0 : 1);
-    geo[lkey(l.a, l.b)] = { l, id, a, b, w, px:-dy/len, py:dx/len, ux:dx/len, uy:dy/len };
-  }
-  let h = '<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect class="hbg" width="6" height="6"/><line class="hln" x1="0" y1="0" x2="0" y2="6"/></pattern></defs>';
-  // fasce per livello, come nella mappa dell'Agentic IP Lab
-  const band = (y0, y1, t, sub) => `<rect class="band" x="8" y="${y0}" width="${MW - 16}" height="${y1 - y0}" rx="4"/><text class="tl1" x="26" y="${y0 + 29}">${t}</text><text class="tl2" x="26" y="${y0 + 46}">${sub}</text>`;
-  for (const [role, name, sub] of TIERS) {
-    const ys = Object.keys(POS).filter(id => roleOf(id) === role).map(id => POS[id][1]);
-    h += band(Math.min(...ys) - 52, Math.max(...ys) + (role === 'sub' ? 66 : 52), T(name), sub);
-  }
-  // collegamenti (solo orizzontali e verticali)
-  for (const g of Object.values(geo)) {
-    const { l, a, b, w } = g;
-    h += `<g data-type="link"><title>${esc(l.a)} ↔ ${esc(l.b)}\nIGP ${l.ab.igp || '-'} · TE ${l.ab.te || '-'} · ${T('ritardo')} ${l.ab.delay_us || '-'} µs\n${l.up ? T('attivo nel TED') : T('assente dal TED')}</title>`
-      + `<line class="lk${l.up ? '' : ' crit'}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke-width="${w}"${l.up ? '' : ' stroke-dasharray="7 5"'}/></g>`;
-  }
+  const geo = TopoMap.geometry(TOPO, state.links);
   // LSP: alone, flusso animato con frecce; quelle dei router a puntini
   const shown = state.policies.filter(p => p.hops.length > 1 && (p.managed || p.owner !== 'pcc' ? SHOW.pce : SHOW.pcc));
   const nS = shown.length, pick = shown.find(p => (p.peer + '|' + p.name) === selected);
-  const under = [], over = [], badges = [];
-  const chev = (x, y, ang, col, sz) => `<path d="M${-sz} ${-sz * .85}L${sz * .75} 0L${-sz} ${sz * .85}Z" transform="translate(${x} ${y}) rotate(${ang})" fill="${col}" stroke="var(--surface)" stroke-width="1.4" stroke-linejoin="round"/>`;
+  let under = '', over = '';
+  const badges = [];
   shown.forEach((p, i) => {
     const key = p.peer + '|' + p.name, col = p._color = css(COLORS[i % COLORS.length]), pcc = !p.managed && p.owner === 'pcc';
-    const k = selected ? (selected === key ? 1 : .3) : 1, o = (i - (nS - 1) / 2) * 8, att = `data-lsp="${esc(key)}"`;
-    for (let s = 0; s < p.hops.length - 1; s++) {
-      const g = geo[lkey(p.hops[s], p.hops[s + 1])]; if (!g) continue;
-      const fwd = g.l.a === p.hops[s], x1 = g.a.x + g.px * o, y1 = g.a.y + g.py * o, x2 = g.b.x + g.px * o, y2 = g.b.y + g.py * o;
-      if (pcc) { over.push(`<line class="rtl" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3" opacity="${.75 * k}"/>`); }
-      else {
-        under.push(`<line class="lsp-halo" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${selected === key ? 12 : 9}" opacity="${.24 * k}"/>`);
-        over.push(`<line class="flow${fwd ? '' : ' rev'}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${selected === key ? 4 : 3}" opacity="${k}"/>`);
-        const f = .3 + .17 * (i % 3), sx = fwd ? g.a : g.b, ex = fwd ? g.b : g.a;
-        over.push(chev(sx.x + (ex.x - sx.x) * f + g.px * o, sx.y + (ex.y - sx.y) * f + g.py * o, Math.atan2(ex.y - sx.y, ex.x - sx.x) * 180 / Math.PI, col, 7));
-      }
-      over.push(`<line class="hit" ${att} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><title>${esc(p.name)}\n${esc(p.hops.join(' → '))}</title></line>`);
-    }
+    const r = TopoMap.path(geo, p.hops, { color: col, k: selected ? (selected === key ? 1 : .3) : 1, offset: (i - (nS - 1) / 2) * 8,
+      selected: selected === key, style: pcc ? 'dotted' : 'flow', chevron: .3 + .17 * (i % 3),
+      hit: { attr: `data-lsp="${esc(key)}"`, title: p.name + '\n' + p.hops.join(' → ') } });
+    under += r.under.join(''); over += r.over.join('');
   });
   // numeri dei salti: solo per la LSP evidenziata (o se ce n'è una sola)
   const focus = pick || (nS === 1 ? shown[0] : null);
-  if (focus) focus.hops.forEach((id, i) => { const q = POS[id]; if (!q) return; const x = q[0] + 32, y = q[1] - 30 - (i % 2) * 0;
-    badges.push(`<g aria-hidden="true"><circle cx="${x + (i % 3) * 6}" cy="${y}" r="10.5" fill="${focus._color}" stroke="var(--surface)" stroke-width="2.5"/><text x="${x + (i % 3) * 6}" y="${y + 4.5}" text-anchor="middle" fill="#fff" style="font:700 12px 'IBM Plex Mono',monospace;stroke:none">${i + 1}</text></g>`); });
-  h += under.join('') + over.join('');
-  // sigla e (a richiesta) metriche del link, come i chip della mappa dell'Agentic IP Lab
-  h += '<g class="chip">';
-  for (const g of Object.values(geo)) {
-    const { l, a, b } = g, mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, hz = Math.abs(g.ux) > Math.abs(g.uy);
-    if (SHOW.met || !l.up) {
-      const txt = l.up ? `${g.id} · igp ${l.ab.igp || '-'} · ${l.ab.delay_us || '-'} µs` : `${g.id} ${T('giù')}`, w = Math.max(64, txt.length * 6.9 + 34), c = l.up ? 'var(--ink-3)' : 'var(--crit)';
-      h += `<g aria-hidden="true"><rect class="chipbg" x="${mx - w / 2}" y="${my - 12}" width="${w}" height="24" rx="3" stroke="${c}"/><text class="chipt" x="${mx}" y="${my + 4.5}"><tspan fill="${l.up ? 'var(--good)' : 'var(--crit)'}">${l.up ? '●' : '✕'}</tspan> ${esc(txt)}</text></g>`;
-    } else h += `<g aria-hidden="true"><text class="idt" x="${hz ? mx : mx + 16}" y="${hz ? my + 20 : my + 4.5}">${esc(g.id)}</text></g>`;
-  }
-  h += '</g>';
-  // router: cerchio con il simbolo di instradamento; nome a sinistra, a destra o sotto
-  const side = x => x < 460 ? 'l' : x > 540 ? 'r' : 'b';
-  for (const [id, [x, y]] of Object.entries(POS)) {
-    const n = byId[id], up = !n || n.up, sd = side(x), tx = sd === 'l' ? x - 36 : sd === 'r' ? x + 36 : x, ty = sd === 'b' ? y + 45 : y + 5, ta = sd === 'l' ? 'end' : sd === 'r' ? 'start' : 'middle';
-    h += `<g class="node ${roleOf(id)}${up ? '' : ' down'}"><title>${esc(id)}${n && n.system_ip ? ' · ' + esc(n.system_ip) : ''}${n && n.node_sid ? ' · SID ' + n.node_sid : ''}</title>`
-      + `<circle class="body" cx="${x}" cy="${y}" r="${NR}"/><g transform="translate(${x} ${y})">${GLY_R}</g>`
-      + `<text class="nn" x="${tx}" y="${ty}" text-anchor="${ta}">${esc(id)}</text>`
-      + (up ? (SHOW.met && n && n.node_sid ? `<text class="ns" x="${tx}" y="${ty + 15}" text-anchor="${ta}">SID ${n.node_sid}</text>` : '')
-            : `<text class="nd" x="${tx}" y="${ty + 15}" text-anchor="${ta}"><tspan style="fill:var(--crit)">✕</tspan> ${T('assente dal TED')}</text>`) + '</g>';
-  }
-  h += badges.join('');
-  svg.innerHTML = h;
+  if (focus) focus.hops.forEach((id, i) => { const q = TOPO.map[id]; if (!q) return; const x = q[0] + 32 + (i % 3) * 6, y = q[1] - 30;
+    badges.push(`<g aria-hidden="true"><circle cx="${x}" cy="${y}" r="10.5" fill="${focus._color}" stroke="var(--surface)" stroke-width="2.5"/><text x="${x}" y="${y + 4.5}" text-anchor="middle" fill="#fff" style="font:700 12px 'IBM Plex Mono',monospace;stroke:none">${i + 1}</text></g>`); });
+  TopoMap.render(svg, {
+    topo: TOPO, geo, under, over, top: badges.join(''),
+    nodesUp: Object.fromEntries(state.nodes.map(n => [n.id, n.up])),
+    labels: { tiers: { agg: T('Aggregazione'), sub: T('Accesso') }, down: T('giù'), missing: T('assente dal TED'), delay: T('ritardo') },
+    linkTitle: g => g.l.up ? T('attivo nel TED') : T('assente dal TED'),
+    // sigla del link; a richiesta le metriche, come i chip della mappa dell'Agentic IP Lab
+    linkLabel: g => SHOW.met && g.l.up ? TopoMap.chip((g.a.x + g.b.x) / 2, (g.a.y + g.b.y) / 2, `${g.id} · igp ${g.l.ab.igp || '-'} · ${g.l.ab.delay_us || '-'} µs`, 'var(--ink-3)', '●', 'var(--good)') : null,
+    nodeSub: id => SHOW.met && byId[id] && byId[id].node_sid ? 'SID ' + byId[id].node_sid : '',
+    nodeTitle: id => { const n = byId[id]; return id + (n && n.system_ip ? ' · ' + n.system_ip : '') + (n && n.node_sid ? ' · SID ' + n.node_sid : ''); },
+  });
 
   // legenda
-  const sw = (c, extra) => `<svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${c}" stroke-width="3" stroke-linecap="round" ${extra || ''}/></svg>`;
+  const sw = TopoMap.swatch;
   const lsps = shown.map(p => `<span class="lgi">${sw(p._color, !p.managed && p.owner === 'pcc' ? 'stroke-dasharray="2 7"' : '')}${esc(p.name)}</span>`).join('') || `<span>${T('nessuna LSP da mostrare')}</span>`;
   $('legend').innerHTML = `<li class="lg"><b>${T('Rete')}</b><span class="lgi">${sw('var(--ink-3)')}${T('collegamento')}</span><span>${T('spesso = 10 Gbps, sottile = 1 Gbps')}</span><span class="lgi"><svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="var(--crit)" stroke-width="3" stroke-dasharray="5 5"/></svg>${T('link assente dal TED')}</span></li>`
     + `<li class="lg"><b>LSP</b>${lsps}</li>`
@@ -607,7 +529,8 @@ function connect() {
   pollTimer = setInterval(async () => { try { state = await api('state'); render(); } catch {} }, 10000);
 }
 (async function init() {
-  initLang();
+  I18N.init({ dict: DICT, title: 'Smart Grid — PCE / LSP' });
+  TopoMap.load().then(t => { TOPO = t; if (state) drawMap(); }).catch(e => console.warn(e.message));
   try { state = await api('state'); render(); connect(); loadScenarios(); }
   catch (e) {
     $('app').style.display = 'none'; $('off').style.display = 'block'; setLive(T('○ OFFLINE'), 'err');
