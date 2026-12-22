@@ -3,7 +3,7 @@ SHELL := /bin/bash
 DEMO  := SMART-GRID-DEMO
 
 .DEFAULT_GOAL := help
-.PHONY: help lab pce-images pce-up pce-down pce-status pce-test pce-scenarios pce-reset services-check services-apply dashboard
+.PHONY: help lab pce-images pce-up pce-down pce-status pce-test pce-scenarios pce-reset services-check services-apply dashboard test
 
 help: ## elenco dei comandi
 	@grep -E '^[a-zA-Z0-9_-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  make %-18s %s\n", $$1, $$2}'
@@ -41,3 +41,8 @@ services-apply: ## riapplica ai router e agli RTU tutti i servizi L2 del registr
 
 dashboard: ## avvia dashboard (3000) e Agentic IP Lab (3100) in primo piano
 	bash start-all.sh
+
+test: ## test e controlli che non richiedono il lab (gli stessi della CI su GitHub)
+	node --test SmartGrid-Nokia-Dashboard/test/*.test.js
+	for f in SmartGrid-Nokia-Dashboard/*.js SmartGrid-Nokia-Dashboard/lib/*.js; do node --check "$$f" || exit 1; done
+	git ls-files '*.py' | xargs python3 -c 'import sys; [compile(open(f).read(), f, "exec") for f in sys.argv[1:]]'

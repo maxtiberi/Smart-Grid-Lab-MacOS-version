@@ -1,0 +1,15 @@
+# /etc/default/rtu-tunnel per la UNO Q che fa da RTU1 nel lab Smart-Grid
+# (ACCESS1-1, porta 1/1/c4/1, VPRN 200 RTU-SCADA). Collegamento via Wi-Fi.
+PORTA_FISICA=wlan0
+IP_FISICO=
+IP_MAC=192.168.1.61
+VNI=50
+PORTA_UDP=14789
+PORTA_SORGENTE=14789
+IP_LAB=192.168.200.20/29
+GATEWAY_LAB=192.168.200.21
+# Solo se il ping a GATEWAY_LAB resta "Host Unreachable" (ARP senza risposta):
+# MAC di ACCESS1-1 su 1/1/c4/1, cambia a ogni nuovo deploy del lab (./unoq.sh stato lo mostra)
+MAC_GATEWAY=
+RETI_SCADA=192.168.200.0/29
+MAC_LAB=00:c1:ab:00:11:03

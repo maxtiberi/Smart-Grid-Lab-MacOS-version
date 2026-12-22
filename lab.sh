@@ -9,34 +9,60 @@
 #   ./lab.sh status             lab status
 #   ./lab.sh fix                check RTU1/RTU2/SCADA and restart missing daemons
 #   ./lab.sh stop [--yes]       stop the lab (clab-Smart-Grid/ is kept)
+#   ./lab.sh rtu [fisica|virtuale|stato]  RTU1 for the SCADA: physical Arduino UNO Q (VXLAN tunnel,
+#                               unoq/unoq.sh) or virtual (container). Saved in .env, re-applied at every start
 #
 # It reuses the project scripts: SMART-GRID-DEMO/pce/pce-up.sh (PCE), pce-down.sh (standard),
 # SmartGrid-Nokia-Dashboard/services.js (L2 services). Switching lab type RECREATES the routers: changes not
 # saved on the routers (admin save) are lost. --yes skips the confirmations.
+# Look: neon palette on 256-colour terminals (basic colours otherwise). NO_ANIM=1 skips the start-up sequence,
+# NO_COLOR=1 disables colours.
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DEMO="$ROOT/SMART-GRID-DEMO"
 BRIDGE="${PCE_BRIDGE_URL:-http://192.168.30.41:8090}"
 LAB_BIND="${LAB_BIND:-$(grep -E '^[[:space:]]*LAB_BIND[[:space:]]*=' "$ROOT/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"' ")}"
+RTU1_MODE="${RTU1_MODE:-$(grep -E '^[[:space:]]*RTU1_MODE[[:space:]]*=' "$ROOT/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d "\"' ")}"
+[[ "${RTU1_MODE:-}" == fisica ]] || RTU1_MODE=virtuale   # fisica = UNO Q via unoq/unoq.sh, virtuale = container
+UNOQ="$ROOT/unoq/unoq.sh"
 case "${LAB_BIND:-}" in ""|0.0.0.0) DASH="http://localhost:3000" ;; *) DASH="http://$LAB_BIND:3000" ;; esac   # dove ascolta la dashboard (start-all.sh)
 YES=0
 for a in "$@"; do [[ "$a" == "--yes" || "$a" == "-y" ]] && YES=1; done
 [[ -f "$DEMO/.env" ]] && { set -a; . "$DEMO/.env"; set +a; }
 export LAB_HTTP_PROXY="${LAB_HTTP_PROXY:-${http_proxy:-${HTTP_PROXY:-}}}"
 
-# ── colours ──────────────────────────────────────────────────────────────────
-if [[ -t 1 ]]; then
-    B=$'\033[1m'; D=$'\033[2m'; N=$'\033[0m'; RV=$'\033[7m'
-    C=$'\033[1;36m'; G=$'\033[1;32m'; Y=$'\033[1;33m'; R=$'\033[1;31m'; M=$'\033[1;35m'; BL=$'\033[1;34m'; W=$'\033[1;37m'
-    HL=$'\033[30;46m'          # highlighted menu row: black on cyan
+# ── colours: neon palette (cyberpunk) ────────────────────────────────────────────
+# 256 colours when the terminal supports them, the 8 basic colours otherwise; none with NO_COLOR or without a tty.
+NEON=0
+if [[ -t 1 && -z "${NO_COLOR:-}" ]]; then
+    B=$'\033[1m'; N=$'\033[0m'; RV=$'\033[7m'
+    if (( $(tput colors 2>/dev/null || echo 8) >= 256 )); then
+        NEON=1
+        C=$'\033[1;38;5;51m'    # neon cyan
+        M=$'\033[1;38;5;199m'   # hot pink
+        Y=$'\033[1;38;5;226m'   # acid yellow
+        G=$'\033[1;38;5;46m'    # matrix green
+        R=$'\033[1;38;5;197m'   # alarm red
+        BL=$'\033[1;38;5;135m'  # electric violet
+        W=$'\033[1;38;5;231m'   # white
+        D=$'\033[38;5;103m'     # muted grey-violet (readable on dark backgrounds)
+        HL=$'\033[48;5;199;38;5;16m'   # highlighted row: black on hot pink
+        HL2=$'\033[48;5;51;38;5;16m'   # secondary highlight: black on cyan
+    else
+        D=$'\033[2m'; C=$'\033[1;36m'; G=$'\033[1;32m'; Y=$'\033[1;33m'; R=$'\033[1;31m'; M=$'\033[1;35m'; BL=$'\033[1;34m'; W=$'\033[1;37m'
+        HL=$'\033[30;45m'; HL2=$'\033[30;46m'
+    fi
 else
-    B=; D=; N=; RV=; C=; G=; Y=; R=; M=; BL=; W=; HL=
+    B=; D=; N=; RV=; C=; G=; Y=; R=; M=; BL=; W=; HL=; HL2=
 fi
-say()  { printf '\n%s▶ %s%s\n' "$C" "$*" "$N"; }
-ok()   { printf '  %s✓%s %s\n' "$G" "$N" "$*"; }
-warn() { printf '  %s!%s %s\n' "$Y" "$N" "$*"; }
-err()  { printf '  %s✗%s %s\n' "$R" "$N" "$*"; }
-info() { printf '  %s·%s %s\n' "$D" "$N" "$*"; }
+GRAD=("$C" "$C" "$BL" "$BL" "$M" "$M")      # banner gradient, top to bottom
+(( NEON )) && GRAD=($'\033[1;38;5;51m' $'\033[1;38;5;45m' $'\033[1;38;5;39m' $'\033[1;38;5;135m' $'\033[1;38;5;171m' $'\033[1;38;5;199m')
+say()  { printf '\n%s▓▒░%s %s%s%s\n' "$M" "$N" "$C$B" "$*" "$N"; }
+ok()   { printf '  %s[ OK ]%s %s\n' "$G" "$N" "$*"; }
+warn() { printf '  %s[WARN]%s %s\n' "$Y" "$N" "$*"; }
+err()  { printf '  %s[FAIL]%s %s\n' "$R" "$N" "$*"; }
+info() { printf '  %s[ ·· ]%s %s\n' "$D" "$N" "$*"; }
+upper() { printf '%s' "$1" | tr '[:lower:]' '[:upper:]'; }   # no ${x^^}: macOS ships bash 3.2
 curl_() { curl -s --noproxy '*' -m 5 "$@"; }
 
 # ── keyboard (arrow keys) ────────────────────────────────────────────────────
@@ -67,9 +93,9 @@ variant_label() {
 }
 variant_badge() {
     case "$1" in
-        pce)      printf '%s● running — lab with PCE%s' "$M" "$N" ;;
-        standard) printf '%s● running — standard lab%s' "$G" "$N" ;;
-        *)        printf '%s○ stopped%s' "$D" "$N" ;;
+        pce)      printf '%s◉ ONLINE%s %s//%s %slab with PCE · Pola linked%s' "$G" "$N" "$D" "$N" "$M" "$N" ;;
+        standard) printf '%s◉ ONLINE%s %s//%s %sstandard lab%s' "$G" "$N" "$D" "$N" "$C" "$N" ;;
+        *)        printf '%s◌ OFFLINE%s %s// no lab running%s' "$R" "$N" "$D" "$N" ;;
     esac
 }
 
@@ -82,8 +108,8 @@ confirm() {   # confirm "question" → 0 if yes. Arrow keys ←/→ (or y/n), En
     cursor_off
     while true; do
         local yes=" Yes " no=" No "
-        if (( sel == 0 )); then yes="${HL}${B} Yes ${N}"; no="${D} No ${N}"; else yes="${D} Yes ${N}"; no="${HL}${B} No ${N}"; fi
-        printf '\r\033[K  %s?%s %s   %s  %s   %s←/→ Enter%s' "$Y" "$N" "$1" "$yes" "$no" "$D" "$N"
+        if (( sel == 0 )); then yes="${HL}${B} YES ${N}"; no="${D} NO ${N}"; else yes="${D} YES ${N}"; no="${HL2}${B} NO ${N}"; fi
+        printf '\r\033[K  %s⟫%s %s   %s  %s   %s←/→ · Enter%s' "$M" "$N" "$1" "$yes" "$no" "$D" "$N"
         k="$(read_key)"
         case "$k" in
             left|right|h|l) sel=$((1 - sel)) ;;
@@ -97,7 +123,7 @@ confirm() {   # confirm "question" → 0 if yes. Arrow keys ←/→ (or y/n), En
 }
 pause() {
     (( INTERACTIVE )) || return 0
-    printf '\n  %sPress any key to go back to the menu…%s' "$D" "$N"; read_key >/dev/null; printf '\n'
+    printf '\n  %s◢%s %sPress any key to return to the grid…%s' "$M" "$N" "$D" "$N"; read_key >/dev/null; printf '\n'
 }
 
 # ── check and repair RTU/SCADA after start-up ────────────────────────────────
@@ -112,6 +138,7 @@ fix_hosts() {
     for node in RTU1 RTU2 SCADA; do
         running "$node" || { warn "$node is not running"; continue; }
         case "$node" in SCADA) need="scada_server";; *) need="tpt-daemon rtu_responder";; esac
+        [[ "$node" == RTU1 && "$RTU1_MODE" == fisica ]] && need="tpt-daemon"   # IEC 104 served by the UNO Q
         missing=""
         P="$(procs "$node")"; for pat in $need; do grep -q -- "$pat" <<<"$P" || missing="$missing $pat"; done
         if [[ -z "$missing" ]]; then ok "$node: daemons running ($need)"; continue; fi
@@ -158,6 +185,7 @@ start_variant() {   # start_variant standard|pce
     say "Starting the $(variant_label "$want") lab (a few minutes: SR-SIM routers are slow to boot)"
     bash "$script" || { err "start-up failed: see the messages above"; return 1; }
     fix_hosts "$topo"
+    apply_rtu_mode
     [[ "$want" == pce ]] && { say "PCE status"; pce_status; }
     return 0
 }
@@ -197,7 +225,7 @@ pce_status() {   # PCE state from the pce-bridge, in English
     python3 - "$st" "$G" "$Y" "$R" "$D" "$N" <<'PY'
 import json, sys
 d = json.loads(sys.argv[1]); G, Y, R, D, N = sys.argv[2:7]
-line = lambda ok, msg: print(f"  {G}✓{N} {msg}" if ok else f"  {R}✗{N} {msg}")
+line = lambda ok, msg: print(f"  {G}[ OK ]{N} {msg}" if ok else f"  {R}[FAIL]{N} {msg}")
 up = sum(1 for s in d["sessions"] if s["state"] == "up" and s["sync"] == "finished")
 nup = sum(1 for n in d["nodes"] if n["up"]); lup = sum(1 for l in d["links"] if l["up"])
 line(d["pola_up"], "Pola reachable from the bridge")
@@ -206,6 +234,48 @@ line(d["ted_enabled"] and nup == 7 and lup == 8, f"TED (BGP-LS): {nup}/7 nodes, 
 mine = sum(1 for p in d["policies"] if p["managed"])
 print(f"  {D}·{N} LSPs managed by the PCE: {mine}; router LSPs (left untouched): {len(d['policies']) - mine}")
 PY
+}
+
+# ── RTU1: physical (Arduino UNO Q) or virtual (container) ───────────────────
+set_rtu_mode() {   # save RTU1_MODE in .env
+    RTU1_MODE="$1"
+    local f="$ROOT/.env"
+    if grep -qE '^[[:space:]]*RTU1_MODE[[:space:]]*=' "$f" 2>/dev/null; then
+        sed -i.bak -E "s/^[[:space:]]*RTU1_MODE[[:space:]]*=.*/RTU1_MODE=$1/" "$f" && rm -f "$f.bak"
+    else
+        printf 'RTU1_MODE=%s\n' "$1" >> "$f"
+    fi
+}
+rtu_label() { [[ "$RTU1_MODE" == fisica ]] && echo "physical (Arduino UNO Q)" || echo "virtual (container)"; }
+apply_rtu_mode() {   # apply the saved mode to the running lab
+    running RTU1 || { warn "RTU1 is not running: RTU1 mode not applied"; return 0; }
+    say "RTU1 for the SCADA: $(rtu_label)"
+    if [[ "$RTU1_MODE" == fisica ]]; then
+        [[ -x "$UNOQ" || -f "$UNOQ" ]] || { err "missing $UNOQ"; return 1; }
+        bash "$UNOQ" su && ok "SCADA channel of RTU1 handed over to the UNO Q (tunnel + relay)" \
+            || { err "unoq.sh failed: see above"; return 1; }
+    else
+        if docker exec RTU1 ip link show br-uno >/dev/null 2>&1; then
+            bash "$UNOQ" giu && ok "RTU1 container is the SCADA RTU again"
+        else
+            ok "RTU1 container is the SCADA RTU"
+        fi
+    fi
+}
+rtu_cmd() {   # rtu_cmd fisica|virtuale|stato|toggle
+    case "${1:-stato}" in
+        fisica|physical)  set_rtu_mode fisica ;;
+        virtuale|virtual) set_rtu_mode virtuale ;;
+        toggle) [[ "$RTU1_MODE" == fisica ]] && set_rtu_mode virtuale || set_rtu_mode fisica ;;
+        stato|status)
+            say "RTU1 for the SCADA: $(rtu_label)"
+            [[ "$RTU1_MODE" == fisica && "$(variant)" != off ]] && bash "$UNOQ" stato
+            return 0 ;;
+        *) err "use: ./lab.sh rtu fisica|virtuale|stato"; return 2 ;;
+    esac
+    ok "RTU1 mode saved: $(rtu_label) (.env)"
+    if [[ "$(variant)" != off ]]; then apply_rtu_mode
+    else info "the lab is stopped: it will be applied at the next start"; fi
 }
 
 # ── status and stop ──────────────────────────────────────────────────────────
@@ -219,6 +289,8 @@ status() {
     local st; st="$(curl_ "$DASH/api/tpt/status")"
     if [[ -n "$st" ]] && python3 -c "import json,sys; d=json.loads(sys.argv[1]); sys.exit(0 if all((x.get('data') or x).get('peer_alive') for x in d.values()) else 1)" "$st" 2>/dev/null; then
         ok "GOOSE up between RTU1 and RTU2"; else warn "GOOSE not up (menu: «Repair RTU/SCADA»)"; fi
+    info "RTU1 for the SCADA: $(rtu_label)"
+    [[ "$RTU1_MODE" == fisica ]] && bash "$UNOQ" stato
     if [[ "$v" == pce ]]; then
         pce_status
     fi
@@ -228,7 +300,7 @@ stop_lab() {
     [[ "$(variant)" == off ]] && { ok "The lab is already stopped"; return 0; }
     warn "Stopping the lab (containerlab destroy WITHOUT --cleanup: clab-Smart-Grid/ is kept). Unsaved router changes are lost."
     confirm "Proceed?" || { info "Cancelled."; return 1; }
-    if systemctl --user is-active --quiet smartgrid 2>/dev/null; then
+    if [[ -d /run/systemd/system ]] && systemctl --user is-active --quiet smartgrid 2>/dev/null; then
         say "Stopping the smartgrid service (dashboard and Agentic IP Lab)"; systemctl --user stop smartgrid
     fi
     say "Stopping the lab"
@@ -239,12 +311,13 @@ fix_current() {
     local v; v="$(variant)"
     [[ "$v" == off ]] && { warn "the lab is stopped"; return 0; }
     fix_hosts "$([[ "$v" == pce ]] && echo network.pce.yaml || echo network.yaml)"
+    apply_rtu_mode
 }
 
 
 # ── description pages: shown before starting, stopping or applying (choose Start or Back) ─────────────
-hr()   { printf '  %s%s%s\n' "$D" "────────────────────────────────────────────────────────────────────────────────────────────" "$N"; }
-h2()   { printf '\n  %s%s%s\n' "$C" "$1" "$N"; }
+hr()   { printf '  %s━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━%s╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍╍%s ▪ ▪ ▪%s\n' "$M" "$C" "$D" "$N"; }
+h2()   { printf '\n  %s//%s %s%s%s\n' "$M" "$N" "$C$B" "$1" "$N"; }
 para() { wrap 96 "  " "  " "$1"; }
 wrap() {   # wrap <width> <indent-first> <indent-rest> <text>: a capo a parole contando solo i caratteri visibili
     awk -v W="$1" -v I1="$2" -v I2="$3" '{
@@ -258,7 +331,7 @@ wrap() {   # wrap <width> <indent-first> <indent-rest> <text>: a capo a parole c
         print line
     }' <<<"$4"
 }
-item() { wrap 100 "   ${W}•${N} " "     " "$1"; }
+item() { wrap 100 "   ${M}▸${N} " "     " "$1"; }
 topo_base() {
 cat <<EOF
                         ${W}dc1${N} ─────────── ${W}dc2${N}                    core          ${D}(IP/MPLS)${N}
@@ -271,7 +344,7 @@ EOF
 }
 topo_pce() {
 cat <<EOF
-           ${M}Pola (PCE) .10${N}   ${M}GoBGP .11${N}        ${D}192.168.90.0/24 (bridge pce-sw)${N}
+           ${M}Pola (PCE) .10${N}   ${BL}GoBGP .11${N}        ${D}192.168.90.0/24 (bridge pce-sw)${N}
                  └──────┬───────┘
                         │ PCEP to all 7 routers · BGP-LS from dc1
 EOF
@@ -360,15 +433,15 @@ detail_page() {   # detail_page index → 0 = go, 1 = back
     cursor_off
     while true; do
         printf '\033[H\033[2J\n'
-        printf '  %s%s %s%s\n' "${COLS[$i]}$B" "${ICONS[$i]}" "${PAGE_TITLES[$i]}" "$N"
+        printf '  %s▓▒░%s %s%s %s%s %s░▒▓%s   %s[%02d]%s\n' "$M" "$N" "${COLS[$i]}$B" "${ICONS[$i]}" "$(upper "${PAGE_TITLES[$i]}")" "$N" "$M" "$N" "$D" $((i + 1)) "$N"
         hr
         page_body "$i"
         impact "${PAGE_IMPACT[$i]}"
         printf '\n'; hr
-        local go=" ▶ ${PAGE_GO[$i]} " back=" ← Back to the menu "
+        local go=" ▶▶ $(upper "${PAGE_GO[$i]}") " back=" ◀ BACK TO THE GRID "
         if (( sel == 0 )); then printf '\n   %s%s%s   %s%s%s' "$HL$B" "$go" "$N" "$D" "$back" "$N"
-        else printf '\n   %s%s%s   %s%s%s' "$D" "$go" "$N" "$HL$B" "$back" "$N"; fi
-        printf '      %s←/→ choose · Enter confirm · Esc back%s\n' "$D" "$N"
+        else printf '\n   %s%s%s   %s%s%s' "$D" "$go" "$N" "$HL2$B" "$back" "$N"; fi
+        printf '      %s←/→ select · ENTER execute · ESC abort%s\n' "$D" "$N"
         k="$(read_key)"
         case "$k" in
             left|right|h|l|up|down) sel=$((1 - sel)) ;;
@@ -380,7 +453,7 @@ detail_page() {   # detail_page index → 0 = go, 1 = back
 }
 
 # ── menu ─────────────────────────────────────────────────────────────────────
-ITEMS=(  "Standard lab" "Lab with PCE" "Lab with PCE + L2 services" "Apply saved L2 services" "Lab status" "Repair RTU/SCADA" "Stop the lab" "Quit")
+ITEMS=(  "Standard lab" "Lab with PCE" "Lab with PCE + L2 services" "Apply saved L2 services" "Lab status" "Repair RTU/SCADA" "Stop the lab" "RTU1: physical/virtual" "Quit")
 DESCS=(  "7 Nokia SR-SIM routers, RTUs, SCADA, telemetry, dashboard"
          "standard lab + Pola (PCE), GoBGP (BGP-LS), pce-bridge, /pce.html view"
          "lab with PCE + re-apply the L2 services of the registry (services/)"
@@ -388,27 +461,58 @@ DESCS=(  "7 Nokia SR-SIM routers, RTUs, SCADA, telemetry, dashboard"
          "routers, dashboard, GOOSE, PCEP sessions, TED, L2 services"
          "reinstall python3 and restart missing daemons"
          "containerlab destroy (clab-Smart-Grid/ is kept)"
+         ""
          "")
-ICONS=(  "▣" "◆" "◈" "⇄" "ℹ" "✚" "■" "⏻")
-COLS=(   "$G" "$M" "$BL" "$BL" "$C" "$Y" "$R" "$D")
-ACTIONS=("start_variant standard" "start_variant pce" "start_with_services" "apply_services" "status" "fix_current" "stop_lab" "quit")
+ICONS=(  "▣" "◆" "◈" "⇄" "◎" "✚" "■" "⇆" "⏻")
+COLS=(   "$C" "$M" "$BL" "$BL" "$G" "$Y" "$R" "$W" "$D")
+ACTIONS=("start_variant standard" "start_variant pce" "start_with_services" "apply_services" "status" "fix_current" "stop_lab" "rtu_cmd toggle" "quit")
+
+BANNER=(
+    '███████╗ ███╗   ███╗  █████╗  ██████╗  ████████╗      ██╗   ██████╗  ██████╗  ██╗ ██████╗ '
+    '██╔════╝ ████╗ ████║ ██╔══██╗ ██╔══██╗ ╚══██╔══╝     ██╔╝  ██╔════╝  ██╔══██╗ ██║ ██╔══██╗'
+    '███████╗ ██╔████╔██║ ███████║ ██████╔╝    ██║       ██╔╝   ██║  ███╗ ██████╔╝ ██║ ██║  ██║'
+    '╚════██║ ██║╚██╔╝██║ ██╔══██║ ██╔══██╗    ██║      ██╔╝    ██║   ██║ ██╔══██╗ ██║ ██║  ██║'
+    '███████║ ██║ ╚═╝ ██║ ██║  ██║ ██║  ██║    ██║     ██╔╝     ╚██████╔╝ ██║  ██║ ██║ ██████╔╝'
+    '╚══════╝ ╚═╝     ╚═╝ ╚═╝  ╚═╝ ╚═╝  ╚═╝    ╚═╝     ╚═╝       ╚═════╝  ╚═╝  ╚═╝ ╚═╝ ╚═════╝ '
+)
+banner() {   # logo with a cyan → pink gradient; compact on narrow terminals
+    local cols i; cols=$(tput cols 2>/dev/null || echo 100)
+    if (( cols >= 92 )); then
+        for i in "${!BANNER[@]}"; do printf '  %s%s%s\n' "${GRAD[$i]}" "${BANNER[$i]}" "$N"; done
+    else
+        printf '  %s▓▒░ SMART%s//%sGRID ░▒▓%s\n' "$C$B" "$M" "$C$B" "$N"
+    fi
+    printf '  %s▀▄▀▄▀▄%s %sIP/MPLS LAB%s %s::%s Nokia SR OS %s::%s containerlab %s::%s PCE//Pola %s::%s IEC 61850 GOOSE %s▄▀▄▀▄▀%s\n' \
+        "$M" "$N" "$W$B" "$N" "$M" "$D" "$M" "$D" "$M" "$D" "$M" "$D" "$M" "$N"
+}
+BOOTED=0
+boot() {   # short "jack-in" sequence, only the first time and only on a terminal (NO_ANIM=1 to skip)
+    (( BOOTED || ! INTERACTIVE )) && return 0
+    BOOTED=1; [[ -n "${NO_ANIM:-}" ]] && return 0
+    local l
+    printf '\033[H\033[2J\n'
+    for l in "init  neural link" "scan  sr-os fabric // 7 nodes" "sync  pcep // bgp-ls // gnmi" "load  smart-grid control plane"; do
+        printf '  %s>%s %s%-34s%s' "$M" "$N" "$C" "$l" "$N"; sleep 0.07
+        printf '%s....%s %s[ OK ]%s\n' "$D" "$N" "$G" "$N"; sleep 0.05
+    done
+    printf '  %s>%s %sJACKING IN_%s\n' "$M" "$N" "$Y$B" "$N"; sleep 0.25
+}
 
 draw_menu() {   # draw_menu selected-index current-variant
     local sel="$1" v="$2" i
-    printf '\033[H\033[2J'
-    printf '\n  %s╔══════════════════════════════════════════════════════════╗%s\n' "$C" "$N"
-    printf '  %s║%s  %s⚡ Smart-Grid IP/MPLS lab%s                                %s║%s\n' "$C" "$N" "$W" "$N" "$C" "$N"
-    printf '  %s║%s  %sNokia SR OS · containerlab · PCE (Pola) · IEC 61850 GOOSE%s %s║%s\n' "$C" "$N" "$D" "$N" "$C" "$N"
-    printf '  %s╚══════════════════════════════════════════════════════════╝%s\n' "$C" "$N"
-    printf '\n  Current state: %s\n\n' "$(variant_badge "$v")"
+    DESCS[7]="now: $(rtu_label) — Enter switches"
+    printf '\033[H\033[2J\n'
+    banner
+    printf '\n  %s▌%s %sSYS.STATE%s %s▸%s %s\n\n' "$M" "$N" "$D" "$N" "$M" "$N" "$(variant_badge "$v")"
     for i in "${!ITEMS[@]}"; do
         if (( i == sel )); then
-            printf '  %s❯ %s %-30s%s  %s%s%s\n' "$HL$B" "${ICONS[$i]}" "${ITEMS[$i]}" "$N" "$W" "${DESCS[$i]}" "$N"
+            printf '  %s▶▶ %02d %s %-30s %s %s%s%s\n' "$HL$B" $((i + 1)) "${ICONS[$i]}" "$(upper "${ITEMS[$i]}")" "$N" "$C" "${DESCS[$i]}" "$N"
         else
-            printf '    %s%s%s %-30s  %s%s%s\n' "${COLS[$i]}" "${ICONS[$i]}" "$N" "${ITEMS[$i]}" "$D" "${DESCS[$i]}" "$N"
+            printf '     %s%02d%s %s%s%s %-30s  %s%s%s\n' "$D" $((i + 1)) "$N" "${COLS[$i]}" "${ICONS[$i]}" "$N" "${ITEMS[$i]}" "$D" "${DESCS[$i]}" "$N"
         fi
     done
-    printf '\n  %s↑/↓ move · Enter select · 1-8 jump · q quit%s\n' "$D" "$N"
+    printf '\n  %s◢%s %s↑/↓ navigate%s %s◣%s %sENTER execute%s %s◢%s %s1-9 jump%s %s◣%s %sQ disconnect%s\n' \
+        "$M" "$N" "$D" "$N" "$C" "$N" "$D" "$N" "$M" "$N" "$D" "$N" "$C" "$N" "$D" "$N"
 }
 
 run_action() {   # run_action index
@@ -420,7 +524,7 @@ run_action() {   # run_action index
     fi
     cursor_on
     printf '\033[H\033[2J'
-    printf '\n  %s%s %s%s\n' "${COLS[$1]}" "${ICONS[$1]}" "${ITEMS[$1]}" "$N"
+    printf '\n  %s▓▒░%s %s%s %s%s %s░▒▓%s\n' "$M" "$N" "${COLS[$1]}$B" "${ICONS[$1]}" "$(upper "${ITEMS[$1]}")" "$N" "$M" "$N"
     $a
     pause
 }
@@ -429,15 +533,17 @@ menu_plain() {   # fallback without a terminal: numbered prompt
     local i c
     while true; do
         printf '\nSmart-Grid IP/MPLS lab — current state: %s\n' "$(variant_label "$(variant)")"
+        DESCS[7]="now: $(rtu_label)"
         for i in "${!ITEMS[@]}"; do printf '  %d) %s  %s\n' $((i + 1)) "${ITEMS[$i]}" "${DESCS[$i]}"; done
         read -r -p "Choice: " c || exit 0
-        [[ "$c" =~ ^[1-8]$ ]] && run_action $((c - 1)) || { [[ "$c" =~ ^[qQ]$ ]] && exit 0; echo "invalid choice"; }
+        [[ "$c" =~ ^[1-9]$ ]] && run_action $((c - 1)) || { [[ "$c" =~ ^[qQ]$ ]] && exit 0; echo "invalid choice"; }
     done
 }
 
 menu() {
     (( INTERACTIVE )) || { menu_plain; return; }
     local sel=0 k v n=${#ITEMS[@]}
+    boot
     while true; do
         v="$(variant)"
         cursor_off
@@ -447,8 +553,8 @@ menu() {
             up|k)     sel=$(( (sel - 1 + n) % n )) ;;
             down|j)   sel=$(( (sel + 1) % n )) ;;
             enter)    run_action "$sel" ;;
-            [1-8])    sel=$((k - 1)); draw_menu "$sel" "$v"; run_action "$sel" ;;
-            q|Q|esc)  cursor_on; printf '\n'; exit 0 ;;
+            [1-9])    sel=$((k - 1)); draw_menu "$sel" "$v"; run_action "$sel" ;;
+            q|Q|esc)  cursor_on; printf '\n  %s// connection closed%s\n\n' "$D" "$N"; exit 0 ;;
         esac
     done
 }
@@ -462,6 +568,7 @@ case "${1:-menu}" in
     status) status ;;
     stop) stop_lab ;;
     fix) fix_current ;;
-    -h|--help|help) sed -n '2,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
+    rtu) rtu_cmd "${2:-stato}" ;;
+    -h|--help|help) sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' ;;
     *) echo "unknown command: $1 (./lab.sh --help)"; exit 2 ;;
 esac

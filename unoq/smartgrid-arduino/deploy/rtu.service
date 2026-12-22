@@ -1,0 +1,20 @@
+# RTU Smart Grid come servizio di sistema sulla UNO Q (o su qualsiasi Linux).
+#   sudo mkdir -p /opt/rtu && sudo cp ../scada/*.py /opt/rtu/
+#   sudo cp rtu-a.json /opt/rtu/rtu.json          (rtu-b.json sulla RTU B)
+#   sudo cp rtu.service /etc/systemd/system/
+#   sudo systemctl enable --now rtu
+#   journalctl -u rtu -f                           (log dei cambi di stato)
+[Unit]
+Description=RTU Smart Grid (Modbus RTU -> Modbus TCP)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/rtu/rtu.py --config /opt/rtu/rtu.json
+WorkingDirectory=/opt/rtu
+RuntimeDirectory=rtu
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

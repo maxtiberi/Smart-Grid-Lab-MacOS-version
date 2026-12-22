@@ -1,12 +1,66 @@
 # Laboratorio Smart-Grid IP/MPLS
 
+**Italiano** · [English](README.en.md)
+
 Rete IP/MPLS Nokia SR-OS (7 router SR-SIM in containerlab) che trasporta una **teleprotezione IEC 61850 GOOSE** e un canale **SCADA IEC 60870-5-104**, con telemetria gNMI, una dashboard web e un agente AI che gestisce i guasti.
 
-_Aggiornato al 3 dicembre 2026._
+_Aggiornato al 10 dicembre 2026._
 
 **Per partire:** `./lab.sh` (menu per scegliere e avviare il lab standard, con PCE o con PCE + servizi L2; vedi [§10](#10-avvio-arresto-ripristino)).
 
+## Scopo del laboratorio
+
+Il laboratorio serve a **capire come funziona una Smart Grid**: quali sono i suoi elementi, come dialogano tra loro e perché una **rete IP/MPLS** è il mezzo che trasporta i loro **flussi di segnalazione e di controllo**. Non è una rete elettrica vera: la parte elettrica è simulata nella dashboard. La parte di telecomunicazione invece è reale: router Nokia SR OS, protocolli di rete e protocolli industriali sono quelli che si usano sul campo.
+
+### La Smart Grid in breve
+
+Una rete elettrica tradizionale porta l'energia in un solo verso, dalle centrali agli utenti, e viene sorvegliata con poche misure. Una **Smart Grid** aggiunge alla rete elettrica una **rete di comunicazione**: gli apparati misurano, si scambiano informazioni e ricevono comandi, così la rete elettrica può essere osservata e comandata in tempo reale. Può anche proteggersi da sola in caso di guasto.
+
+| Elemento della Smart Grid | Cosa fa | Nel laboratorio |
+|---|---|---|
+| **Generazione** (centrali, impianti rinnovabili) | produce l'energia | simulata nella dashboard (4 centrali, turbine) |
+| **Trasmissione e distribuzione** (linee, sottostazioni, alimentatori) | trasporta l'energia fino ai carichi | simulate nella dashboard (sottostazioni, linee, città) |
+| **Apparati di protezione e controllo in campo** (relè di protezione, IED, RTU) | misurano, aprono gli interruttori in caso di guasto, eseguono i comandi remoti | container `RTU1` e `RTU2`, uno per ciascuna estremità di una linea |
+| **Centro di controllo** (SCADA) | supervisiona la rete, raccoglie misure e stati, invia comandi | container `SCADA`, collegato ai router di core (data center) |
+| **Rete di telecomunicazione** | collega apparati di campo, sottostazioni e centro di controllo | 7 router Nokia SR-SIM: accesso, aggregazione, core |
+
+### I flussi che la rete deve trasportare
+
+Gli elementi della Smart Grid generano traffici con esigenze molto diverse. Ogni flusso ha nel lab il proprio servizio di rete:
+
+| Flusso | Tra chi | Protocollo | Esigenza | Servizio IP/MPLS nel lab |
+|---|---|---|---|---|
+| **Teleprotezione** | RTU1 ↔ RTU2 (le due estremità della linea protetta) | IEC 61850 GOOSE | ritardo di pochi millisecondi, costante e prevedibile; nessuna perdita; ripristino immediato dopo un guasto di rete | VPLS 100 (L2) su LSP SR-TE a ritardo minimo, Flex-Algo 128 sul ritardo, TI-LFA |
+| **Telecontrollo** | centro SCADA ↔ RTU1 | IEC 60870-5-104 | affidabilità e continuità più che velocità; percorso di riserva verso il centro di controllo | VPRN 200 (L3VPN) con due gateway (dc1, dc2) e failover |
+| **Servizi L2 dedicati** | RTU1 ↔ RTU2 su VLAN 802.1Q | traffico taggato (es. VLAN 200) | percorso scelto e garantito da un controllore centrale | EVPN su LSP calcolate dal PCE (§14) |
+| **Telemetria e gestione** | router → piattaforma di monitoraggio | gNMI | visibilità continua sullo stato della rete | gnmic → Prometheus → Grafana, dashboard |
+
+### Che cosa aggiunge la rete IP/MPLS
+
+```
+  CENTRO DI CONTROLLO          RETE IP/MPLS (SR OS)                        CAMPO (sottostazioni)
+  ┌────────┐   VPRN 200   ┌─────────┬────────────┬──────────────┐   VPLS 100 / EVPN   ┌──────┐
+  │ SCADA  │══ IEC 104 ══►│  core   │ aggregaz.  │   accesso    │◄══ GOOSE ══════════►│ RTU1 │
+  └────────┘              │ dc1 dc2 │ SR1-ACC1/2 │ ACCESS1-1/2/3│                     │ RTU2 │
+                          └─────────┴────────────┴──────────────┘                     └──────┘
+                IS-IS + Segment Routing · TI-LFA · Flex-Algo · SR-TE · PCE · gNMI
+```
+
+- **Separazione:** ogni flusso viaggia in un proprio servizio (VPLS, VPRN, EVPN). La protezione e il telecontrollo non si mescolano e non si disturbano.
+- **Determinismo:** con Segment Routing, Flex-Algo sul ritardo e LSP SR-TE la teleprotezione segue il percorso a ritardo minimo e non quello «più corto». Il PCE (§14) può imporre percorsi con vincoli, per esempio disgiunti o simmetrici.
+- **Resilienza:** TI-LFA sposta il traffico sul percorso di riserva in decine di millisecondi; per lo SCADA ci sono due gateway e il failover.
+- **Osservabilità:** la telemetria gNMI e la dashboard mostrano in tempo reale come un evento della rete (un link guasto, un ritardo che cresce) si riflette sulla rete elettrica e sulla protezione.
+
+### Che cosa si può fare nel laboratorio
+
+- Osservare la teleprotezione in esercizio: battito GOOSE, comando di **trip** su un RTU che viene ripetuto sull'altro (intertripping).
+- Guastare un link o isolare un nodo e vedere il ripristino della rete (TI-LFA, LSP di riserva) e l'effetto sulla protezione e sullo SCADA.
+- Aumentare il ritardo di un link e vedere la teleprotezione spostarsi sul percorso più veloce; lasciare che l'**Agentic IP Lab** diagnostichi e corregga il guasto (§9).
+- Con la variante PCE: creare percorsi a bassa latenza, disgiunti o simmetrici ed eseguire gli scenari guidati (§14).
+- Creare dalla dashboard nuovi servizi L2 (VPLS o EVPN, VLAN dedicate) tra le sottostazioni (§14).
+
 ## Indice
+- [Scopo del laboratorio](#scopo-del-laboratorio)
 1. [Cosa c'è](#1-cosa-cè)
 2. [Indirizzi e accessi](#2-indirizzi-e-accessi)
 3. [Topologia](#3-topologia)
@@ -306,7 +360,7 @@ Come lavorano insieme:
 
 ### Avvio guidato (consigliato)
 
-`lab.sh` è un'applicazione da terminale (in inglese, a colori) che chiede quale laboratorio avviare e lo avvia con le configurazioni giuste.
+`lab.sh` è un'applicazione da terminale (in inglese, con uno stile neon «cyberpunk») che chiede quale laboratorio avviare e lo avvia con le configurazioni giuste.
 
 ```bash
 cd SMART-GRID-LAB
@@ -323,9 +377,9 @@ cd SMART-GRID-LAB
 | **Repair RTU/SCADA** | se `apk add python3` è fallito o un daemon manca, reinstalla python3 e rilancia solo i daemon mancanti (dalle righe `exec` della topologia) |
 | **Stop the lab** | `clab destroy` senza `--cleanup` (`clab-Smart-Grid/` resta) e ferma il servizio `smartgrid` |
 
-Scegliendo un avvio, «Apply saved L2 services» o «Stop the lab» si apre prima una **pagina di descrizione**: cos'è quel laboratorio, lo schema della topologia, cosa viene avviato, cosa si può fare dopo, i servizi del registro (dove servono) e che cosa succede rispetto al lab in esecuzione (creato, ricreato, sostituito o solo aggiornato). In fondo si sceglie **▶ Start** o **← Back** con ←/→; la pagina vale come conferma. «Lab status» e «Repair RTU/SCADA» partono subito.
+Scegliendo un avvio, «Apply saved L2 services» o «Stop the lab» si apre prima una **pagina di descrizione**: cos'è quel laboratorio, lo schema della topologia, cosa viene avviato, cosa si può fare dopo, i servizi del registro (dove servono) e che cosa succede rispetto al lab in esecuzione (creato, ricreato, sostituito o solo aggiornato). In fondo si sceglie **▶ Start** o **◀ Back** con ←/→; la pagina vale come conferma. «Lab status» e «Repair RTU/SCADA» partono subito.
 
-Tasti: **↑/↓** (o j/k) per muoversi, **Invio** per scegliere, **1–8** per saltare a una voce, **q** o **Esc** per uscire. Le conferme si scelgono con **←/→** e partono da **No**, così un Invio distratto non ricrea il lab. Senza un terminale interattivo (per esempio in una pipe) il menu diventa numerato.
+Tasti: **↑/↓** (o j/k) per muoversi, **Invio** per scegliere, **1–8** per saltare a una voce, **q** o **Esc** per uscire. Le conferme si scelgono con **←/→** e partono da **No**, così un Invio distratto non ricrea il lab. Senza un terminale interattivo (per esempio in una pipe) il menu diventa numerato. `NO_ANIM=1` salta la sequenza di avvio, `NO_COLOR=1` toglie i colori.
 
 Gli stessi comandi senza menu, utili negli script:
 ```bash
@@ -369,7 +423,7 @@ bash start-all.sh --reconfigure         # richiede di nuovo l'indirizzo
 ```bash
 cd SMART-GRID-LAB/SMART-GRID-DEMO
 bash start-lab.sh                 # clab deploy + avvio di ping-service.js (porta 3000, log /tmp/ping-service.log)
-bash start-lab.sh --redeploy      # prima distrugge il lab (clab destroy --cleanup), poi lo ricrea
+bash start-lab.sh --redeploy      # prima distrugge il lab (senza --cleanup), poi lo ricrea; oggi è preferibile ./lab.sh
 ```
 Poi:
 ```bash
@@ -392,12 +446,13 @@ node agentic-ip-lab/bin/check-lab.js       # modello dell'agente allineato a net
 
 ### Configurazione e persistenza
 - La configurazione di avvio dei router è in `SMART-GRID-DEMO/clab-Smart-Grid/<nodo>/A/config/cf3/config.cfg`. **Le modifiche non salvate (`admin save`) si perdono al riavvio del router.**
-- ⚠ `clab destroy --cleanup` (usato da `start-lab.sh --redeploy`) rimuove la cartella del lab: fai prima una copia di `clab-Smart-Grid/` se contiene configurazioni salvate che vuoi conservare.
+- ⚠ `clab destroy --cleanup` rimuove la cartella del lab (nessuno script del progetto lo usa più): fai prima una copia di `clab-Smart-Grid/` se contiene configurazioni salvate che vuoi conservare.
 - Per le modifiche permanenti: modificare la configurazione, poi `admin save` su ogni nodo toccato.
 
 ### Arresto
 ```bash
-cd SMART-GRID-DEMO && sudo clab destroy -t network.yaml --cleanup     # attenzione: vedi sopra
+./lab.sh stop                                                  # consigliato: ferma lab e servizio smartgrid
+cd SMART-GRID-DEMO && sudo clab destroy -t network.yaml        # a mano (senza --cleanup: clab-Smart-Grid/ resta)
 ```
 Prima di fermare Agentic IP Lab con un guasto attivo usa `SIGTERM` (non `kill -9`): ripristina il lab prima di uscire.
 
@@ -412,9 +467,7 @@ Prima di fermare Agentic IP Lab con un guasto attivo usa `SIGTERM` (non `kill -9
 | Servizio SCADA di RTU2 | RTU2 ha `eth2` 192.168.200.10/29 ma ACCESS1-3 non ha la VPRN 200 | la gamba SCADA di RTU2 non è servita; il SCADA parla solo con RTU1 |
 | IS-IS | sui dc esiste un'istanza `isis 0` vuota | usare sempre l'istanza **1** nei comandi e nei path gNMI |
 | Etichette | nella mappa MPLS di `smart-grid.html` e in `diagrams.html` RTU1 e RTU2 hanno gli IP di management **scambiati** (reali: RTU1 `.6`, RTU2 `.7`; `telemetry.html` è corretto) | solo documentazione a video |
-| Script obsoleti | `SmartGrid-Nokia-Dashboard/scripts/update-ips.sh` ha una mappatura di un lab precedente (`DC-1`, `leaf-…`) e non serve più: gli IP sono fissi | ignorarlo |
-| Copie del daemon | `SMART-GRID-DEMO/script/tpt-daemon.py` (singolare) è una copia vecchia non usata | usare solo `scripts/` (§5, §8) |
-| README della dashboard | contiene indicazioni datate (`update-ips.sh`, apertura del file locale) | la pagina è servita da http://<IP-SERVER>:3000/smart-grid.html |
+| README della dashboard | in inglese e meno aggiornato di questo (per esempio sull'apertura del file locale) | la pagina è servita da http://<IP-SERVER>:3000/smart-grid.html |
 | Rete dei container | i container non hanno accesso diretto a Internet; `network.yaml` usa il proxy `http://<IP-PROXY>:8000` (impostabile con `LAB_HTTP_PROXY`, vedi `SMART-GRID-DEMO/.env.example`) per `apk` | per installare pacchetti serve il proxy |
 | Privilegi | `tc` e `nsenter` richiedono `sudo` senza password (presente) | necessario per la perdita di pacchetti (`netem`) di Agentic IP Lab |
 
@@ -438,7 +491,8 @@ Prima di fermare Agentic IP Lab con un guasto attivo usa `SIGTERM` (non `kill -9
 
 ```
 SMART-GRID-LAB/
-├── README.md                          questo file
+├── README.md, README.en.md            questo file, in italiano e in inglese
+├── .github/workflows/checks.yml       CI: shellcheck, sintassi JS/Python/JSON, test dei servizi L2, allineamento di build.py
 ├── SMART-GRID-DEMO/                   definizione e stato del lab containerlab
 │   ├── network.yaml                   topologia (fonte di verità), host, telemetria
 │   ├── start-lab.sh                   deploy del lab + avvio del backend della dashboard
@@ -451,18 +505,21 @@ SMART-GRID-LAB/
 │   ├── clab-Smart-Grid/               stato del lab: config salvate, inventari ansible/nornir
 │   └── network.drawio, *.svg          diagrammi della topologia
 ├── .env.example                       modello di .env: LAB_BIND, indirizzo dei web server
-├── lab.sh                             avvio guidato: sceglie e avvia il lab (standard / PCE / PCE + VLAN 200)
-├── Makefile                           comandi rapidi (`make help`): PCE, scenari, dashboard
+├── lab.sh                             avvio guidato: sceglie e avvia il lab (standard / PCE / PCE + servizi L2)
+├── Makefile                           comandi rapidi (`make help`): PCE, scenari, dashboard, test
 ├── scenarios/                         scenari PCE: scenarios.json, run.py (§14)
 ├── services/                          registro dei servizi L2 (VPLS/EVPN): un JSON per servizio (§14)
 ├── docs/pce/                          guida PCE e report delle fasi di sviluppo
 ├── Traffic-Gen-V1/retrogen/           RETROGEN + lab_traffic.py: traffico verso le interfacce dei router (§8)
 └── SmartGrid-Nokia-Dashboard/         dashboard web e backend
-    ├── ping-service.js                backend (porta 3000): ping, gNMI, TPT, simulazione guasti, PCE, servizi L2
+    ├── ping-service.js                backend (porta 3000): rotte HTTP e avvio del server
+    ├── lib/                           moduli del backend: context (config), tpt, gnmi, node-data, telemetry, health, pce-proxy, cli
     ├── services.js / services.html    servizi L2: generazione, applicazione, verifica / pagina «Servizi L2»
+    ├── topo-map.js, i18n.js           moduli comuni di pce.html e services.html: mappa della rete, lingua IT/EN
+    ├── test/                          test di services.js e dell'allowlist del terminale (`node --test SmartGrid-Nokia-Dashboard/test/`)
     ├── smart-grid.html / smart-grid.js / turbine-*.{js,css}   pagina principale
     ├── telemetry.html, network-topology.html, tpt-simulator.html, diagrams.html, …   pagine accessorie
-    ├── config.json                    nodi, IP, RTU e servizi
+    ├── config.json                    nodi, IP, RTU e servizi; «topology»: mappa, link e siti L2 (servita da /api/topology)
     ├── scripts/tpt-daemon.py          sorgente del daemon (da copiare in SMART-GRID-DEMO/scripts)
     ├── scripts/traffic-load.sh        traffico di fondo RTU1 ↔ RTU2
     ├── scripts/test_load_generator.py test del generatore di carico (loopback)
@@ -491,6 +548,16 @@ Guida completa, architettura, API, limiti, Codespaces ed esercizi per gli studen
 La dashboard ha una pagina **Servizi L2** (`http://localhost:3000/services.html`, collegata da `pce.html` e dalla mappa MPLS) che crea un servizio **VPLS** o **EVPN** tra ACCESS1-1 e ACCESS1-3 e applica la configurazione a tutti i livelli: porta di accesso in dot1q, BGP EVPN, tag di tunnel e template del PCE, servizio, LSP del PCE (una per verso) e sotto-interfacce `eth1.<vlan>` degli RTU. Prima di applicare mostra l'anteprima dei comandi per router ed esegue `validate` e `compare`; dopo verifica il servizio e il ping tra gli RTU.
 
 Il processo completo di creazione di servizi e LSP, con gli schemi, è in [`docs/pce/SERVIZI-E-LSP.md`](docs/pce/SERVIZI-E-LSP.md).
+
+#### La console dei servizi
+
+La pagina è una console di rete in stile «cyberpunk» (IT/EN):
+
+- colonna **Nodi**, **mappa** e **service feed**: ogni router è un anello con un segmento per servizio (PE in rosso, P in ciano); i link si animano quando portano i servizi selezionati; una cometa per verso va da RTU a RTU, con i tag VLAN accanto agli RTU. Clic su un router o un servizio per evidenziarlo, `Esc` per azzerare;
+- **terminale interattivo** sotto la mappa: un blocco di contesto è *derivato* da TED, registro e LSP del PCE (ed è etichettato così). Comandi locali: `help`, `nodes`, `services`, `select <router>`, `trace <servizio>`, `disconnect`, `clear`, `history`. `show …`, `ping …` e `traceroute …` vengono **eseguiti davvero sul router selezionato** via SSH (filtri `| match`, `| count`, `| no-more`); frecce per la cronologia, `Tab` per completare;
+- sotto la console: registro, modulo del nuovo servizio, anteprima e log delle operazioni.
+
+> **Nota di sicurezza.** È un laboratorio: la dashboard **non ha autenticazione** e usa le credenziali di default dei router. L'API dei servizi modifica la configurazione dei router; il terminale accetta solo comandi in lettura (allowlist in `lib/cli.js`, token facoltativo `SMARTGRID_CLI_TOKEN`). Non esporre la porta 3000 su reti non fidate.
 
 I servizi sono salvati nel registro [`services/`](services/README.md) (un JSON per servizio) e `lab.sh` li riapplica dopo l'avvio. Il servizio della VLAN 200 su LSP del PCE (`TELEPROTECTION-PCE-CONTROLLED`) è il primo del registro; come funziona il legame tra il servizio e le LSP del PCE: [`docs/pce/L2-VLAN200.md`](docs/pce/L2-VLAN200.md).
 

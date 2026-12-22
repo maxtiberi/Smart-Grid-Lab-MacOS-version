@@ -227,7 +227,7 @@ Fonte unica di verità per l'intero sistema, letta a runtime sia dal backend sia
 - `mplsNetwork` — credenziali gNMI, container e binario `gnmic`, inventario nodi e relativi IP/porte.
 - `grid` — parametri della simulazione elettrica (domanda città, numero di unità di trasmissione, percentuale di perdita per unità offline).
 
-Poiché containerlab può riassegnare gli indirizzi IP ad ogni redeploy, il progetto fornisce `scripts/update-ips.sh` per risincronizzare `config.json` con gli IP correnti dei container (modalità dry-run di default, `--apply` per scrivere).
+Gli indirizzi di management sono fissi in `SMART-GRID-DEMO/network.yaml` (`mgmt-ipv4`) e coincidono con quelli di `config.json`: dopo un redeploy non c'è nulla da risincronizzare.
 
 ---
 

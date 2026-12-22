@@ -1,0 +1,29 @@
+{
+  "nome": "RTU B",
+  "rete": "pe2 · 10.51.1.10",
+  "carico": "lampada condivisa (ramo B)",
+  "indirizzo": "0.0.0.0",
+  "porta": 502,
+  "seriale": "/dev/ttyUSB0",
+  "baud": 19200,
+  "ied": [
+    4,
+    2
+  ],
+  "periodo_s": 0.5,
+  "timeout_risposta_s": 0.3,
+  "file_stato": "/run/rtu/stato.json",
+  "display": {
+    "pagine": [
+      "stato",
+      "schema",
+      "immagine"
+    ],
+    "periodo_pagina_s": 60,
+    "immagine": "/opt/rtu/immagini/banco.png",
+    "didascalia": "Lab Smart Grid su IP/MPLS",
+    "intervallo_minimo_s": 3,
+    "parziali_prima_del_completo": 30,
+    "ruota_180": false
+  }
+}

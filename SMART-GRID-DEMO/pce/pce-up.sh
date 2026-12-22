@@ -18,6 +18,25 @@ SERVICE=1; [[ "${1:-}" == "--no-service" ]] && SERVICE=0
 TARGET="${PCE_TOPOLOGY:-network.pce.yaml}"
 
 say() { printf '\n\033[1;36m▶ %s\033[0m\n' "$*"; }
+
+# systemd è attivo? Nei devcontainer «systemctl» è un segnaposto che risponde sempre OK: senza systemd non c'è servizio.
+[[ -d /run/systemd/system ]] || SERVICE=0
+
+# ── Controlli prima di toccare il lab ─────────────────────────────────────────
+CLAB_MIN=0.69.0      # prima versione con il tipo nokia_srsim e il campo «components»
+fail=0
+command -v clab >/dev/null || { echo "✗ containerlab non trovato"; exit 1; }
+CLAB_VER="$(clab version 2>/dev/null | awk '$1=="version:" {print $2; exit}')"
+if [[ -n "$CLAB_VER" && "$(printf '%s\n%s\n' "$CLAB_MIN" "$CLAB_VER" | sort -V | head -1)" != "$CLAB_MIN" ]]; then
+    echo "✗ containerlab $CLAB_VER è troppo vecchio: serve almeno $CLAB_MIN. Ricostruisci il devcontainer oppure:"
+    echo "  bash -c \"\$(curl -sL https://get.containerlab.dev)\" -- -v 0.83.0"
+    fail=1
+fi
+SRSIM_IMG="$(awk '$1=="image:" && $2 ~ /srsim/ {print $2; exit}' "$TARGET" 2>/dev/null || true)"
+SRSIM_IMG="${SRSIM_IMG:-localhost/nokia/srsim:25.10.R1}"
+docker image inspect "$SRSIM_IMG" >/dev/null 2>&1 || { echo "✗ manca l'immagine $SRSIM_IMG: docker load -i <file SR-SIM>.tar"; fail=1; }
+[[ -s license.txt ]] || { echo "✗ manca la licenza SR-SIM: copiala in $DEMO_DIR/license.txt"; fail=1; }
+(( fail == 0 )) || { echo "Il lab non è stato toccato."; exit 1; }
 ROUTERS="192.168.30.2 192.168.30.3 192.168.30.4 192.168.30.5 192.168.30.11 192.168.30.12 192.168.30.13"
 
 if [[ "$TARGET" == "network.pce.yaml" ]]; then

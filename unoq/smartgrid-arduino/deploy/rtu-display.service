@@ -1,0 +1,21 @@
+# Display e-ink della RTU, sul lato Linux della UNO Q. Richiede rtu.service
+# e lo sketch firmware/rtu_unoq_display caricato sul microcontrollore.
+#   sudo apt install python3-pil fonts-dejavu-core
+#   sudo cp ../scada/*.py /opt/rtu/            (comprende display_eink.py e bridge_router.py)
+#   sudo mkdir -p /opt/rtu/immagini && sudo cp immagini/*.png /opt/rtu/immagini/
+#   sudo cp rtu-display.service /etc/systemd/system/
+#   sudo systemctl enable --now rtu-display
+#   journalctl -u rtu-display -f
+[Unit]
+Description=Display e-ink della RTU Smart Grid
+After=rtu.service arduino-router.service
+Wants=rtu.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/rtu/display_eink.py --config /opt/rtu/rtu.json
+WorkingDirectory=/opt/rtu
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

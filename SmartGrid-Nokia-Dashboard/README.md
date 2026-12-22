@@ -41,6 +41,7 @@ Combines animated power-grid simulation with live telemetry from real Nokia SR-1
         │  • /api/tpt/*  → proxy to tpt-daemon.py          │
         │  • /gnmic/node/:id  → live node telemetry        │
         │  • /gnmi/status|start|stop  (legacy gNMI svc)    │
+        │  • /api/topology, /api/pce/*, /api/services      │
         └────────────────────┬────────────────────────────┘
                              │  REST (fetch)
                              ▼
@@ -62,6 +63,25 @@ Combines animated power-grid simulation with live telemetry from real Nokia SR-1
  │    └─ tpt-daemon.py (HTTP :8850, UDP GOOSE :61850) ──────────► │
  └────────────────────────────────────────────────────────────────┘
 ```
+
+**Backend modules.** `ping-service.js` holds only the HTTP routes and the server start-up; the logic is in `lib/`:
+
+| Module | Content |
+|---|---|
+| `lib/context.js` | `config.json`, port, IP whitelist, network access (`net-exec.js`), gNMI credentials |
+| `lib/tpt.js` | proxy to the RTU `tpt-daemon.py` |
+| `lib/gnmi.js` | gnmic calls (get/subscribe) |
+| `lib/node-data.js` | per-node data for the popups (`/gnmic/node/:id`) |
+| `lib/telemetry.js` | SR-TE LSPs, telemetry and SSE streams |
+| `lib/health.js` | access and link health polls |
+| `lib/pce-proxy.js` | proxy `/api/pce/*` → pce-bridge |
+| `lib/cli.js` | `/api/cli`: read-only router commands for the `services.html` terminal (allowlist `show` / `ping` / `traceroute`, filters `\| match`, `\| count`, `\| no-more`) |
+
+`services.js` (L2 services) and `scenarios.js` (PCE scenarios) are separate modules mounted on `/api/services` and `/api/pce/scenarios`.
+
+**Shared front-end modules** of `pce.html` and `services.html`: `topo-map.js` draws the network map (tiers, routers, links L1–L8, RTUs, LSPs with halo, flow and arrows) from `/api/topology`; `i18n.js` handles the IT/EN switch (`localStorage` key `tp-lang`, shared with the Home), DOM translation and the rewriting of server messages.
+
+**Tests:** `node --test SmartGrid-Nokia-Dashboard/test/` (no lab needed). The same checks run in GitHub Actions (`.github/workflows/checks.yml` at the repository root).
 
 **Request flow for link health:**
 1. Browser polls `/api/mpls/link-health` every 15 s
@@ -228,12 +248,7 @@ Or open `smart-grid.html` directly in any browser.
 
 ### After every `clab redeploy`
 
-SR-OS container IPs can change. Sync `config.json`:
-
-```bash
-bash scripts/update-ips.sh          # dry-run: shows diff
-bash scripts/update-ips.sh --apply  # writes changes
-```
+The management IPs are fixed in `SMART-GRID-DEMO/network.yaml` (`mgmt-ipv4`) and match `config.json`: nothing to sync.
 
 ---
 
@@ -247,6 +262,9 @@ All endpoints are on `ping-service.js` at `http://localhost:3000`.
 |---|---|---|
 | GET | `/health` | Service liveness: `{status: "ok", service: "ping-service"}` |
 | GET | `/ping?ip=X.X.X.X` | ICMP to a whitelisted IP: `{ip, alive, timestamp}` |
+| GET | `/api/cli` | Terminal capabilities: `enabled`, `tokenRequired`, allowed verbs and router names |
+| POST | `/api/cli` | `{node, cmd}` → runs a **read-only** command on the router over SSH (`show`, `ping` with count ≤ 10, `traceroute`); configuration, admin, file, clear, tools, redirections and chaining are rejected; one command per router at a time, 20–35 s timeout, output capped. Optional token: `SMARTGRID_CLI_TOKEN` or `config.json` «cli.token» → header `X-CLI-Token`; `cli.enabled: false` turns it off |
+| GET | `/api/topology` | Map topology from `config.json` «topology» (coordinates, tiers, links, L2 sites) plus node names, system IPs and roles; no credentials |
 
 ### gNMI (via gnmic container)
 
@@ -363,6 +381,8 @@ All TPT endpoints proxy to both RTU daemons at `http://192.168.30.7:8850` and `h
 }
 ```
 
+**`topology` section:** single source of the network map used by `pce.html` and `services.html` (`map` coordinates on the 880×548 canvas, `tiers`, `links` L1–L8 with speed in Gbps) and of the sites allowed for L2 services (`sites`: access router, port towards the RTU, RTU interface, short name used in LSP names, RTU position on the map). `services.js` reads the sites from here. To add a site, add it under `topology.sites` and restart the backend.
+
 The frontend fetches this via `/api/config` (served by ping-service). Both `pingServiceUrl` and all node IPs/ports are read from this file at runtime — nothing is hard-coded in the frontend.
 
 ### Enabling gNMI on an SR-OS node
@@ -453,7 +473,7 @@ Daemon flags for a load that starts with the daemon: `--load-mbps 10 [--load-siz
 - The GOOSE heartbeat shares the access port with the load, so the generator is capped at **900 pkt/s** (≈ 10.6 Mbit/s payload) and pauses itself if the peer's GOOSE is silent for 10 s (link/node failure, or the load starving it). It resumes by itself after 5 s of regular GOOSE — at most 3 times in 10 minutes — and an explicit stop is never undone.
 - To go beyond ~12 Mbit/s the packets must be bigger: raise the SAP port MTU (`1/1/c3/1` on ACCESS1-1 and ACCESS1-3 is 1514) and the VPLS 100 service MTU. Network ports (8936 B) and the RTU `eth1` (9500 B) already allow jumbo frames; with 9000 B packets the same 1000 pkt/s would carry ~70 Mbit/s. This is a router configuration change and has **not** been applied.
 
-**Deploying a new `tpt-daemon.py`:** the file bind-mounted into the containers is `SMART-GRID-DEMO/scripts/tpt-daemon.py` (see `network.yaml`), *not* `scripts/` of this repo, and `install-tpt.sh` skips the copy when a file is already there. Copy it in place (`cat scripts/tpt-daemon.py > ../SMART-GRID-DEMO/scripts/tpt-daemon.py`, same inode), check it *inside* the container (`docker exec RTU1 grep -c load/start /app/tpt-daemon.py`), then restart the two daemons (a running Python process keeps the old code in memory). A restart stops the load: start it again with `traffic-load.sh`. (`SMART-GRID-DEMO/script/tpt-daemon.py`, singular, is an older stray copy that nothing uses.)
+**Deploying a new `tpt-daemon.py`:** the file bind-mounted into the containers is `SMART-GRID-DEMO/scripts/tpt-daemon.py` (see `network.yaml`), *not* `scripts/` of this repo, and `install-tpt.sh` skips the copy when a file is already there. Copy it in place (`cat scripts/tpt-daemon.py > ../SMART-GRID-DEMO/scripts/tpt-daemon.py`, same inode), check it *inside* the container (`docker exec RTU1 grep -c load/start /app/tpt-daemon.py`), then restart the two daemons (a running Python process keeps the old code in memory). A restart stops the load: start it again with `traffic-load.sh`.
 
 ### Fault indicator in the dashboard
 
@@ -480,18 +500,6 @@ Steps: checks Docker + containers running → installs Python 3 → copies and c
 
 Starts/stops/measures the RTU1 ↔ RTU2 background load through the daemon API (same `docker exec … wget` transport as `ping-service.js`). See *Background traffic between RTU1 and RTU2* above.
 
-### `scripts/update-ips.sh`
-
-Syncs SR-OS node IPs in `config.json` with current container IPs (necessary after `clab redeploy`).
-
-```bash
-bash scripts/update-ips.sh           # dry-run
-bash scripts/update-ips.sh --apply   # write changes
-```
-
-Maps: dc1→DC-1, dc2→DC-2, acc1→SR1-ACC1, acc2→SR1-ACC2, a1-1→ACCESS1-1, a1-2→ACCESS1-2, a1-3→ACCESS1-3
-
----
 
 ## File Structure
 
@@ -510,8 +518,7 @@ SmartGrid-Nokia-Dashboard/
 ├── lab.yaml                 # Containerlab topology definition (reference)
 ├── scripts/
 │   ├── install-tpt.sh       # Deploy tpt-daemon.py to RTU containers
-│   ├── tpt-daemon.py        # IEC 61850 GOOSE daemon (runs in RTU containers)
-│   └── update-ips.sh        # Sync config.json IPs after clab redeploy
+│   └── tpt-daemon.py        # IEC 61850 GOOSE daemon (runs in RTU containers)
 ├── Avvia Dashboard.command  # macOS double-click launcher
 ├── package.json             # npm start → node ping-service.js
 ├── proto/                   # gNMI + gNMI_ext protobuf definitions (legacy)
@@ -569,13 +576,7 @@ docker exec clab-smart_grid-rtu1 curl -s http://192.168.100.3:8850/health
 
 ### Dashboard shows wrong link states after lab redeploy
 
-IPs have changed. Run:
-```bash
-bash scripts/update-ips.sh --apply
-# Then restart ping-service
-pkill -f 'node ping-service.js'
-node ping-service.js &
-```
+The routers are still booting (SR-SIM needs several minutes) or the backend lost its gNMI subscriptions. Check with `./lab.sh status` from the repository root, then restart the backend: `systemctl --user restart smartgrid` (or stop and rerun `bash start-all.sh`).
 
 ---
 

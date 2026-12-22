@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Ponte UDP sul Mac: UNO Q (Wi-Fi) <-> devcontainer del lab. Sempre acceso.
+     Lo installa lab/installa-mac.sh. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>it.smartgrid.ponte-udp</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__PYTHON__</string>
+    <string>__HOME__/.smartgrid/ponte_udp.py</string>
+    <string>--ascolta</string><string>14789</string>
+    <string>--verso</string><string>__DEVCONTAINER__:14789</string>
+  </array>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><true/>
+  <key>StandardOutPath</key><string>__HOME__/.smartgrid/ponte_udp.log</string>
+  <key>StandardErrorPath</key><string>__HOME__/.smartgrid/ponte_udp.log</string>
+</dict>
+</plist>

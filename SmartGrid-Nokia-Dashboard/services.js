@@ -22,10 +22,8 @@ const CREDS = CONFIG.mplsNetwork.credentials;
 const NODES = Object.values(CONFIG.mplsNetwork.nodes).reduce((m, n) => (m[n.name] = n, m), {});
 
 // ── siti consentiti: router di accesso, porta verso l'RTU, interfaccia dell'RTU ──────────────────────
-const SITES = {
-    'ACCESS1-1': { port: '1/1/c3/1', host: 'RTU1', hostIf: 'eth1', short: 'a11' },
-    'ACCESS1-3': { port: '1/1/c3/1', host: 'RTU2', hostIf: 'eth1', short: 'a13' },
-};
+const SITES = Object.fromEntries(Object.entries((CONFIG.topology && CONFIG.topology.sites) || {})
+    .filter(([k]) => !k.startsWith('_')));   // da config.json «topology.sites»: router, porta, RTU, interfaccia
 const LEGACY_SAP_SERVICE = 'TELEPROTECTION';      // VPLS 100 (GOOSE): sul SAP :* dopo il passaggio a dot1q
 const PROTECTED_SERVICES = new Set(['TELEPROTECTION', 'RTU-SCADA', 'SCADA']);   // mai toccati
 const RESERVED_VLANS = new Set([0, 1, 4095]);
@@ -441,7 +439,7 @@ async function handle(req, res, u) {
     return true;
 }
 
-module.exports = { handle, listServices, getService, preview, apply, remove, verify, plan, normalize };
+module.exports = { sros, handle, listServices, getService, preview, apply, remove, verify, plan, normalize };
 
 // ── riga di comando ──────────────────────────────────────────────────────────────────────────────────
 if (require.main === module) {

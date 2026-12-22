@@ -1,0 +1,58 @@
+# Controlli statici e test che non richiedono il laboratorio (niente containerlab, router o licenze).
+name: checks
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Script di shell (shellcheck, solo errori)
+        run: |
+          sudo apt-get install -y shellcheck >/dev/null
+          git ls-files '*.sh' | xargs shellcheck -S error
+
+      - name: JavaScript (sintassi del backend e dei moduli del frontend)
+        run: |
+          for f in $(git ls-files 'SmartGrid-Nokia-Dashboard/*.js' 'SmartGrid-Nokia-Dashboard/lib/*.js'); do
+            node --check "$f" || exit 1
+          done
+
+      - name: Script inline delle pagine della dashboard
+        run: |
+          mkdir -p "$RUNNER_TEMP/inline"
+          for f in SmartGrid-Nokia-Dashboard/pce.html SmartGrid-Nokia-Dashboard/services.html; do
+            out="$RUNNER_TEMP/inline/$(basename "$f").js"
+            python3 -c "import re,sys; s=open(sys.argv[1]).read(); open(sys.argv[2],'w').write('\n'.join(re.findall(r'<script>(.*?)</script>', s, re.S)))" "$f" "$out"
+            node --check "$out" || exit 1
+          done
+
+      - name: Test dei servizi L2 (node:test)
+        run: node --test SmartGrid-Nokia-Dashboard/test/*.test.js
+
+      - name: Python (compilazione)
+        run: git ls-files '*.py' | xargs python3 -m py_compile
+
+      - name: JSON di configurazione e registro dei servizi
+        run: |
+          for f in SmartGrid-Nokia-Dashboard/config.json scenarios/scenarios.json $(git ls-files 'services/*.json'); do
+            [ -f "$f" ] || continue
+            python3 -m json.tool "$f" >/dev/null || { echo "JSON non valido: $f"; exit 1; }
+          done
+
+      - name: File generati dalla variante PCE allineati a build.py
+        run: |
+          python3 SMART-GRID-DEMO/pce/build.py >/dev/null
+          git diff --exit-code -- SMART-GRID-DEMO/network.pce.yaml SMART-GRID-DEMO/pce/configs \
+            || { echo "network.pce.yaml o pce/configs non sono allineati: rilancia python3 SMART-GRID-DEMO/pce/build.py e committa"; exit 1; }

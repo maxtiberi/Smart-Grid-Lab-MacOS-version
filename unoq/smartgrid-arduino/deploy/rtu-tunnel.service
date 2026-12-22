@@ -1,0 +1,16 @@
+# Tunnel VXLAN della UNO Q verso il lab sul Mac (vedi tunnel-rtu.sh).
+# Lo installa deploy/installa-unoq.sh.
+[Unit]
+Description=Tunnel VXLAN della RTU verso il lab Containerlab sul Mac
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# il Wi-Fi a volte e' pronto dopo network-online: riprova per un minuto
+ExecStart=/bin/sh -c 'for i in $(seq 30); do /bin/sh /opt/rtu/tunnel-rtu.sh su && exit 0; sleep 2; done; exit 1'
+ExecStop=/bin/sh /opt/rtu/tunnel-rtu.sh giu
+
+[Install]
+WantedBy=multi-user.target

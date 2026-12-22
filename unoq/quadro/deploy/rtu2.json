@@ -1,0 +1,7 @@
+{
+  "nome": "RTU2",
+  "rete": "ACCESS1-3 · 192.168.200.10",
+  "indirizzo_comune": 1,
+  "periodo_misura_s": 1.0,
+  "quadro_iniziale": "sezionato"
+}
