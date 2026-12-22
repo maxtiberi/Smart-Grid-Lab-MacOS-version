@@ -75,6 +75,7 @@ Combines animated power-grid simulation with live telemetry from real Nokia SR-1
 | `lib/telemetry.js` | SR-TE LSPs, telemetry and SSE streams |
 | `lib/health.js` | access and link health polls |
 | `lib/pce-proxy.js` | proxy `/api/pce/*` → pce-bridge |
+| `lib/scada.js` | parses the SCADA log for `/api/scada/status` (IEC 104 session, active uplink, last measurement, stale log) |
 | `lib/cli.js` | `/api/cli`: read-only router commands for the `services.html` terminal (allowlist `show` / `ping` / `traceroute`, filters `\| match`, `\| count`, `\| no-more`) |
 
 `services.js` (L2 services) and `scenarios.js` (PCE scenarios) are separate modules mounted on `/api/services` and `/api/pce/scenarios`.
@@ -381,7 +382,7 @@ All TPT endpoints proxy to both RTU daemons at `http://192.168.30.7:8850` and `h
 }
 ```
 
-**`topology` section:** single source of the network map used by `pce.html` and `services.html` (`map` coordinates on the 880×548 canvas, `tiers`, `links` L1–L8 with speed in Gbps) and of the sites allowed for L2 services (`sites`: access router, port towards the RTU, RTU interface, short name used in LSP names, RTU position on the map). `services.js` reads the sites from here. To add a site, add it under `topology.sites` and restart the backend.
+**`topology` section:** single source of the network map used by `pce.html` and `services.html` (`map` coordinates on the 880×548 canvas, `tiers`, `links` L1–L8 with speed in Gbps) and of the sites allowed for L2 services (`sites`: access router, port towards the RTU, RTU interface, short name used in LSP names, RTU position on the map). `services.js` reads the sites from here. To add a site, add it under `topology.sites` and restart the backend. `topology.scada` describes the SCADA ↔ RTU service shown in `services.html` (uplinks, first = primary; RTUs, with `served` = VPRN configured on the access router).
 
 The frontend fetches this via `/api/config` (served by ping-service). Both `pingServiceUrl` and all node IPs/ports are read from this file at runtime — nothing is hard-coded in the frontend.
 

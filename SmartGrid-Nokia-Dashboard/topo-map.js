@@ -14,6 +14,7 @@
     const lkey = (a, b) => [a, b].sort().join('~');
     const GLY_R = '<path class="gly" d="M-17 0H-6M-10-4l4 4-4 4M17 0H6M10-4l-4 4 4 4M0-6V-17M-4-13l4-4 4 4M0 6V17M-4 13l4 4 4-4"/>';
     const GLY_RTU = '<circle class="glyd" cx="-10" cy="-9" r="1.7"/><circle class="glyd" cx="-4.5" cy="-9" r="1.7"/><path class="gly" d="M-11-2H11M-11 4H11M-11 10H4"/>';
+    const GLY_SCADA = '<rect class="gly" x="-12" y="-10" width="24" height="15" rx="1.5"/><path class="gly" d="M0 5v5M-7 10H7"/>';
     const PALETTE = ['#7b5fd9', '#a8741a', '#3f8a74', '#4a4a68', '#b4541f', '#6a6a8a'];   // colori delle LSP e dei servizi
     let TOPO = null;
 
@@ -41,7 +42,7 @@
         return geo;
     }
 
-    const chevron = (x, y, ang, col, sz) => `<path d="M${-sz} ${-sz * .85}L${sz * .75} 0L${-sz} ${sz * .85}Z" transform="translate(${x} ${y}) rotate(${ang})" fill="${col}" stroke="var(--surface)" stroke-width="1.4" stroke-linejoin="round"/>`;
+    const chevron = (x, y, ang, col, sz, k) => `<path opacity="${k}" d="M${-sz} ${-sz * .85}L${sz * .75} 0L${-sz} ${sz * .85}Z" transform="translate(${x} ${y}) rotate(${ang})" fill="${col}" stroke="var(--surface)" stroke-width="1.4" stroke-linejoin="round"/>`;
 
     // Disegna un percorso (lista di nodi) sui link. style: 'flow' (LSP: alone, flusso, frecce), 'dotted' (LSP dei router),
     // 'igp' (tratteggio). hit: {attr, title} aggiunge una linea invisibile cliccabile per segmento.
@@ -51,12 +52,12 @@
             const g = geo[lkey(hops[j], hops[j + 1])]; if (!g) continue;
             const fwd = g.l.a === hops[j], x1 = g.a.x + g.px * off, y1 = g.a.y + g.py * off, x2 = g.b.x + g.px * off, y2 = g.b.y + g.py * off;
             if (o.style === 'dotted') out.over.push(`<line class="rtl" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3" opacity="${.75 * k}"/>`);
-            else if (o.style === 'igp') out.over.push(`<line class="igp" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3" opacity="${k}"/>`);
+            else if (o.style === 'igp') out.over.push(`<line class="igp${o.live ? (fwd ? ' live' : ' live rev') : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="3" opacity="${k}"/>`);
             else {
                 out.under.push(`<line class="lsp-halo" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${wide ? 12 : 9}" opacity="${.24 * k}"/>`);
                 out.over.push(`<line class="flow${fwd ? '' : ' rev'}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${col}" stroke-width="${wide ? 4 : 3}" opacity="${k}"/>`);
                 const f = o.chevron == null ? .35 : o.chevron, s = fwd ? g.a : g.b, e = fwd ? g.b : g.a;
-                out.over.push(chevron(s.x + (e.x - s.x) * f + g.px * off, s.y + (e.y - s.y) * f + g.py * off, Math.atan2(e.y - s.y, e.x - s.x) * 180 / Math.PI, col, 7));
+                out.over.push(chevron(s.x + (e.x - s.x) * f + g.px * off, s.y + (e.y - s.y) * f + g.py * off, Math.atan2(e.y - s.y, e.x - s.x) * 180 / Math.PI, col, 7, k));
             }
             if (o.hit) out.over.push(`<line class="hit" ${o.hit.attr} x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><title>${esc(o.hit.title)}</title></line>`);
         }
@@ -73,58 +74,11 @@
         const p = []; for (let n = to; n != null; n = prev[n]) p.unshift(n); return p;
     }
 
-    // ── stile «cometa luminosa» (services.html): corsie, tracciati arrotondati, scia animata in CSS ──
-    const r1 = n => Math.round(n * 10) / 10;
-    // polilinea spostata di lato di «off» px (positivo = a destra nel senso di marcia); agli spigoli segue la bisettrice
-    function offsetPts(pts, off) {
-        const n = [];
-        for (let i = 0; i < pts.length - 1; i++) { const dx = pts[i + 1][0] - pts[i][0], dy = pts[i + 1][1] - pts[i][1], l = Math.hypot(dx, dy) || 1; n.push([-dy / l, dx / l]); }
-        return pts.map((p, i) => {
-            if (i === 0) return [p[0] + n[0][0] * off, p[1] + n[0][1] * off];
-            if (i === pts.length - 1) return [p[0] + n[i - 1][0] * off, p[1] + n[i - 1][1] * off];
-            const a = n[i - 1], b = n[i];
-            if (Math.abs(a[0] * b[1] - a[1] * b[0]) < 1e-6) return [p[0] + b[0] * off, p[1] + b[1] * off];
-            const k = off / (1 + a[0] * b[0] + a[1] * b[1]);
-            return [p[0] + (a[0] + b[0]) * k, p[1] + (a[1] + b[1]) * k];
-        });
-    }
-    // tracciato SVG con gli spigoli arrotondati (raggio rad)
-    function pathD(pts, rad) {
-        let d = `M${r1(pts[0][0])} ${r1(pts[0][1])}`;
-        for (let i = 1; i < pts.length - 1; i++) {
-            const p = pts[i], a = pts[i - 1], b = pts[i + 1], u = [p[0] - a[0], p[1] - a[1]], v = [b[0] - p[0], b[1] - p[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
-            if (!rad || Math.abs(u[0] * v[1] - u[1] * v[0]) < 1e-6) { d += ` L${r1(p[0])} ${r1(p[1])}`; continue; }
-            const r = Math.min(rad, lu / 2, lv / 2);
-            d += ` L${r1(p[0] - u[0] / lu * r)} ${r1(p[1] - u[1] / lu * r)} Q${r1(p[0])} ${r1(p[1])} ${r1(p[0] + v[0] / lv * r)} ${r1(p[1] + v[1] / lv * r)}`;
-        }
-        const z = pts[pts.length - 1];
-        return d + ` L${r1(z[0])} ${r1(z[1])}`;
-    }
-    const plen = pts => pts.slice(1).reduce((t, p, i) => t + Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]), 0);
-    // condotto di un servizio (sotto): alone morbido e linea centrale (tratteggiata se dashed)
-    function tube(pts, o) {
-        const d = pathD(pts, 14), k = o.k == null ? 1 : o.k;
-        return `<path class="comet-tube" d="${d}" stroke="${o.color}" stroke-width="${o.selected ? 16 : 13}" opacity="${r1(.15 * k * 100) / 100}"/>`
-             + `<path class="comet-core" d="${d}" stroke="${o.color}" opacity="${r1(.5 * k * 100) / 100}"${o.dashed ? ' stroke-dasharray="7 6"' : ''}/>`;
-    }
-    // cometa (sopra): quattro tratti sovrapposti di lunghezza decrescente con la testa allineata = scia sfumata.
-    // Animazione SVG nativa (<animate>): i tempi sono relativi all'orologio dell'<svg>, che sopravvive ai ridisegni,
-    // quindi aggiornare la mappa non fa ripartire la cometa. Con «riduci movimento» la cometa non viene disegnata.
-    const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    function comet(pts, o) {
-        if (REDUCE) return '';
-        const d = pathD(pts, 14), k = o.k == null ? 1 : o.k, dur = r1(Math.max(1.5, plen(pts) / (o.speed || 140)));
-        const begin = r1(-((o.phase || 0) % dur));
-        let h = '';
-        for (const [len, w, op] of [[90, 4, .18], [45, 4, .38], [18, 4.5, .75], [5, 6, 1]])
-            h += `<path class="comet" d="${d}" pathLength="1000" stroke="${o.color}" stroke-width="${w}" opacity="${r1(op * k * 100) / 100}" stroke-dasharray="${len} ${1000 - len}" stroke-dashoffset="${len}">`
-               + `<animate attributeName="stroke-dashoffset" from="${len}" to="${len - 1000}" dur="${dur}s" begin="${begin}s" repeatCount="indefinite"/></path>`;
-        return h;
-    }
-
     // opts: topo, geo, nodesUp {id: bool}, hosts (mostra gli RTU), labels {tiers:{core,agg,sub,hosts}, down, missing, delay},
     //       under/over/beforeNodes/top (stringhe SVG), linkLabel(g) → SVG o null, linkTitle(g) → riga in più nel tooltip,
-    //       nodeSub(id) → testo sotto il nome, nodeTitle(id) → tooltip del router
+    //       nodeSub(id) → testo sotto il nome, nodeTitle(id) → tooltip del router, nodeAttr(id) → attributi in più sul router,
+    //       hostSub(host) → testo sotto il nome dell'RTU, hostTitle(host) → tooltip dell'RTU,
+    //       scada (topology.scada) → fascia del centro di controllo con i due uplink, scadaAttr → attributi in più sul simbolo
     function render(svg, o) {
         const { topo, geo } = o, L = o.labels || {}, nodesUp = o.nodesUp || {}, MH = o.hosts ? 548 : 440;
         svg.setAttribute('viewBox', `0 0 ${MW} ${MH}`);
@@ -134,6 +88,14 @@
         for (const [role, name, sub] of TIERS) {
             const ys = Object.keys(topo.map).filter(id => tierOf(topo, id) === role).map(id => topo.map[id][1]);
             if (ys.length) h += band(Math.min(...ys) - 52, Math.max(...ys) + (role === 'sub' ? 66 : 52), (L.tiers && L.tiers[role]) || name, sub);
+        }
+        if (o.scada) {      // come nella mappa dell'Agentic IP Lab: in alto, con gli uplink a gomito verso i due router di core
+            const S = o.scada, [sx, sy] = S.pos;
+            h += band(8, 86, (L.tiers && L.tiers.scada) || 'Supervisione', 'SCADA');
+            S.uplinks.forEach((u, i) => {
+                const [nx, ny] = topo.map[u.node], lft = nx < sx, x0 = sx + (lft ? -48 : 48);
+                h += `<path class="acc${i ? ' bk' : ''}" d="M${x0} ${sy}H${nx}V${ny - NR}"/><text class="at" x="${x0 + (lft ? -12 : 12)}" y="${sy - 8}" text-anchor="${lft ? 'end' : 'start'}">${esc(u.hostIf)}, ${esc(i ? L.backup || 'backup' : L.primary || 'primario')}</text>`;
+            });
         }
         const sites = Object.entries(topo.sites || {}).filter(([k, s]) => !k.startsWith('_') && s.hostPos);
         if (o.hosts) {
@@ -160,14 +122,20 @@
         for (const [id, [x, y]] of Object.entries(topo.map)) {
             const up = nodesUp[id] !== false, sd = side(x), tx = sd === 'l' ? x - 36 : sd === 'r' ? x + 36 : x, ty = sd === 'b' ? y + 45 : y + 5, ta = sd === 'l' ? 'end' : sd === 'r' ? 'start' : 'middle';
             const sub = up ? (o.nodeSub ? o.nodeSub(id) : '') : '';
-            h += `<g class="node ${tierOf(topo, id)}${up ? '' : ' down'}"><title>${esc(o.nodeTitle ? o.nodeTitle(id) : id)}</title><circle class="body" cx="${x}" cy="${y}" r="${NR}"/><g transform="translate(${x} ${y})">${GLY_R}</g>`
+            h += `<g class="node ${tierOf(topo, id)}${up ? '' : ' down'}"${o.nodeAttr ? ' ' + o.nodeAttr(id) : ''}><title>${esc(o.nodeTitle ? o.nodeTitle(id) : id)}</title><circle class="body" cx="${x}" cy="${y}" r="${NR}"/><g transform="translate(${x} ${y})">${GLY_R}</g>`
                + `<text class="nn" x="${tx}" y="${ty}" text-anchor="${ta}">${esc(id)}</text>`
                + (sub ? `<text class="ns" x="${tx}" y="${ty + 15}" text-anchor="${ta}">${esc(sub)}</text>` : '')
                + (up ? '' : `<text class="nd" x="${tx}" y="${ty + 15}" text-anchor="${ta}"><tspan style="fill:var(--crit)">✕</tspan> ${esc(L.missing || 'assente dal TED')}</text>`) + '</g>';
         }
         if (o.hosts) for (const [, s] of sites) {
             const [x, y] = s.hostPos, lft = x < 500;
-            h += `<g class="node"><rect class="body" x="${x - HQ}" y="${y - HQ}" width="${2 * HQ}" height="${2 * HQ}" rx="5"/><g transform="translate(${x} ${y})">${GLY_RTU}</g><text class="hn" x="${lft ? x + 30 : x - 30}" y="${y + 5}" text-anchor="${lft ? 'start' : 'end'}">${esc(s.host)}</text></g>`;
+            const hx = lft ? x + 30 : x - 30, ha = lft ? 'start' : 'end', sub = o.hostSub ? o.hostSub(s.host) : '';
+            h += `<g class="node"><title>${esc(o.hostTitle ? o.hostTitle(s.host) : s.host)}</title><rect class="body" x="${x - HQ}" y="${y - HQ}" width="${2 * HQ}" height="${2 * HQ}" rx="5"/><g transform="translate(${x} ${y})">${GLY_RTU}</g><text class="hn" x="${hx}" y="${sub ? y - 2 : y + 5}" text-anchor="${ha}">${esc(s.host)}</text>`
+               + (sub ? `<text class="ns" x="${hx}" y="${y + 14}" text-anchor="${ha}">${esc(sub)}</text>` : '') + '</g>';
+        }
+        if (o.scada) {
+            const [x, y] = o.scada.pos;
+            h += `<g class="node" ${o.scadaAttr || ''}><rect class="body" x="${x - 48}" y="${y - 19}" width="96" height="38" rx="5"/><g transform="translate(${x - 28} ${y + 1})">${GLY_SCADA}</g><text class="hn" x="${x - 10}" y="${y + 5}" style="stroke:none">${esc(o.scada.host)}</text></g>`;
         }
         h += o.top || '';
         svg.innerHTML = h;
@@ -180,5 +148,5 @@
     const swatch = (c, extra) => `<svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${c}" stroke-width="3" stroke-linecap="round" ${extra || ''}/></svg>`;
     const swatchLsp = c => `<svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="${c}" stroke-width="11" opacity=".24" stroke-linecap="round"/><line x1="3" y1="7" x2="31" y2="7" stroke="${c}" stroke-width="3" stroke-dasharray="9 8"/></svg>`;
 
-    window.TopoMap = { load, geometry, path, igpPath, render, chip, swatch, swatchLsp, lkey, esc, PALETTE, NR, offsetPts, pathD, tube, comet };
+    window.TopoMap = { load, geometry, path, igpPath, render, chip, swatch, swatchLsp, lkey, esc, PALETTE, NR, HQ };
 })();

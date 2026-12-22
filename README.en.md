@@ -552,15 +552,16 @@ The dashboard has an **L2 services** page (`http://localhost:3000/services.html`
 
 The full process of creating services and LSPs, with diagrams, is in [`docs/pce/SERVIZI-E-LSP.md`](docs/pce/SERVIZI-E-LSP.md) (Italian).
 
-#### The services console
+#### The services page
 
-The page is a "cyberpunk" network console (IT/EN):
+The page (IT/EN) shares the look of `pce.html`:
 
-- **Nodes** column, **map** and **service feed**. Each router is a ring with one segment per service (PE in red, P in cyan); links animate when they carry the selected services; a comet runs in each direction from RTU to RTU, with VLAN tags next to the RTUs. Click a router or a service to highlight it, `Esc` to reset.
-- **Interactive terminal** under the map. A context block is *derived* from the TED, the registry and the PCE LSPs and is labelled as such. Typed commands are labelled by origin:
+- **Map**: L2 services and SCADA telecontrol on the network links; halo and arrows for services over PCE LSPs, dashes for those over SR-ISIS (estimated IGP path). Click a router, the SCADA or a registry row to highlight it, `Esc` to clear; the "Show" buttons toggle L2 services, SCADA and metrics.
+- **SCADA telecontrol** (VPRN 200, IEC 60870-5-104): session, active uplink (primary or backup), path and, for each RTU, whether it is **physical** (Arduino UNO Q, `./lab.sh rtu fisica`) or **virtual** (container) and the last measurement. RTU2 is shown as "not served" as long as VPRN 200 is missing on ACCESS1-3: once configured, set `served: true` in the `topology.scada` section of `config.json`.
+- **Interactive terminal** at the bottom of the page. A context block is *derived* from the TED, the registry and the PCE LSPs and is labelled as such. Typed commands are labelled by origin:
   - local commands: `help`, `nodes`, `services`, `select <router>`, `trace <service>`, `disconnect`, `clear`, `history`;
   - `show …`, `ping …`, `traceroute …`, which **really run on the selected router** over SSH (filters `| match`, `| count`, `| no-more`); arrow keys recall the history, `Tab` completes.
-- Registry table, new-service form, preview and operations log below the console.
+- Registry table, new-service form, preview and operations log.
 
 > **Security note.** This is a lab: the dashboard has **no authentication** and uses the lab's default router credentials. The services API changes router configuration; the terminal is limited to read-only commands (allowlist in `lib/cli.js`, optional token `SMARTGRID_CLI_TOKEN`). Do not expose port 3000 to untrusted networks.
 

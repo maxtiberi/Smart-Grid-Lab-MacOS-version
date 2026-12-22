@@ -549,13 +549,14 @@ La dashboard ha una pagina **Servizi L2** (`http://localhost:3000/services.html`
 
 Il processo completo di creazione di servizi e LSP, con gli schemi, è in [`docs/pce/SERVIZI-E-LSP.md`](docs/pce/SERVIZI-E-LSP.md).
 
-#### La console dei servizi
+#### La pagina dei servizi
 
-La pagina è una console di rete in stile «cyberpunk» (IT/EN):
+La pagina (IT/EN) ha la stessa grafica di `pce.html`:
 
-- colonna **Nodi**, **mappa** e **service feed**: ogni router è un anello con un segmento per servizio (PE in rosso, P in ciano); i link si animano quando portano i servizi selezionati; una cometa per verso va da RTU a RTU, con i tag VLAN accanto agli RTU. Clic su un router o un servizio per evidenziarlo, `Esc` per azzerare;
-- **terminale interattivo** sotto la mappa: un blocco di contesto è *derivato* da TED, registro e LSP del PCE (ed è etichettato così). Comandi locali: `help`, `nodes`, `services`, `select <router>`, `trace <servizio>`, `disconnect`, `clear`, `history`. `show …`, `ping …` e `traceroute …` vengono **eseguiti davvero sul router selezionato** via SSH (filtri `| match`, `| count`, `| no-more`); frecce per la cronologia, `Tab` per completare;
-- sotto la console: registro, modulo del nuovo servizio, anteprima e log delle operazioni.
+- **mappa**: servizi L2 e telecontrollo SCADA sui link della rete; alone e frecce per i servizi su LSP del PCE, tratteggio per quelli su SR-ISIS (percorso IGP stimato). Clic su un router, sullo SCADA o su una riga del registro per evidenziare, `Esc` per azzerare; i pulsanti «Mostra» accendono e spengono servizi L2, SCADA e metriche;
+- **Telecontrollo SCADA** (VPRN 200, IEC 60870-5-104): sessione, uplink attivo (primario o backup), percorso e, per ogni RTU, se è **fisica** (Arduino UNO Q, `./lab.sh rtu fisica`) o **virtuale** (container) e l'ultima misura. RTU2 compare come «non servita» finché su ACCESS1-3 manca la VPRN 200: dopo averla configurata, imposta `served: true` in `config.json`, sezione `topology.scada`;
+- **terminale interattivo** in fondo alla pagina: un blocco di contesto è *derivato* da TED, registro e LSP del PCE (ed è etichettato così). Comandi locali: `help`, `nodes`, `services`, `select <router>`, `trace <servizio>`, `disconnect`, `clear`, `history`. `show …`, `ping …` e `traceroute …` vengono **eseguiti davvero sul router selezionato** via SSH (filtri `| match`, `| count`, `| no-more`); frecce per la cronologia, `Tab` per completare;
+- registro dei servizi L2, modulo del nuovo servizio, anteprima e log delle operazioni.
 
 > **Nota di sicurezza.** È un laboratorio: la dashboard **non ha autenticazione** e usa le credenziali di default dei router. L'API dei servizi modifica la configurazione dei router; il terminale accetta solo comandi in lettura (allowlist in `lib/cli.js`, token facoltativo `SMARTGRID_CLI_TOKEN`). Non esporre la porta 3000 su reti non fidate.
 
