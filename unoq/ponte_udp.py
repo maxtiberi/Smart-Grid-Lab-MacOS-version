@@ -5,7 +5,7 @@ Ascolta su una porta, inoltra al bersaglio e rimanda indietro le risposte
 all'ultimo mittente. Non si chiude mai per un errore di rete (porta giu',
 bersaglio non ancora pronto): lo segnala e continua.
 
-  Mac:           python3 ponte_udp.py --ascolta 14789 --verso 192.168.215.2:14789
+  Mac:           python3 ponte_udp.py --ascolta 14789 --verso 192.168.215.2:14789 --porta-risposta 14789
   devcontainer:  python3 ponte_udp.py --ascolta 14789 --verso 192.168.30.6:14790 --sorgente 14790
 """
 import argparse
@@ -19,6 +19,9 @@ def main():
     ap.add_argument("--ascolta", type=int, required=True)
     ap.add_argument("--verso", required=True, help="host:porta")
     ap.add_argument("--sorgente", type=int, default=0, help="porta locale verso il bersaglio")
+    ap.add_argument("--porta-risposta", type=int, default=0,
+                    help="rimanda le risposte sempre a questa porta del mittente (la dstport VXLAN della UNO Q), "
+                         "qualunque porta sorgente usi il mittente")
     a = ap.parse_args()
     host, porta = a.verso.rsplit(":", 1)
     bersaglio = (host, int(porta))
@@ -44,6 +47,8 @@ def main():
                 continue
             try:
                 if s is entrata:
+                    if a.porta_risposta:
+                        da = (da[0], a.porta_risposta)
                     if da != mittente:
                         print(f"mittente: {da[0]}:{da[1]}", flush=True)
                         mittente = da
