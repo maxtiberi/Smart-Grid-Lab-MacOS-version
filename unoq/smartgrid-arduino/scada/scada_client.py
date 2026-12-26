@@ -17,6 +17,8 @@ e il tempo di risposta della RTU: utile per misurare l'effetto di un guasto
 di link nella rete IP/MPLS.
 """
 
+from __future__ import annotations   # «X | None» anche con Python 3.9 (macOS)
+
 import argparse
 import sys
 import time

@@ -5,7 +5,7 @@ Uno pseudo-terminale fa da bus RS-485: da un lato rtu.py (master Modbus RTU),
 dall'altro un simulatore di IED che risponde come gli slave veri (CRC compreso).
 Poi pymodbus e il client SCADA del progetto interrogano rtu.py in Modbus TCP.
 
-Uso: python3 test_rtu_seriale.py   (richiede: pip install pymodbus)
+Uso: python3 test_rtu_seriale.py   (richiede: pip install -r ../requirements.txt)
 """
 
 import json
