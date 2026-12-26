@@ -28,7 +28,7 @@ Quindi solo il **canale SCADA** passa alla scheda. Il GOOSE di teleprotezione co
    vx-lab  192.168.200.20/29   ── VXLAN VNI 50, UDP 14789 ──┐
                                                             ▼
  Mac (Wi-Fi, 192.168.1.61)
-   ponte_udp.py  :14789  ──────────────────────────────────┐   (servizio launchd)
+   ponte_udp.py  :14789  ──────────────────────────────────┐   (finestra Terminale al login)
                                                             ▼
  Devcontainer OrbStack (192.168.215.2)
    ponte_udp.py  :14789 → 192.168.30.6:14790 ──────────────┐   (avviato da unoq/unoq.sh)
@@ -143,15 +143,13 @@ Nel Terminale del Mac:
 sh ~/Documents/SMART-GRID-LAB/unoq/installa-mac.sh 192.168.215.2
 ```
 
-Il ponte diventa un servizio **launchd**: parte al login e si riavvia da solo se si chiude. Il programma viene copiato in `~/.smartgrid/`, perché launchd non ha accesso alla cartella Documenti, e il log finisce in `~/.smartgrid/ponte_udp.log`.
+Il ponte gira in una finestra del **Terminale** chiamata "Ponte RTU fisica", che si apre da sola a ogni login: lo script la aggiunge agli Elementi login (`~/.smartgrid/ponte-rtu.command`). La prima volta macOS chiede il permesso di controllare "Eventi di Sistema": consenti. Lascia la finestra aperta; se il ponte si chiude, riparte da solo.
 
-`192.168.215.2` è l'IP del devcontainer. Se cambia dopo aver ricreato il devcontainer, `./unoq/unoq.sh` stampa quello nuovo: rilancia `installa-mac.sh` con quell'indirizzo.
+Perché il Terminale e non un servizio launchd: macOS dà il permesso **Rete locale** al Terminale ma non ai servizi launchd. Avviato da launchd, il ponte restava acceso ma riceveva zero pacchetti dalla UNO Q (nel log "andata 0, ritorno 0").
 
-Per togliere il servizio:
+`192.168.215.2` è l'IP del devcontainer, salvato in `~/.smartgrid/devcontainer`. Se cambia dopo aver ricreato il devcontainer, `./unoq/unoq.sh` stampa quello nuovo: rilancia `installa-mac.sh` con quell'indirizzo.
 
-```bash
-launchctl unload ~/Library/LaunchAgents/it.smartgrid.ponte-udp.plist
-```
+Per togliere l'avvio automatico: Impostazioni di Sistema → Generali → Elementi login, rimuovi `ponte-rtu.command`.
 
 **Non usare `socat`** al posto del ponte. Nelle prove si chiudeva al primo errore di rete e su macOS non riusciva a riaprire la porta.
 
@@ -228,7 +226,7 @@ ping -c 3 192.168.200.1         # SCADA
 | Sintomo | Causa probabile | Cosa fare |
 |---|---|---|
 | `ping` dà **Destination Host Unreachable** | l'ARP verso il router non riceve risposta (`ip neigh show dev vx-lab` dice INCOMPLETE o FAILED) | controlla che i due ponti siano accesi (sotto). Se lo sono, metti il MAC del router in `MAC_GATEWAY` in `/etc/default/rtu-tunnel`: `./unoq/unoq.sh stato` lo mostra. Cambia a ogni nuovo deploy del lab |
-| Nessun pacchetto torna alla scheda | uno dei ponti è fermo | Mac: `tail ~/.smartgrid/ponte_udp.log` (e `launchctl list \| grep ponte`). Devcontainer: `pgrep -af ponte_udp`, o rilancia `./unoq/unoq.sh` |
+| Nessun pacchetto torna alla scheda | uno dei ponti è fermo | Mac: guarda la finestra "Ponte RTU fisica" (i contatori "andata" devono crescere); se manca, `open ~/.smartgrid/ponte-rtu.command`. Devcontainer: `pgrep -af ponte_udp`, o rilancia `./unoq/unoq.sh` |
 | "Address already in use" sul Mac | un vecchio `socat` o ponte occupa la 14789 | `lsof -nP -iUDP:14789`, chiudi quel processo (anche ⌘Q sul Terminale), poi rilancia `installa-mac.sh` |
 | `vx-lab` usa una porta sorgente casuale | tunnel creato senza `srcport` | `ip -d link show vx-lab \| grep -o 'srcport [0-9]* [0-9]*'` deve dire `srcport 14789 14790`. Se no: `sudo systemctl restart rtu-tunnel` |
 | In RTU1 manca `eth2` | il lab non è avviato del tutto, oppure stai guardando i vecchi container sul Docker del Mac | i comandi `docker` vanno lanciati **nel devcontainer**, non nel Terminale del Mac |
@@ -247,7 +245,7 @@ ping -c 3 192.168.200.1         # SCADA
 | `lab.sh` (modalità RTU1, `.env` → `RTU1_MODE`) | devcontainer |
 | `unoq/unoq.sh` | devcontainer |
 | `unoq/ponte_udp.py` | Mac e devcontainer |
-| `unoq/installa-mac.sh`, `unoq/it.smartgrid.ponte-udp.plist` | Mac |
+| `unoq/installa-mac.sh`, `unoq/ponte-rtu.command` | Mac |
 | `unoq/smartgrid-arduino/deploy/installa-unoq.sh` e i file `*.service` | UNO Q |
 | `unoq/smartgrid-arduino/deploy/tunnel-rtu.sh`, `rtu-tunnel.default` | UNO Q (`/opt/rtu`, `/etc/default/rtu-tunnel`) |
 | `unoq/smartgrid-arduino/deploy/rtu-a.json` | UNO Q (`/opt/rtu/rtu.json`) |

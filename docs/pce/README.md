@@ -67,7 +67,7 @@ Sui router: sessione PCEP **in-band** dal system IP verso Pola (raggiunto da dc1
 
 | Cosa | Note |
 |---|---|
-| Host Linux con Docker e containerlab (≥ 0.68; provato con 0.83), 4 CPU, 16 GB di RAM | i 7 router SR-SIM sono pesanti |
+| Host Linux con Docker e containerlab (≥ 0.69; provato con 0.83), 4 CPU, 16 GB di RAM | i 7 router SR-SIM sono pesanti |
 | **Immagine `localhost/nokia/srsim:25.10.R1` e licenza** (`SMART-GRID-DEMO/license.txt`) | di Nokia: **non** sono nel repository, vanno caricate (`docker load`). La licenza del laboratorio scade il 10/02/2027 |
 | Internet al primo avvio | per compilare Pola e GoBGP (GitHub, go.dev, proxy.golang.org) e per `apk add python3` nei container degli RTU. Dietro proxy: `LAB_HTTP_PROXY` (vedi `SMART-GRID-DEMO/.env.example`) |
 | `sshpass`, `python3` + `python3-yaml`, `git`, `curl`, `gnmic`, `node` ≥ 18, `sudo` senza password | `.devcontainer/setup.sh` li installa nel devcontainer |

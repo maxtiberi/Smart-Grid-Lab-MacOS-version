@@ -78,6 +78,18 @@
       "_comment": "Siti dei servizi L2: router di accesso, porta verso l'RTU, interfaccia dell'RTU, posizione dell'RTU sulla mappa.",
       "ACCESS1-1": { "port": "1/1/c3/1", "host": "RTU1", "hostIf": "eth1", "short": "a11", "hostPos": [300, 486] },
       "ACCESS1-3": { "port": "1/1/c3/1", "host": "RTU2", "hostIf": "eth1", "short": "a13", "hostPos": [700, 486] }
+    },
+    "scada": {
+      "_comment": "Telecontrollo SCADA ↔ RTU (VPRN 200, IEC 60870-5-104), mostrato in services.html. Primo uplink = primario. served: false = la VPRN non è configurata sul router di accesso di quell'RTU. physical = nome della scheda usata con «./lab.sh rtu fisica».",
+      "host": "SCADA", "pos": [500, 47], "ip": "192.168.200.1/29", "vprn": 200, "rt": "65000:200", "port": 2404,
+      "uplinks": [
+        { "node": "dc2", "port": "1/1/c3/1", "hostIf": "eth2" },
+        { "node": "dc1", "port": "1/1/c3/1", "hostIf": "eth1" }
+      ],
+      "rtus": [
+        { "node": "ACCESS1-1", "host": "RTU1", "port": "1/1/c4/1", "hostIf": "eth2", "ip": "192.168.200.20/29", "served": true, "physical": "Arduino UNO Q" },
+        { "node": "ACCESS1-3", "host": "RTU2", "port": "1/1/c4/1", "hostIf": "eth2", "ip": "192.168.200.10/29", "served": false }
+      ]
     }
   },
 

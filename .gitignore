@@ -29,3 +29,4 @@ SMART-GRID-DEMO/license.txt
 # Python: bytecode generato
 __pycache__/
 *.pyc
+.venv/

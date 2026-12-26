@@ -3,222 +3,184 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Smart Grid — Servizi L2</title>
+<title>Smart Grid — Servizi L2 e SCADA</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@300;400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* NETRUNNER://L2 — stile «console cyberpunk» (progetto Claude Design «Mappa rete router cyberpunk», Option C).
-   Rosso riservato a selezione e router PE; ciano = rete/flusso; colori dei servizi dalla palette neon. */
-:root{
-  --bg:#050505; --panel:#0B0B0D; --panel-2:#0E0E11; --hover:#141418; --line:#26262C; --line-2:#33333B; --track:#1F1F25;
-  --text:#E6E6EA; --text-2:#D9D9E0; --muted:#8E8E99; --muted-2:#9A9AA6;
-  --red:#FF003C; --cyan:#00F0FF; --yellow:#FCEE0A; --green:#05FFA1; --blue:#4D9DFF;
-  --mono:'Share Tech Mono',ui-monospace,monospace; --sans:'Chakra Petch',system-ui,sans-serif;
-}
+/* Stesso foglio di stile di pce.html (token, intestazione, riquadri, mappa, tabelle, moduli); sotto, le parti di questa pagina */
+:root {
+  --bg-dark:#e8e6e1; --bg-card:#d0cec9; --bg-elevated:#f5f3ef;
+  --text-primary:#1a1a1a; --text-secondary:#4a4a4a; --text-tertiary:#55524d;
+  --accent-danger:#8a4a4a; --accent-success:#4a6a5a; --accent-warning:#8a7a4a;
+  --border:#3a3a3a; --line:#b9b6b0; --blue:#005AFF;
+  }
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
-html{background:var(--bg)}
-body{font:500 14px/1.45 var(--sans);color:var(--text);background:var(--bg);min-height:100vh}
-::selection{background:var(--red);color:var(--bg)}
-.mono,code,pre{font-family:var(--mono)}
-a{color:var(--cyan)}
-:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+body{font-family:'Archivo',sans-serif;font-size:14px;color:var(--text-primary);background:var(--bg-dark);min-height:100vh}
+.mono{font-family:'IBM Plex Mono',monospace}
+header{background:#1a1a2e;color:#fff;padding:14px 28px;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid rgba(0,90,255,.4);position:sticky;top:0;z-index:100;gap:16px;flex-wrap:wrap}
+header h1{font-size:1rem;font-weight:600;letter-spacing:.04em;color:#e8e8f0}
+header .sub{font-size:.75rem;color:#9a9ab8;margin-top:2px}
+.lang{font-size:.8rem;color:#9a9ab8}.lang a{color:#cfd0ea;text-decoration:none;padding:2px 4px}.lang a[aria-current="true"]{color:#fff;font-weight:700;border-bottom:2px solid #fff}
+.hr{display:flex;align-items:center;gap:12px}
+.badge{font-family:'IBM Plex Mono',monospace;font-size:.7rem;padding:4px 10px;border-radius:3px;border:1px solid #555;color:#ccc}
+.badge.live{border-color:#4a6a5a;color:#9fd3b8}.badge.err{border-color:#8a4a4a;color:#e8a8a8}
+a.btn,button.btn{font:inherit;font-size:.78rem;padding:6px 12px;border:1px solid var(--border);background:var(--bg-elevated);color:var(--text-primary);cursor:pointer;border-radius:3px;text-decoration:none}
+header a.btn{background:transparent;color:#e8e8f0;border-color:#666}
+button.btn:hover,a.btn:hover{background:#fff}
+button.primary{background:var(--blue);border-color:var(--blue);color:#fff}button.primary:hover{background:#1a6bff}
+button.danger{color:var(--accent-danger)}
+button:disabled{opacity:.5;cursor:not-allowed}
+main{max-width:1500px;margin:0 auto;padding:20px 28px 48px;display:grid;gap:18px}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.stat{background:var(--bg-elevated);border:1px solid var(--line);padding:10px 14px}
+.stat .k{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--text-tertiary)}
+.stat .v{font-family:'IBM Plex Mono',monospace;font-size:1.25rem;margin-top:2px}
+.stat .v.bad{color:var(--accent-danger)}.stat .v.ok{color:var(--accent-success)}
+.cols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px}
+@media(max-width:1100px){.cols{grid-template-columns:1fr}}
+section{background:var(--bg-elevated);border:1px solid var(--line)}
+section>h2{font-size:.8rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px}
+section>h2 small{font-weight:400;letter-spacing:0;text-transform:none;color:var(--text-tertiary);font-size:.75rem}
+.pad{padding:12px 14px}
+/* ---- «Mappa e percorsi»: stessa grafica della sezione «Topologia e servizi» dell'Agentic IP Lab
+        (carta grigio-beige, simboli a tratto, collegamenti ortogonali, fasce per livello, Archivo + IBM Plex Mono) ---- */
+:root{--page:#e8e6e1;--surface:#f2f0eb;--surface-2:#e4e1db;--tier:#e0ded8;--ink:#1a1a1a;--ink-2:#4a4a4a;--ink-3:#6a6a6a;--hair:#c9c5bb;--ctl:#3a3a3a;
+  --accent:#4a4a68;--focus:#4a4a68;--tp:#7b5fd9;--scada:#a8741a;--k-core:#6a6a8a;--k-acc:#3f8a74;--good:#3f7a5a;--warn:#9a7414;--serious:#b4541f;--crit:#c0303a}
+section.card{background:var(--surface);border:1px solid var(--hair);border-radius:4px;padding:20px;min-width:0}
+section.card>h2{font:400 17px var(--sans,'Archivo',sans-serif);letter-spacing:.05em;text-transform:uppercase;margin:0 0 14px;padding:0;border-bottom:0;display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-start}
+.hint{font:400 12px 'Archivo',sans-serif;letter-spacing:0;text-transform:none;color:var(--ink-2)}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:24px;padding:0 10px;border-radius:99px;border:1px solid var(--hair);background:var(--surface-2);font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.04em;color:var(--ink);white-space:nowrap}
+.pill i{color:var(--c,var(--ink-2));font-style:normal;font-size:12px;line-height:1}.pill.good{--c:var(--good)}.pill.warn{--c:var(--warn)}.pill.crit{--c:var(--crit)}
+.map-scroll{overflow-x:auto}
+.map{min-width:740px;color:var(--ink)}
+.map svg{display:block;width:100%;height:auto}
+.map text{font-family:'Archivo',sans-serif;fill:var(--ink);paint-order:stroke;stroke:var(--tier);stroke-width:4px;stroke-linejoin:round}
+.map .chipt{stroke:none}
+.band{fill:var(--tier)}
+.tl1{font-size:15px;font-weight:600}.tl2{font-size:12.5px;fill:var(--ink-2)!important}
+.body{fill:var(--surface);stroke:var(--ctl);stroke-width:1.75}
+.gly{fill:none;stroke:var(--ink-3);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.node.down .body{stroke:var(--crit);fill:url(#hatch)}.node.down .gly{stroke:var(--crit)}
+.hbg{fill:var(--surface)}.hln{stroke:var(--crit);stroke-width:2.4;opacity:.35}
+.nn{font-size:15px;font-weight:600}
+.ns,.idt{font-size:12.5px;fill:var(--ink-2)!important}.idt{text-anchor:middle}
+.nd{font-size:13px;font-weight:600}
+.lk{fill:none;stroke:var(--ink-3)}.lk.crit{stroke:var(--crit)}
+.hit{stroke:transparent;stroke-width:16;fill:none;cursor:pointer}
+.chipbg{fill:var(--surface);stroke-width:1.3}.chipt{font-size:13px;text-anchor:middle}
+.lsp-halo{fill:none;stroke-linecap:round}
+.flow{fill:none;stroke-dasharray:9 8;animation:flow 1s linear infinite}
+.flow.rev{animation-direction:reverse}
+.rtl{fill:none;stroke-linecap:round;stroke-dasharray:2 7}
+@keyframes flow{to{stroke-dashoffset:-17}}
+@media (prefers-reduced-motion:reduce){.flow{animation:none}}
+.show{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;font-size:12px;color:var(--ink-2)}
+.show button{min-height:40px;padding:0 12px;border:1px solid var(--ctl);border-radius:2px;background:var(--surface);color:var(--ink);cursor:pointer;font:500 12px 'IBM Plex Mono',monospace}
+.show button:hover{background:var(--surface-2)}
+.show button[aria-pressed="true"]{background:var(--ink);color:var(--page)}
+.show button[aria-pressed="true"]::before{content:'✓ '}
+.show button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:14px;padding:0;border:0;font-size:12px;color:var(--ink-2);list-style:none}
+.legend .lgi{display:inline-flex;align-items:center;gap:6px}
+.legend .lg{display:flex;align-items:center;flex-wrap:wrap;gap:8px 14px;flex-basis:100%}
+.legend .lg b{font:500 12px 'IBM Plex Mono',monospace;letter-spacing:.09em;text-transform:uppercase;color:var(--ink);min-width:74px}
+.legend svg{width:34px;height:10px;display:inline-block}
+table{width:100%;border-collapse:collapse;font-size:.8rem}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:.75rem;text-transform:uppercase;letter-spacing:.07em;color:var(--text-tertiary);font-weight:500}
+tr.row{cursor:pointer}tr.row:hover,tr.row.sel{background:#fff}
+td.name{font-weight:600;word-break:break-all}
+.tag{display:inline-block;font-family:'IBM Plex Mono',monospace;font-size:.75rem;padding:1px 6px;border:1px solid var(--line);border-radius:2px;color:var(--text-secondary);background:var(--bg-dark)}
+.tag.bridge{border-color:var(--blue);color:var(--blue)}.tag.up,.tag.active{border-color:var(--accent-success);color:var(--accent-success)}.tag.down{border-color:var(--accent-danger);color:var(--accent-danger)}
+.sw{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+form{display:grid;gap:10px}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-tertiary);display:grid;gap:4px}
+input,select{font:inherit;font-size:.84rem;padding:6px 8px;border:1px solid var(--line);background:#fff;border-radius:2px;color:var(--text-primary);width:100%}
+.msg{font-size:.8rem;min-height:1.2em}.msg.err{color:var(--accent-danger)}.msg.ok{color:var(--accent-success)}
 
-/* ── header ── */
-header{background:var(--red);color:var(--bg);padding:12px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;position:sticky;top:0;z-index:50}
-header h1{font:700 26px/1 var(--sans);letter-spacing:.14em}
-header .sub{font:13px var(--mono);letter-spacing:.06em;margin-top:5px}
-.hr{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font:13px var(--mono)}
-#status{letter-spacing:.08em;text-transform:uppercase;padding:6px 10px;background:var(--bg);color:var(--red);min-width:220px}
-#status b{color:var(--cyan);font-weight:400}
-.lang a{color:var(--bg);text-decoration:none;padding:2px 4px}.lang a[aria-current="true"]{background:var(--bg);color:var(--red)}
-header a.btn{color:var(--bg);border-color:var(--bg);background:transparent}
-header a.btn:hover{background:var(--bg);color:var(--red)}
-header :focus-visible{outline-color:var(--bg)}
-
-/* ── controlli ── */
-a.btn,button.btn{font:600 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;padding:8px 14px;min-height:36px;border:1px solid var(--line-2);background:transparent;color:var(--text);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;border-radius:0}
-button.btn:hover,a.btn:hover{border-color:var(--cyan);color:var(--cyan)}
-button.primary{background:var(--cyan);border-color:var(--cyan);color:var(--bg)}button.primary:hover{background:var(--text);border-color:var(--text);color:var(--bg)}
-button.danger{color:var(--red);border-color:#5a1022}button.danger:hover{background:var(--red);color:var(--bg);border-color:var(--red)}
-button:disabled,button:disabled:hover{opacity:.4;cursor:not-allowed;color:var(--muted);border-color:var(--line-2);background:transparent}
-
-/* ── layout ── */
-main{max-width:1680px;margin:0 auto;padding:18px 24px 48px;display:grid;gap:16px}
-.row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
-.panel{background:var(--panel);border:1px solid var(--line);position:relative;min-width:0}
-.cut{clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,0 100%)}
-.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line);font:13px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.ph h2{font:600 15px var(--sans);letter-spacing:.14em;text-transform:uppercase;color:var(--text)}
-.ph h2 .k{color:var(--red)}
-.ph .hint{text-transform:none;letter-spacing:.02em;font-size:12px}
-.pb{padding:14px}
-.noise{position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 4px);pointer-events:none}
-.hint{font:12px var(--mono);color:var(--muted);letter-spacing:.02em;text-transform:none}
-
-/* colonna nodi */
-nav.nodes{flex:1 1 220px;max-width:300px}
-.dev{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;width:100%;min-height:52px;padding:8px 12px;background:transparent;border:1px solid transparent;border-left:3px solid var(--line-2);color:var(--text-2);cursor:pointer;text-align:left;font:600 14px var(--sans);letter-spacing:.03em}
-.dev+.dev{margin-top:4px}
-.dev:hover{background:var(--hover);border-left-color:var(--cyan)}
-.dev .sub{grid-column:1/-1;font:12px var(--mono);color:var(--muted);letter-spacing:.02em}
-.dev .role{font:12px var(--mono);color:var(--cyan)}.dev.pe .role{color:var(--red)}
-.dev.down{border-left-color:var(--red)}.dev.down .role{color:var(--red)}
-.dev.sel{background:var(--red);color:var(--bg);border-left-color:var(--red)}.dev.sel .sub,.dev.sel .role{color:var(--bg)}
-.dev.dim{opacity:.4}
-
-/* colonna centrale */
-.center{flex:999 1 560px;display:grid;gap:16px;min-width:0}
-.map-scroll{overflow-x:auto;position:relative}
-#map{display:block;width:100%;min-width:700px;height:auto}
-#map text{font-family:var(--mono)}
-.tierl{fill:var(--muted);font-size:12px;letter-spacing:.18em}
-.tierline{stroke:#16161b;stroke-width:1}
-/* collegamenti: binario + flusso animato */
-.ln .trk{stroke:var(--track);stroke-width:4;fill:none}
-.ln.g10 .trk{stroke-width:6}
-.ln .fx{stroke:var(--cyan);stroke-width:2;opacity:.4;stroke-dasharray:4 6;fill:none;animation:flow 1s linear infinite}
-.ln.off .fx{opacity:0;animation:none}
-.ln.hot .fx{stroke:var(--red);opacity:1;stroke-width:3;stroke-dasharray:12 4;animation-duration:.5s}
-.ln.svc .fx{opacity:.9;stroke-width:2.5;stroke-dasharray:10 5;animation-duration:.7s}
-.ln.dn .trk{stroke:#3a0b16;stroke-dasharray:6 5}.ln.dn .fx{opacity:0;animation:none}
-.ln .hit{stroke:transparent;stroke-width:16;fill:none}
-@keyframes flow{to{stroke-dashoffset:-10}}
-.lb{fill:var(--muted);font-size:12px}.lb.off{opacity:.35}.lb.hot{fill:var(--red)}.lb.dn{fill:var(--red)}
-.lbbg{fill:var(--bg)}
-/* router: anello dei servizi, nucleo, alone di selezione */
-.nd{cursor:pointer}
-.nd .core{fill:var(--panel-2);stroke:var(--cyan);stroke-width:2}
-.nd.pe .core{stroke:var(--red)}
-.nd .ring0{fill:none;stroke:var(--line);stroke-width:6}
-.nd .seg{fill:none;stroke-width:6;transition:opacity .2s}
-.nd .seg.hot{stroke-width:9}.nd .seg.dim{opacity:.15}
-.nd .halo{fill:none;stroke:var(--red);stroke-width:1.5;stroke-dasharray:3 5;opacity:0;transform-box:fill-box;transform-origin:center}
-.nd .role{fill:var(--cyan);font-size:15px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
-.nd.pe .role{fill:var(--red)}
-.nd .nm{fill:var(--text);font:600 14px var(--sans)!important;letter-spacing:.06em}
-.nd .ip{fill:var(--muted);font-size:12px}
-.nd .nm,.nd .ip,.ht,.lb{paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
-.nd.sel .core{fill:var(--red);stroke:var(--red)}.nd.sel .role{fill:var(--bg)}.nd.sel .nm{fill:var(--red)}
-.nd.sel .halo{opacity:1;animation:spin 6s linear infinite}
-.nd.rel .core{stroke-width:3}
-.nd.dim{opacity:.3}
-.nd.down .core{stroke:var(--red);stroke-dasharray:4 3;fill:#1a0509}.nd.down .role{fill:var(--red)}
-.nd:focus{outline:none}.nd:focus-visible .core{stroke:var(--yellow);stroke-width:3}
-@keyframes spin{to{transform:rotate(360deg)}}
-/* RTU e tag VLAN */
-.host .hb{fill:var(--panel-2);stroke:var(--line-2);stroke-width:1.5}
-.host .hg{fill:none;stroke:var(--muted);stroke-width:1.5}
-.ht{fill:var(--text);font-size:13px}
-.acc{stroke:var(--line-2);stroke-width:2;stroke-dasharray:2 4;fill:none}
-.vtag text{font-size:12px;letter-spacing:.06em}
-.comet-tube,.comet-core,.comet{fill:none;stroke-linecap:round;stroke-linejoin:round}
-.comet-core{stroke-width:1.2}
-
-/* terminale */
-.term{font:14px/20px var(--mono);color:var(--text);padding:14px 16px;min-height:300px;height:auto;overflow-x:auto;overflow-y:hidden;white-space:pre;background:var(--panel)}
-.term .p{color:var(--cyan)}.term .h{color:var(--red)}.term .r{color:var(--text)}.term .c{color:var(--muted-2)}.term .k{color:var(--yellow)}.term .g{color:var(--green)}
-.cur{display:inline-block;width:10px;height:18px;background:var(--cyan);vertical-align:-3px;animation:blink 1s steps(2,start) infinite}
-.term{cursor:text}
-#termHist:not(:empty){margin-top:14px}
-.term .ent{margin-top:12px}
-.term .live{color:var(--bg);background:var(--green);padding:0 6px}.term .drv{color:var(--bg);background:var(--muted-2);padding:0 6px}.term .err{color:var(--bg);background:var(--red);padding:0 6px}
-.tline{display:flex;align-items:center;gap:8px;margin-top:12px}
-.tline label{color:var(--cyan);white-space:pre;flex:none}
-.tline input{flex:1;min-width:120px;border:0;background:transparent;padding:0;font:14px/20px var(--mono);color:var(--text);caret-color:var(--cyan)}
-.tline input:focus{outline:none}
-.tline input:disabled{opacity:.6}
-.tline:focus-within{box-shadow:inset 0 -1px 0 var(--cyan)}
-@keyframes blink{to{visibility:hidden}}
-
-/* feed dei servizi */
-aside.feed{flex:1 1 280px;max-width:380px}
-.feedtot{display:flex;align-items:baseline;justify-content:space-between;padding:12px 14px 4px;font:12px var(--mono);color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
-.feedtot b{font:700 34px/1 var(--sans);color:var(--text);letter-spacing:.02em}
-.bars{display:grid;gap:8px;padding:10px 14px 14px}
-.bar{display:grid;gap:6px;width:100%;padding:10px 12px;border:1px solid var(--line);background:transparent;color:var(--text);text-align:left;cursor:pointer;font:600 14px var(--sans);letter-spacing:.03em}
-.bar:hover{border-color:var(--cyan)}.bar.act{border-color:var(--red)}.bar.dim{opacity:.35}
-.bar .top{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.bar .sw{width:10px;height:10px;flex:none;display:inline-block;margin-right:8px}
-.bar .meta{font:12px var(--mono);color:var(--muted);letter-spacing:.03em;display:flex;flex-wrap:wrap;gap:4px 10px}
-.bar .meter{height:4px;background:var(--track);position:relative;overflow:hidden}
-.bar .meter i{position:absolute;inset:0;transform-origin:left}
-.bar .st{font:12px var(--mono);letter-spacing:.08em}
-.st.ok{color:var(--green)}.st.warn{color:var(--yellow)}.st.bad{color:var(--red)}.st.igp{color:var(--muted)}
-.rst{display:block;width:calc(100% - 28px);margin:0 14px 14px;padding:12px;border:0;background:var(--red);color:var(--bg);font:700 14px var(--sans);letter-spacing:.2em;cursor:pointer}
-.rst:hover{background:var(--cyan)}
-.legend{list-style:none;padding:0 14px 14px;display:grid;gap:6px;font:12px var(--mono);color:var(--muted)}
-.legend li{display:flex;align-items:center;gap:8px}
-.legend svg{width:34px;height:12px;flex:none}
-
-/* sezioni di gestione */
-.mgmt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:16px;align-items:start}
-@media(max-width:1100px){.mgmt{grid-template-columns:1fr}nav.nodes,aside.feed{max-width:none}}
-table{width:100%;border-collapse:collapse;font-size:14px}
-th{font:12px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line-2);white-space:nowrap}
-td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}
-tbody tr{cursor:pointer}
-tbody tr:hover{background:var(--hover)}
-tbody tr.act{background:#1a0509;box-shadow:inset 3px 0 0 var(--red)}
-td.name{font-weight:600;letter-spacing:.04em;word-break:break-all}
-td.mono{font-family:var(--mono)}
-.tag{display:inline-block;font:12px var(--mono);padding:2px 8px;border:1px solid var(--line-2);color:var(--text-2);white-space:nowrap;letter-spacing:.06em}
-.tag.evpn{border-color:#B967FF;color:#B967FF}.tag.vpls{border-color:#FF9F1C;color:#FF9F1C}.tag.pce{border-color:var(--cyan);color:var(--cyan)}
-.tag.ok{border-color:var(--green);color:var(--green)}.tag.ko{border-color:var(--red);color:var(--red)}
+/* ── parti proprie di questa pagina ── */
+:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+header :focus-visible{outline-color:#fff}
+section>h2 .btn{text-transform:none;letter-spacing:0;font-weight:400}
+.empty{padding:22px 14px;color:var(--text-tertiary);font-size:.85rem}
+.scroll{overflow-x:auto}
+.stack>*{min-width:0}.stack{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-content:start;min-width:0}
+.cols.even{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:start}
+main>*,.cols>*{min-width:0}main{grid-template-columns:minmax(0,1fr)}
+@media(max-width:1100px){.cols,.cols.even{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){main,header{padding-left:14px;padding-right:14px}}
+.stat .v{overflow-wrap:anywhere}
+/* mappa: RTU, SCADA, percorsi IGP, etichette dei servizi, selezione dei router */
+.hn{font-size:15px;font-weight:600}.glyd{fill:var(--ink-3)}
+.acc{stroke:var(--ink-3);stroke-width:2;fill:none;stroke-linejoin:round}.acc.bk{stroke-dasharray:5 5}
+.at{font-size:12.5px;fill:var(--ink-2)!important}
+.igp{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:7 6}
+.igp.live{animation:igp 1s linear infinite}.igp.live.rev{animation-direction:reverse}
+@keyframes igp{to{stroke-dashoffset:-13}}
+.vchip rect{fill:var(--surface);stroke-width:1.3}.vchip text{font:600 12px 'IBM Plex Mono',monospace;stroke:none}
+.node[data-node],.node[data-svc]{cursor:pointer}.node:focus{outline:none}
+.node:focus-visible .body{stroke:var(--focus);stroke-width:4}
+.selring{fill:none;stroke:var(--focus);stroke-width:4}
+.site-ring{fill:none;stroke-width:3}
+/* servizi e SCADA */
+td .sub{display:block;font-size:.75rem;color:var(--text-tertiary);font-weight:400;word-break:normal}
+td .tag+.sub{margin-top:3px}.nw{white-space:nowrap}
+td .path{display:block;font-family:'IBM Plex Mono',monospace;font-size:.75rem;color:var(--text-secondary);margin-top:3px}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
-form{display:grid;gap:14px}
-.f3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
-.f2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tag.evpn{border-color:var(--tp);color:#5b3fb9}.tag.vpls{border-color:var(--serious);color:var(--serious)}.tag.vprn{border-color:var(--scada);color:#7d5510}
+.tag.pce{border-color:var(--blue);color:var(--blue)}.tag.ok{border-color:var(--accent-success);color:var(--accent-success)}.tag.ko{border-color:var(--accent-danger);color:var(--accent-danger)}
+.tag.phys{border-color:#00797e;color:#00686c;background:#e3f1f1}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:.8rem;padding:12px 14px}
+.kv dt{color:var(--text-tertiary)}.kv dd{font-family:'IBM Plex Mono',monospace}
+.note{font-size:.75rem;color:var(--text-tertiary);line-height:1.45;padding:10px 14px}
+/* modulo */
+.f3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
 @media(max-width:640px){.f3,.f2{grid-template-columns:1fr}}
-label{font:12px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--muted);display:grid;gap:6px}
-input,select{font:14px var(--mono);padding:8px 10px;border:1px solid var(--line-2);background:var(--bg);color:var(--text);width:100%;border-radius:0;letter-spacing:.02em;text-transform:none}
-input:focus,select:focus{border-color:var(--cyan);outline:none}
-input::placeholder{color:#5c5c66}
-input[type=checkbox]{accent-color:var(--red);width:18px;height:18px}
-select:disabled{opacity:.45}
-.seg{display:flex;border:1px solid var(--line-2)}
-.seg button{flex:1;font:13px var(--mono);padding:9px;border:0;background:transparent;cursor:pointer;color:var(--text-2);letter-spacing:.04em}
-.seg button+button{border-left:1px solid var(--line-2)}
-.seg button:hover{color:var(--cyan)}
-.seg button[aria-pressed="true"]{background:var(--cyan);color:var(--bg)}
-.seg button:disabled{opacity:.35;cursor:not-allowed}
-.site{display:grid;grid-template-columns:auto 1fr 1.2fr;gap:12px;align-items:center;padding:10px 12px;border:1px solid var(--line);border-left:3px solid var(--red);background:var(--panel-2)}
-.site b{font:600 14px var(--sans);letter-spacing:.03em}
-.site .sub{font:12px var(--mono);color:var(--muted)}
-.msg{font:13px var(--mono);min-height:1.2em}.msg.err{color:var(--red)}.msg.ok{color:var(--green)}
-.err-list{color:var(--red);font:13px var(--mono);display:grid;gap:4px;margin-top:6px}
-#preview h3{font:600 14px var(--sans);letter-spacing:.1em;text-transform:uppercase;margin:14px 0 6px;display:flex;gap:10px;align-items:center}
-#preview h3:first-child{margin-top:0}
-.layer{border-left:3px solid var(--line-2);padding:8px 12px;margin:8px 0;background:var(--panel-2)}
-.layer h4{font:13px var(--mono);text-transform:uppercase;letter-spacing:.12em}
-.layer .note{font-size:12px;color:var(--muted);margin:2px 0 6px}
-.layer.porta{border-color:var(--red)}.layer.porta h4{color:var(--red)}
-.layer.bgp{border-color:#FF9F1C}.layer.bgp h4{color:#FF9F1C}
-.layer.pce{border-color:var(--cyan)}.layer.pce h4{color:var(--cyan)}
-.layer.servizio{border-color:#B967FF}.layer.servizio h4{color:#B967FF}
-pre{font:12px/1.5 var(--mono);white-space:pre-wrap;word-break:break-all;background:var(--bg);border:1px solid var(--line);color:var(--text-2);padding:8px 10px;max-height:320px;overflow:auto}
-pre .p{color:var(--green)}pre .m{color:var(--red)}
-details{margin-top:8px}summary{cursor:pointer;font:13px var(--mono);letter-spacing:.06em;color:var(--yellow)}
-#log{font:13px var(--mono);max-height:340px;overflow:auto;background:var(--bg);border:1px solid var(--line)}
-#log div{display:grid;grid-template-columns:76px 18px 1fr;gap:6px;padding:5px 12px;border-bottom:1px solid var(--line)}
-#log .t{color:var(--muted)}.lv-ok{color:var(--green)}.lv-error{color:var(--red)}.lv-warn{color:var(--yellow)}.lv-info{color:var(--text-2)}
-.empty{padding:16px 4px;color:var(--muted);font:13px var(--mono)}
-.state{font:13px var(--mono)}
-
-@media (prefers-reduced-motion:reduce){
-  .ln .fx,.nd.sel .halo,.cur{animation:none!important}
-  .nd .seg{transition:none}
-}
+.grp{display:grid;gap:4px}.grp>span{font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--text-tertiary)}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--blue)}
+.seg{display:flex;border:1px solid var(--ctl);border-radius:3px;overflow:hidden}
+.seg button{flex:1;font:500 .78rem 'IBM Plex Mono',monospace;padding:8px;border:0;background:var(--surface);color:var(--ink);cursor:pointer}
+.seg button+button{border-left:1px solid var(--ctl)}
+.seg button:hover{background:var(--surface-2)}.seg button[aria-pressed="true"]{background:var(--ink);color:var(--page)}
+.seg button:focus-visible{outline-offset:-3px}
+.site{display:grid;grid-template-columns:auto 1fr 1.2fr;gap:10px;align-items:center;padding:10px;border:1px solid var(--line);background:#fff}
+.site .sub{font-size:.75rem;color:var(--text-tertiary)}
+.err-list{color:var(--accent-danger);font-size:.8rem;display:grid;gap:4px}
+/* anteprima */
+#preview h3{font-size:.95rem;margin:14px 0 6px;display:flex;gap:10px;align-items:center}#preview h3:first-child{margin-top:0}
+.layer{border-left:3px solid var(--ctl);padding:6px 10px;margin:8px 0;background:var(--surface)}
+.layer h4{font:600 .78rem 'IBM Plex Mono',monospace}.layer .note{padding:2px 0 6px}
+.layer.porta{border-color:var(--serious)}.layer.bgp{border-color:var(--scada)}.layer.pce{border-color:var(--blue)}.layer.servizio{border-color:var(--tp)}
+pre{font:.75rem/1.5 'IBM Plex Mono',monospace;white-space:pre-wrap;word-break:break-all;background:#fff;border:1px solid var(--line);padding:8px 10px;max-height:320px;overflow:auto}
+pre .p{color:var(--accent-success)}pre .m{color:var(--accent-danger)}
+details{margin-top:8px}summary{cursor:pointer;font-size:.8rem;font-weight:600}
+/* operazioni */
+#log{max-height:300px;overflow:auto;font-family:'IBM Plex Mono',monospace;font-size:.75rem}
+#log>div:not(.empty){padding:4px 14px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:64px 14px 1fr;gap:8px}
+#log .empty{font-family:'Archivo',sans-serif}
+#log .t{color:var(--text-tertiary)}.lv-ok{color:var(--accent-success)}.lv-error{color:var(--accent-danger)}.lv-warn{color:#7a5a0c}.lv-info{color:var(--text-secondary)}
+/* terminale */
+.term{font:13px/20px 'IBM Plex Mono',monospace;background:#fff;padding:12px 14px;min-height:220px;overflow-x:auto;white-space:pre;cursor:text}
+.term .p{color:var(--blue)}.term .h{color:var(--accent-danger)}.term .c{color:var(--text-tertiary)}.term .k{font-weight:600}.term .g{color:var(--accent-success)}
+.term .live,.term .drv,.term .err{color:#fff;padding:0 6px;border-radius:2px;background:var(--accent-success)}.term .drv{background:var(--ink-3)}.term .err{background:var(--accent-danger)}
+#termHist:not(:empty){margin-top:12px}.term .ent{margin-top:12px}
+.tline{display:flex;align-items:center;gap:8px;margin-top:12px}
+.tline label{display:block;font:inherit;text-transform:none;letter-spacing:0;color:var(--blue);white-space:pre;flex:none}
+.tline input{flex:1;min-width:120px;border:0;border-bottom:1px solid var(--line);padding:0;font:inherit;background:transparent}
+.tline input:focus{outline:none;border-bottom-color:var(--blue)}
+@media (prefers-reduced-motion:reduce){.igp.live{animation:none}}
 </style>
 </head>
 <body>
 <header>
   <div>
-    <h1>SMARTGRID://L2</h1>
-    <div class="sub" data-t="sub">jack-in console · AS65000 · VPLS / EVPN tra i siti di accesso</div>
+    <h1 data-t="h1">Smart Grid — Servizi L2 e SCADA</h1>
+    <div class="sub" data-t="sub">VPLS ed EVPN tra i siti di accesso · telecontrollo SCADA ↔ RTU su VPRN · Nokia SR OS</div>
   </div>
   <div class="hr">
-    <div id="status" role="status" aria-live="polite">BOOT…</div>
+    <span class="badge" id="live">◌</span>
     <span class="lang" id="lang"><a href="#" data-lang="it">IT</a> · <a href="#" data-lang="en">EN</a></span>
     <a class="btn" href="pce.html">PCE / LSP</a>
     <a class="btn" href="index.html">← Dashboard</a>
@@ -226,62 +188,66 @@ details{margin-top:8px}summary{cursor:pointer;font:13px var(--mono);letter-spaci
 </header>
 
 <main>
-  <div class="row">
-    <nav class="nodes panel" aria-labelledby="h-nodes">
-      <div class="ph"><h2 id="h-nodes"><span data-t="hNodes">Nodi</span> <span class="k">//</span> <span id="nodeCount">0</span></h2></div>
-      <div class="pb" id="nodes"></div>
-    </nav>
-
-    <div class="center">
-      <section class="panel cut" aria-labelledby="h-map">
-        <div class="ph"><h2 id="h-map"><span data-t="hMap">Mappa</span> <span class="k">//</span> IP/MPLS</h2><span id="mapState">TED ○</span></div>
-        <div class="map-scroll" role="region" aria-label="Mappa della rete" tabindex="0">
-          <svg id="map" viewBox="0 0 880 548" role="group" aria-label="Topologia della rete con i servizi L2"></svg>
-          <div class="noise" aria-hidden="true"></div>
-        </div>
-      </section>
-      <section class="panel" aria-labelledby="h-term">
-        <div class="ph"><h2 id="h-term"><span data-t="hTerm">Terminale</span> <span class="k">//</span> <span id="termHost">grid</span></h2><span class="hint" data-t="termNote">contesto derivato da TED e registro · show/ping/traceroute eseguiti davvero sul router selezionato</span></div>
-        <div class="term" id="term"><div id="termCtx"></div><div id="termHist" role="log" aria-live="polite"></div><form class="tline" id="tform" autocomplete="off"><label for="cmd" id="tprompt">A:grid#</label><input id="cmd" spellcheck="false" autocapitalize="off" aria-describedby="h-term" placeholder="help"></form></div>
-      </section>
-    </div>
-
-    <aside class="feed panel" aria-labelledby="h-feed">
-      <div class="ph"><h2 id="h-feed"><span data-t="hFeed">Service feed</span></h2><span id="pceState" class="hint"></span></div>
-      <div class="feedtot"><span data-t="feedTot">servizi attivi</span><b id="feedTot">0</b></div>
-      <div class="bars" id="bars"></div>
-      <button class="rst" id="rst" type="button" hidden>DISCONNECT</button>
-      <ul class="legend" id="legend"></ul>
-    </aside>
+  <div class="strip">
+    <div class="stat"><div class="k" data-t="kNodes">Router nel TED</div><div class="v" id="s-nodes">—</div></div>
+    <div class="stat"><div class="k" data-t="kSvc">Servizi L2</div><div class="v" id="s-svc">—</div></div>
+    <div class="stat"><div class="k" data-t="kLsp">Servizi con LSP attive</div><div class="v" id="s-lsp">—</div></div>
+    <div class="stat"><div class="k" data-t="kScada">Sessione SCADA</div><div class="v" id="s-scada">—</div></div>
+    <div class="stat"><div class="k" data-t="kRtu">RTU1 per lo SCADA</div><div class="v" id="s-rtu">—</div></div>
   </div>
 
-  <section class="panel cut" aria-labelledby="h-list">
-    <div class="ph"><h2 id="h-list"><span data-t="hList">Registro dei servizi</span></h2><span class="hint" data-t="hListHint">cartella services/ del repository — lab.sh li riapplica dopo ogni avvio</span></div>
-    <div class="pb" id="list"></div>
+  <div class="cols">
+    <section class="card" aria-labelledby="h-map">
+      <h2 id="h-map"><span data-t="hMap">Mappa e servizi</span> <span class="hint" data-t="mapNote">Clic su un router, sullo SCADA o su un servizio in tabella per evidenziarlo</span></h2>
+      <div class="show" id="show" role="group" aria-label="Cosa mostrare sulla mappa"><span data-t="show">Mostra</span><button type="button" data-l="l2" aria-pressed="true" data-t="shL2">Servizi L2</button><button type="button" data-l="scada" aria-pressed="true">SCADA</button><button type="button" data-l="met" aria-pressed="false" data-t="shMet">Metriche e SID</button><button type="button" id="rst" hidden data-t="reset">Azzera selezione</button></div>
+      <div class="map-scroll" role="region" aria-label="Mappa della rete (scorri in orizzontale su schermi stretti)" tabindex="0">
+        <div class="map"><svg id="map" viewBox="0 0 880 548" role="group" aria-label="Topologia della rete con i servizi L2 e il telecontrollo SCADA"></svg></div>
+      </div>
+      <ul class="legend" id="legend"></ul>
+    </section>
+
+    <div class="stack">
+      <section aria-labelledby="h-scada">
+        <h2 id="h-scada"><span><span data-t="hScada">Telecontrollo SCADA</span> <small id="scadaSub"></small></span><button class="btn" type="button" id="b-scada" aria-pressed="false" data-t="bScada">Evidenzia</button></h2>
+        <dl class="kv" id="scadaKv"></dl>
+        <div class="scroll" id="scadaRtus"></div>
+        <p class="note" data-t="scadaNote">Configurato all'avvio del lab, non dal registro qui sotto. La teleprotezione GOOSE resta sui container RTU1 e RTU2 anche quando RTU1 è fisica.</p>
+      </section>
+
+      <section aria-labelledby="h-ops">
+        <h2 id="h-ops"><span data-t="hOps">Operazioni</span> <small id="opState" role="status" aria-live="polite"></small></h2>
+        <div id="log"><div class="empty" data-t="logEmpty">Nessuna operazione in corso.</div></div>
+      </section>
+    </div>
+  </div>
+
+  <section aria-labelledby="h-list">
+    <h2 id="h-list"><span data-t="hList">Registro dei servizi L2</span> <small data-t="hListHint">cartella services/ del repository: lab.sh li riapplica dopo ogni avvio</small></h2>
+    <div class="scroll" id="list"></div>
   </section>
 
-  <div class="mgmt">
-    <section class="panel" aria-labelledby="h-new">
-      <div class="ph"><h2 id="h-new"><span data-t="hNew">Nuovo servizio</span></h2></div>
-      <div class="pb">
+  <div class="cols even">
+    <section aria-labelledby="h-new">
+      <h2 id="h-new"><span data-t="hNew">Nuovo servizio L2</span> <small id="pceState"></small></h2>
+      <div class="pad">
       <form id="f" autocomplete="off">
         <div class="f2">
           <label><span data-t="lName">Nome</span><input id="f-name" required maxlength="40" pattern="[A-Za-z0-9][A-Za-z0-9_-]{0,39}" placeholder="es. rtu-vlan210"></label>
           <label><span data-t="lDesc">Descrizione (facoltativa)</span><input id="f-desc" maxlength="120"></label>
         </div>
-        <label><span data-t="lType">Tipo di servizio</span>
-          <div class="seg" id="f-type"><button type="button" data-v="evpn" aria-pressed="true">EVPN (VPLS + BGP EVPN-MPLS)</button><button type="button" data-v="vpls" aria-pressed="false">VPLS (spoke-SDP statico)</button></div>
-        </label>
+        <div class="grp" role="group" aria-labelledby="g-type"><span id="g-type" data-t="lType">Tipo di servizio</span>
+          <div class="seg" id="f-type"><button type="button" data-v="evpn" aria-pressed="true">EVPN (VPLS + BGP EVPN-MPLS)</button><button type="button" data-v="vpls" aria-pressed="false" data-t="tyVpls">VPLS (spoke-SDP statico)</button></div>
+        </div>
         <div class="f3">
           <label>VLAN (802.1Q)<input id="f-vlan" type="number" min="2" max="4094" required></label>
           <label>Service-id<input id="f-sid" type="number" min="2"></label>
           <label><span data-t="lMetric">Metrica delle LSP</span><select id="f-metric"><option value="te">TE</option><option value="igp">IGP</option><option value="delay">delay</option><option value="hopcount">hopcount</option></select></label>
         </div>
-        <label><span data-t="lTransport">Trasporto</span>
+        <div class="grp" role="group" aria-labelledby="g-tr"><span id="g-tr" data-t="lTransport">Trasporto</span>
           <div class="seg" id="f-tr"><button type="button" data-v="pce" aria-pressed="true" data-t="trPce">LSP del PCE (tag PCE)</button><button type="button" data-v="sr-isis" aria-pressed="false" data-t="trIgp">SR-ISIS (IGP)</button></div>
-        </label>
-        <label><span data-t="lSites">Siti e sotto-interfacce degli RTU</span></label>
-        <div id="sites" style="display:grid;gap:8px"></div>
+        </div>
+        <div class="grp"><span data-t="lSites">Siti e sotto-interfacce degli RTU</span>
+          <div id="sites" style="display:grid;gap:8px"></div></div>
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
           <button class="btn" type="button" id="b-prev" data-t="bPrev">Anteprima e verifica</button>
           <button class="btn primary" type="submit" id="b-apply" disabled data-t="bApply">Applica ai router</button>
@@ -292,15 +258,15 @@ details{margin-top:8px}summary{cursor:pointer;font:13px var(--mono);letter-spaci
       </div>
     </section>
 
-    <section class="panel" aria-labelledby="h-prev">
-      <div class="ph"><h2 id="h-prev"><span data-t="hPrev">Anteprima</span></h2><span class="hint" data-t="hPrevHint">comandi per router e livello; «validate» e «compare» eseguiti sui router senza applicare nulla</span></div>
-      <div class="pb" id="preview"><div class="empty" data-t="prevEmpty">Compila il modulo e premi «Anteprima e verifica».</div></div>
+    <section aria-labelledby="h-prev">
+      <h2 id="h-prev"><span data-t="hPrev">Anteprima</span> <small data-t="hPrevHint">comandi per router e livello; «validate» e «compare» eseguiti sui router senza applicare nulla</small></h2>
+      <div class="pad" id="preview"><div class="empty" data-t="prevEmpty">Compila il modulo e premi «Anteprima e verifica».</div></div>
     </section>
   </div>
 
-  <section class="panel" aria-labelledby="h-ops">
-    <div class="ph"><h2 id="h-ops"><span data-t="hOps">Operazioni</span></h2><span class="hint" id="opState"></span></div>
-    <div class="pb"><div id="log"><div class="empty" data-t="logEmpty" style="display:block">Nessuna operazione in corso.</div></div></div>
+  <section aria-labelledby="h-term">
+    <h2 id="h-term"><span data-t="hTerm">Terminale</span> <small data-t="termNote">contesto derivato da TED e registro · show, ping e traceroute eseguiti davvero sul router selezionato</small></h2>
+    <div class="term" id="term"><div id="termCtx"></div><div id="termHist" role="log" aria-live="polite"></div><form class="tline" id="tform" autocomplete="off"><label for="cmd" id="tprompt">A:lab#</label><input id="cmd" spellcheck="false" autocapitalize="off" aria-describedby="h-term" placeholder="help"></form></div>
   </section>
 </main>
 
@@ -311,26 +277,32 @@ details{margin-top:8px}summary{cursor:pointer;font:13px var(--mono);letter-spaci
 // ── Lingua (condivisa con le altre pagine: localStorage «tp-lang») ──
 const LANG = I18N.lang;
 const EN = {
-  title: 'Smart Grid — L2 services', sub: 'jack-in console · AS65000 · VPLS / EVPN between the access sites',
-  hNodes: 'Nodes', hMap: 'Map', hTerm: 'Terminal', termNote: 'context derived from the TED and the registry · show/ping/traceroute really run on the selected router',
-  hFeed: 'Service feed', feedTot: 'active services',
-  hList: 'Service registry', hListHint: 'services/ folder of the repository — lab.sh re-applies them after every start',
-  hNew: 'New service', lName: 'Name', lDesc: 'Description (optional)', lType: 'Service type', lMetric: 'LSP metric', lTransport: 'Transport',
-  trPce: 'PCE LSPs (PCE tag)', trIgp: 'SR-ISIS (IGP)', lSites: 'Sites and RTU sub-interfaces', bPrev: 'Preview and check', bApply: 'Apply to the routers',
+  h1: 'Smart Grid — L2 services and SCADA', sub: 'VPLS and EVPN between the access sites · SCADA ↔ RTU telecontrol over VPRN · Nokia SR OS',
+  kNodes: 'Routers in the TED', kSvc: 'L2 services', kLsp: 'Services with active LSPs', kScada: 'SCADA session', kRtu: 'RTU1 for the SCADA',
+  hMap: 'Map and services', mapNote: 'Click a router, the SCADA or a service in the table to highlight it', show: 'Show', shL2: 'L2 services', shMet: 'Metrics and SIDs', reset: 'Clear selection',
+  hScada: 'SCADA telecontrol', bScada: 'Highlight', scadaNote: 'Configured when the lab starts, not from the registry below. GOOSE teleprotection stays on the RTU1 and RTU2 containers even when RTU1 is physical.',
+  hTerm: 'Terminal', termNote: 'context derived from the TED and the registry · show, ping and traceroute really run on the selected router',
+  hList: 'L2 service registry', hListHint: 'services/ folder of the repository: lab.sh re-applies them after every start',
+  hNew: 'New L2 service', lName: 'Name', lDesc: 'Description (optional)', lType: 'Service type', lMetric: 'LSP metric', lTransport: 'Transport',
+  trPce: 'PCE LSPs (PCE tag)', trIgp: 'SR-ISIS (IGP)', tyVpls: 'VPLS (static spoke-SDP)', lSites: 'Sites and RTU sub-interfaces', bPrev: 'Preview and check', bApply: 'Apply to the routers',
   hPrev: 'Preview', hPrevHint: 'commands per router and layer; «validate» and «compare» run on the routers without applying anything',
   prevEmpty: 'Fill in the form and press «Preview and check».', hOps: 'Operations', logEmpty: 'No operation running.',
 };
+const EN_ATTR = {   // aria-label e placeholder
+  'Cosa mostrare sulla mappa': 'What to show on the map', 'Mappa della rete (scorri in orizzontale su schermi stretti)': 'Network map (scroll horizontally on narrow screens)',
+  'Topologia della rete con i servizi L2 e il telecontrollo SCADA': 'Network topology with the L2 services and the SCADA telecontrol', 'es. rtu-vlan210': 'e.g. rtu-vlan210',
+};
 const IT_JS = {
-  noSvc: 'Nessun servizio nel registro.', cols: ['Servizio', 'Tipo', 'VLAN', 'Id', 'Trasporto', 'Siti', ''], verify: 'Verifica', reapply: 'Riapplica', del: 'Cancella',
-  confDel: n => `Cancellare il servizio ${n} dai router, dagli RTU e dal registro?`, pceOn: 'PCE ● ONLINE', pceOff: 'PCE ○ OFF · solo SR-ISIS',
+  noSvc: 'Nessun servizio nel registro.', cols: ['Servizio', 'Tipo', 'VLAN', 'Id', 'Trasporto', 'Percorso', 'Siti', ''], verify: 'Verifica', reapply: 'Riapplica', del: 'Cancella',
+  confDel: n => `Cancellare il servizio ${n} dai router, dagli RTU e dal registro?`, pceOn: 'PCE disponibile', pceOff: 'PCE non attivo: solo SR-ISIS',
   ifLabel: (h, i) => `${h} · ${i}`, ipPh: 'indirizzo/prefisso', previewing: 'Anteprima in corso (legge la configurazione dei router, 20–40 s)…',
   prevOk: 'Anteprima valida: puoi applicare.', prevKo: 'Anteprima con errori: correggi e riprova.', running: 'In corso…', done: 'Completato', failed: 'Terminato con errori',
   layer: { porta: 'Porta di accesso', bgp: 'BGP EVPN', pce: 'Tag e template del PCE', servizio: 'Servizio' }, router: 'Router', hosts: 'Sotto-interfacce degli RTU', lsps: 'LSP del PCE (una per verso)',
   diff: 'Differenze con la configurazione in esecuzione (compare)', nodiff: 'nessuna differenza: già configurato', vErr: 'validate', sel: 'seleziona almeno due siti', site: 'sito',
 };
 const EN_JS = {
-  noSvc: 'No services in the registry.', cols: ['Service', 'Type', 'VLAN', 'Id', 'Transport', 'Sites', ''], verify: 'Verify', reapply: 'Re-apply', del: 'Delete',
-  confDel: n => `Delete the service ${n} from the routers, the RTUs and the registry?`, pceOn: 'PCE ● ONLINE', pceOff: 'PCE ○ OFF · SR-ISIS only',
+  noSvc: 'No services in the registry.', cols: ['Service', 'Type', 'VLAN', 'Id', 'Transport', 'Path', 'Sites', ''], verify: 'Verify', reapply: 'Re-apply', del: 'Delete',
+  confDel: n => `Delete the service ${n} from the routers, the RTUs and the registry?`, pceOn: 'PCE available', pceOff: 'PCE not running: SR-ISIS only',
   ifLabel: (h, i) => `${h} · ${i}`, ipPh: 'address/prefix', previewing: 'Preview running (reads the router configuration, 20–40 s)…',
   prevOk: 'Preview valid: you can apply.', prevKo: 'Preview has errors: fix and retry.', running: 'Running…', done: 'Completed', failed: 'Finished with errors',
   layer: { porta: 'Access port', bgp: 'BGP EVPN', pce: 'PCE tag and template', servizio: 'Service' }, router: 'Router', hosts: 'RTU sub-interfaces', lsps: 'PCE LSPs (one per direction)',
@@ -366,28 +338,35 @@ let META = null, lastPreview = null, ipTouched = {};
 async function loadList() {
   const { services } = await api('');
   MAP.services = services;
-  if (SEL.svc && !services.some(s => s.name === SEL.svc)) SEL.svc = null;
+  if (SEL.svc && SEL.svc !== SCADA_ID && !services.some(s => s.name === SEL.svc)) SEL.svc = null;
   drawAll();
-  const box = $('list');
-  if (!services.length) { box.innerHTML = `<div class="empty">${S.noSvc}</div>`; return; }
-  box.innerHTML = `<table><thead><tr>${S.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${services.map(s => `
-    <tr data-svc="${esc(s.name)}"><td class="name"><span class="sw" style="display:inline-block;width:10px;height:10px;margin-right:8px;background:${svcColor(s)}"></span>${esc(s.name)}${s.description ? `<div class="hint">${esc(s.description)}</div>` : ''}</td>
+}
+let lastList = '';
+function drawList(M) {
+  const box = $('list'), services = MAP.services;
+  const html = !services.length ? `<div class="empty">${S.noSvc}</div>` : `<table><thead><tr>${S.cols.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${services.map(s => {
+    const P = svcPath(s, M.geo), d = P.dirs[0], ok = P.dirs.length && P.dirs.every(x => x.viaLsp);
+    const st = !P.pce ? '<span class="tag">SR-ISIS</span>' : !MAP.state ? `<span class="tag">${MS.unknown}</span>` : ok ? `<span class="tag up">${MS.active}</span>` : `<span class="tag down">${MS.noLsp}</span>`;
+    return `<tr class="row${SEL.svc === s.name ? ' sel' : ''}" data-svc="${esc(s.name)}"><td class="name"><span class="sw" style="background:${svcColor(s)}"></span>${esc(s.name)}${s.description ? `<span class="sub">${esc(s.description)}</span>` : ''}</td>
       <td><span class="tag ${s.type}">${s.type.toUpperCase()}</span></td><td class="mono">${s.vlan}</td><td class="mono">${s.service_id}</td>
       <td><span class="tag ${s.transport === 'pce' ? 'pce' : ''}">${s.transport === 'pce' ? 'PCE · ' + esc(s.metric) : 'SR-ISIS'}</span></td>
-      <td class="mono">${s.sites.map(x => `${esc(x.node)}${x.ip ? ' <span class="hint">' + esc(x.ip) + '</span>' : ''}`).join('<br>')}</td>
-      <td><div class="acts"><button class="btn" data-a="verify" data-n="${esc(s.name)}">${S.verify}</button><button class="btn" data-a="reapply" data-n="${esc(s.name)}">${S.reapply}</button><button class="btn danger" data-a="del" data-n="${esc(s.name)}">${S.del}</button></div></td></tr>`).join('')}</tbody></table>`;
-  box.querySelectorAll('tbody tr').forEach((row, i) => { row.onclick = ev => { if (ev.target.closest('button')) return; selectSvc(services[i].name); }; });
-  markRows();
-  box.querySelectorAll('button[data-a]').forEach(b => b.onclick = async () => {
-    const n = b.dataset.n;
-    if (b.dataset.a === 'del' && !confirm(S.confDel(n))) return;
+      <td>${st}${d && d.hops.length ? `<span class="path">${esc(d.hops.join(' → '))}${d.viaLsp ? '' : ' ' + MS.est}</span>` : ''}</td>
+      <td class="mono">${s.sites.map(x => `${esc(x.node)}${x.ip ? ' <span class="sub" style="display:inline">' + esc(x.ip) + '</span>' : ''}`).join('<br>')}</td>
+      <td><div class="acts"><button type="button" class="btn" data-a="verify" data-n="${esc(s.name)}">${S.verify}</button><button type="button" class="btn" data-a="reapply" data-n="${esc(s.name)}">${S.reapply}</button><button type="button" class="btn danger" data-a="del" data-n="${esc(s.name)}">${S.del}</button></div></td></tr>`; }).join('')}</tbody></table>`;
+  if (html !== lastList) { box.innerHTML = html; lastList = html; }     // non ridisegnare se nulla è cambiato: il focus resta dov'è
+}
+$('list').addEventListener('click', async ev => {
+  const b = ev.target.closest('button[data-a]'), row = ev.target.closest('tr[data-svc]');
+  if (!b) { if (row) selectSvc(row.dataset.svc); return; }
+  const n = b.dataset.n, label = `${b.textContent} ${n}`;
+  if (b.dataset.a === 'del' && !confirm(S.confDel(n))) return;
+  try {
     const r = b.dataset.a === 'verify' ? await api('/' + encodeURIComponent(n) + '/verify', { method: 'POST' })
       : b.dataset.a === 'del' ? await api('/' + encodeURIComponent(n), { method: 'DELETE' })
-      : await api('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(services.find(s => s.name === n)) });
-    followJob(r.job, `${b.textContent} ${n}`);
-  });
-}
-function markRows() { document.querySelectorAll('#list tbody tr').forEach(r => r.classList.toggle('act', r.dataset.svc === SEL.svc)); }
+      : await api('', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(MAP.services.find(s => s.name === n)) });
+    followJob(r.job, label);
+  } catch (e) { $('opState').textContent = `${label} · ✗ ${e.message}`; }
+});
 
 // ── modulo ──
 function defIp(i) { const v = Number($('f-vlan').value) || 0; return `172.16.${v % 250}.${i + 1}/24`; }
@@ -476,29 +455,36 @@ function followJob(id, label) {
   poll(); jobTimer = setInterval(poll, 1200);
 }
 
-// ══ Console NETRUNNER: nodi, mappa, terminale, feed ══
-// Dati reali: topologia (/api/topology), stato del TED e LSP del PCE (/api/pce/state), registro dei servizi.
+// ══ Mappa, telecontrollo SCADA e contesto ══
+// Dati reali: topologia (/api/topology), TED e LSP del PCE (/api/pce/state), registro dei servizi,
+// sessione IEC 104 (/api/scada/status), RTU1 fisica o virtuale (/api/rtu1/mode).
 let TOPO = null;
-const NEON = ['#00F0FF', '#FCEE0A', '#05FFA1', '#FF9F1C', '#B967FF', '#FF6AD5', '#7CFF4F'];   // il rosso resta per selezione e PE
-const DRAFT = '#4D9DFF';
-let MAP = { state: null, services: [], draft: null };
+const PALETTE = TopoMap.PALETTE.filter(c => c !== '#a8741a');       // l'ambra (--scada) è riservata allo SCADA, come nell'Agentic IP Lab
+const DRAFT = '#005AFF', SCOL = 'var(--scada)', SCADA_ID = 'SCADA';
+let MAP = { state: null, services: [], draft: null, scada: null, rtu1: null };
 const SEL = { node: null, svc: null };
+const SHOW = { l2: true, scada: true, met: false };
 const MS = LANG === 'en'
-  ? { idle: 'IDLE', up: 'NODES UP', jack: 'JACKED-IN', trace: 'TRACE', preview: 'PREVIEW', down: 'DOWN', tedOn: 'TED ● LIVE', tedOff: 'TED ○ OFFLINE', tiers: { core: 'CORE', agg: 'AGGREGATION', sub: 'ACCESS', hosts: 'FIELD · RTU' },
-      svcN: n => `${n} svc`, pe: 'PE', p: 'P', none: 'no services', viaLsp: 'PCE LSP', viaIgp: 'SR-ISIS · IGP path', active: 'ACTIVE', noLsp: 'LSP MISSING', hops: 'hops',
-      lg: { link: 'link · animated = carries the selected services', hot: 'path of the selection', tag: 'VLAN tag next to the RTU', comet: 'one comet per direction, RTU ↔ RTU', draft: 'service being created (preview)' },
-      hint: 'select a node or a service · Esc = disconnect · type help', derived: 'DERIVED', endpoint: 'endpoint', transit: 'transit', adj: 'ISIS adjacencies (from the TED)', using: 'Services using this router', noTed: 'TED not available: PCE not running' }
-  : { idle: 'IDLE', up: 'NODI UP', jack: 'JACKED-IN', trace: 'TRACE', preview: 'ANTEPRIMA', down: 'GIÙ', tedOn: 'TED ● LIVE', tedOff: 'TED ○ OFFLINE', tiers: { core: 'CORE', agg: 'AGGREGAZIONE', sub: 'ACCESSO', hosts: 'CAMPO · RTU' },
-      svcN: n => `${n} serv.`, pe: 'PE', p: 'P', none: 'nessun servizio', viaLsp: 'LSP del PCE', viaIgp: 'SR-ISIS · percorso IGP', active: 'ATTIVA', noLsp: 'LSP ASSENTE', hops: 'hop',
-      lg: { link: 'collegamento · animato = porta i servizi selezionati', hot: 'percorso della selezione', tag: 'tag VLAN accanto all\'RTU', comet: 'una cometa per verso, da RTU a RTU', draft: 'servizio in creazione (anteprima)' },
-      hint: 'seleziona un nodo o un servizio · Esc = disconnetti · digita help', derived: 'DERIVATO', endpoint: 'endpoint', transit: 'transito', adj: 'Adiacenze ISIS (dal TED)', using: 'Servizi che usano il router', noTed: 'TED non disponibile: PCE non attivo' };
+  ? { up: 'up', down: 'down', tiers: { core: 'Core', agg: 'Aggregation', sub: 'Access', hosts: 'Devices', scada: 'Supervision' }, missing: 'missing from the TED', delay: 'delay', primary: 'primary', backup: 'backup',
+      none: 'no services', viaLsp: 'PCE LSP', viaIgp: 'SR-ISIS · IGP path', active: 'LSP active', noLsp: 'LSP missing', unknown: 'PCE not running', est: '(estimated)', live: '● LIVE', part: '◐ PCE NOT RUNNING',
+      hint: 'select a router or a service on the page · Esc = clear · type help', derived: 'DERIVED', endpoint: 'endpoint', transit: 'transit', adj: 'ISIS adjacencies (from the TED)', using: 'Services using this router', noTed: 'TED not available: PCE not running',
+      lg: { net: 'Network', link: 'link', thick: 'thick = 10 Gbps, thin = 1 Gbps', bk: 'SCADA backup uplink', svc: 'Services', key: 'Key', lsp: 'over PCE LSPs (arrows = direction)', igp: 'over SR-ISIS (estimated IGP path)', draft: 'service being created (preview)' },
+      sc: { center: 'Control centre', uplink: 'Active uplink', sess: 'IEC 104 session', path: 'Path to', up: 'active', down: 'down', stale: 'no recent data', off: 'SCADA not reachable', na: 'n/a', cols: ['RTU', 'Type', 'State', 'Last measurement'],
+        phys: 'Physical', virt: 'Virtual', cont: 'container', served: 'served', notServed: 'not served', noVprn: (v, n) => `VPRN ${v} is not configured on ${n}`, pend: 'set in .env, not applied yet: run ./lab.sh rtu', fo: 'after a failover', age: s => `${s} s ago`, unk: 'type unknown' } }
+  : { up: 'up', down: 'giù', tiers: { core: 'Core', agg: 'Aggregazione', sub: 'Accesso', hosts: 'Apparati', scada: 'Supervisione' }, missing: 'assente dal TED', delay: 'ritardo', primary: 'primario', backup: 'backup',
+      none: 'nessun servizio', viaLsp: 'LSP del PCE', viaIgp: 'SR-ISIS · percorso IGP', active: 'LSP attiva', noLsp: 'LSP assente', unknown: 'PCE non attivo', est: '(stimato)', live: '● LIVE', part: '◐ PCE NON ATTIVO',
+      hint: 'seleziona un router o un servizio nella pagina · Esc = azzera · digita help', derived: 'DERIVATO', endpoint: 'endpoint', transit: 'transito', adj: 'Adiacenze ISIS (dal TED)', using: 'Servizi che usano il router', noTed: 'TED non disponibile: PCE non attivo',
+      lg: { net: 'Rete', link: 'collegamento', thick: 'spesso = 10 Gbps, sottile = 1 Gbps', bk: 'uplink di backup dello SCADA', svc: 'Servizi', key: 'Segno', lsp: 'su LSP del PCE (frecce = verso)', igp: 'su SR-ISIS (percorso IGP stimato)', draft: 'servizio in creazione (anteprima)' },
+      sc: { center: 'Centro di controllo', uplink: 'Uplink attivo', sess: 'Sessione IEC 104', path: 'Percorso verso', up: 'attiva', down: 'giù', stale: 'nessun dato recente', off: 'SCADA non raggiungibile', na: 'n/d', cols: ['RTU', 'Tipo', 'Stato', 'Ultima misura'],
+        phys: 'Fisica', virt: 'Virtuale', cont: 'container', served: 'servita', notServed: 'non servita', noVprn: (v, n) => `la VPRN ${v} non è configurata su ${n}`, pend: 'impostata in .env ma non ancora applicata: lancia ./lab.sh rtu', fo: 'dopo un failover', age: s => `${s} s fa`, unk: 'tipo sconosciuto' } };
 
-const svcColor = s => MAP.draft && s === MAP.draft ? DRAFT : NEON[Math.max(0, MAP.services.indexOf(s)) % NEON.length];
+const SC = () => TOPO && TOPO.scada || null;
+const svcColor = s => MAP.draft && s === MAP.draft ? DRAFT : PALETTE[Math.max(0, MAP.services.indexOf(s)) % PALETTE.length];
 const lk = (a, b) => TopoMap.lkey(a, b);
 const nodeIds = () => Object.keys(TOPO.map);
 const nodeInfo = id => (MAP.state && MAP.state.nodes || []).find(n => n.id === id) || {};
 const nodeUp = id => { const n = nodeInfo(id); return n.up == null ? null : n.up; };
-const sysIp = id => nodeInfo(id).system_ip || ((META && META.sites || []).find(s => s.node === id) || {}).systemIp || '';
+const sysIp = id => nodeInfo(id).system_ip || ((TOPO.nodes || []).find(n => n.name === id) || {}).systemIp || '';
 
 function svcLspNames(s) {
   if (s.type !== 'evpn' || s.transport !== 'pce') return [];
@@ -518,212 +504,188 @@ function svcPath(s, geo) {
       dirs.push({ from: x.node, to: y.node, lsp: nm || null, state: p ? p.state : null, viaLsp: lsp, hops: lsp ? p.hops : TopoMap.igpPath(geo, x.node, y.node) });
     });
   }
-  const links = new Set(), nodes = new Set(s.sites.map(x => x.node));
-  for (const d of dirs) d.hops.forEach((h, i) => { nodes.add(h); if (i) links.add(lk(d.hops[i - 1], h)); });
-  return { dirs, links, nodes, ends: new Set(s.sites.map(x => x.node)), pce: names.length > 0 };
+  const nodes = new Set(s.sites.map(x => x.node));
+  for (const d of dirs) d.hops.forEach(h => nodes.add(h));
+  return { dirs, nodes, ends: new Set(s.sites.map(x => x.node)), pce: names.length > 0 };
+}
+// telecontrollo: uplink attivo (dal log dello SCADA) e percorso IGP stimato dal router di core all'RTU servito
+function scadaModel(geo) {
+  const c = SC(); if (!c) return null;
+  const st = MAP.scada && MAP.scada.ok ? MAP.scada : null;
+  const uplink = (st && c.uplinks.find(u => u.hostIf === st.activeIface)) || c.uplinks[0];
+  const mode = MAP.rtu1 && MAP.rtu1.detected ? MAP.rtu1 : null;
+  const rtus = c.rtus.map(r => ({ ...r, phys: r.physical && mode ? mode.mode === 'fisica' : r.physical ? null : false, pend: !!(r.physical && mode && mode.configured !== mode.mode),
+    hops: r.served ? TopoMap.igpPath(geo, uplink.node, r.node) : [] }));
+  const nodes = new Set([uplink.node]); for (const r of rtus) r.hops.forEach(h => nodes.add(h));
+  return { c, st, up: !!(st && st.sessionUp), uplink, first: uplink === c.uplinks[0], rtus, nodes, ends: new Set([...c.uplinks.map(u => u.node), ...rtus.filter(r => r.served).map(r => r.node)]) };
 }
 
 function model() {
   const geo = TopoMap.geometry(TOPO, MAP.state && MAP.state.links);
   const shown = MAP.draft ? [MAP.draft] : MAP.services;
   const paths = new Map(shown.map(s => [s, svcPath(s, geo)]));
-  const svc = MAP.draft ? MAP.draft : SEL.svc ? shown.find(s => s.name === SEL.svc) : null;
-  // insieme attivo: servizio scelto, altrimenti i servizi del nodo scelto, altrimenti tutti
-  const active = svc ? [svc] : SEL.node ? shown.filter(s => paths.get(s).nodes.has(SEL.node)) : shown;
-  const focused = !!(svc || SEL.node);
-  const pe = new Set(); for (const s of shown) for (const x of s.sites) pe.add(x.node);
-  for (const x of Object.keys(TOPO.sites || {})) if (!x.startsWith('_')) pe.add(x);
-  return { geo, shown, paths, svc, active, focused, pe };
+  const scada = scadaModel(geo), onScada = !MAP.draft && SEL.svc === SCADA_ID && !!scada;
+  const svc = MAP.draft ? MAP.draft : SEL.svc && !onScada ? shown.find(s => s.name === SEL.svc) : null;
+  const focused = !!(svc || onScada || SEL.node);
+  const isOn = s => !focused || svc === s || (!svc && !onScada && !!SEL.node && paths.get(s).nodes.has(SEL.node));
+  const scadaOn = !focused || onScada || (!svc && !!SEL.node && !!scada && scada.nodes.has(SEL.node));
+  return { geo, shown, paths, svc, focused, isOn, scada, onScada, scadaOn };
 }
 
-// ── mappa ──
-const C2 = n => Math.round(n * 10) / 10;
+// ── mappa: disegno condiviso con pce.html (topo-map.js) ──
 let lastSvg = '';
+const HQ = TopoMap.HQ, NR = TopoMap.NR;
 function drawMap(M) {
-  const { geo, shown, paths, active, focused, pe } = M, SITES = TOPO.sites || {};
-  const act = new Set(active), R = 30, CIRC = 2 * Math.PI * R;
-  const used = {}; for (const s of active) for (const k of paths.get(s).links) (used[k] = used[k] || []).push(s);
-  let h = '<defs><filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>';
-  // fasce
-  const tierY = {}; for (const [t, ids] of Object.entries(TOPO.tiers || {})) tierY[t] = TOPO.map[ids[0]][1];
-  const hostY = Object.values(SITES).find(x => x && x.hostPos) ? Object.values(SITES).find(x => x && x.hostPos).hostPos[1] : null;
-  for (const [t, y] of [...Object.entries(tierY), ...(hostY ? [['hosts', hostY]] : [])]) {
-    h += `<line class="tierline" x1="20" y1="${y}" x2="860" y2="${y}"/><text class="tierl" x="24" y="${y - 8}">${esc(MS.tiers[t] || t.toUpperCase())}</text>`;
+  const { geo, shown, paths, scada } = M, SITES = TOPO.sites || {};
+  // una corsia per ogni tracciato: due per i servizi su LSP (una per verso), una per quelli sull'IGP e per lo SCADA
+  const tracks = [];
+  if (SHOW.l2 || MAP.draft) for (const s of shown) {
+    const P = paths.get(s), k = M.isOn(s) ? 1 : .22;
+    if (P.dirs.some(d => d.viaLsp)) P.dirs.forEach((d, j) => tracks.push({ hops: d.hops, color: svcColor(s), k, style: d.viaLsp ? 'flow' : 'igp', key: s.name, title: `${s.name}\n${d.hops.join(' → ')}`, chevron: j ? .62 : .35 }));
+    else if (P.dirs[0]) tracks.push({ hops: P.dirs[0].hops, color: svcColor(s), k, style: 'igp', key: s.name, title: `${s.name}\n${P.dirs[0].hops.join(' → ')} ${MS.est}` });
   }
-  // collegamenti
-  for (const [key, g] of Object.entries(geo)) {
-    const users = used[key] || [], dn = g.l.up === false, hot = focused && users.length > 0;
-    const one = users.length === 1 ? svcColor(users[0]) : null;
-    const cls = ['ln', g.w >= 3 && !dn ? 'g10' : '', dn ? 'dn' : users.length ? (hot && !M.svc ? 'hot' : one ? 'svc' : 'on') : 'off'].filter(Boolean).join(' ');
-    const sty = one && !(hot && !M.svc) ? ` style="stroke:${one}"` : '';
-    const d = `M${g.a.x} ${g.a.y}L${g.b.x} ${g.b.y}`;
-    const tip = `${g.id || ''} ${g.l.a} ↔ ${g.l.b}${g.l.ab ? ` · IGP ${g.l.ab.igp} · TE ${g.l.ab.te} · ${g.l.ab.delay_us} µs` : ''}${dn ? ' · ' + MS.down : ''}`;
-    h += `<g class="${cls}"><title>${esc(tip)}</title><path class="trk" d="${d}"/><path class="fx" d="${d}"${sty}/><path class="hit" d="${d}"/></g>`;
-    if (g.id) {
-      const mx = (g.a.x + g.b.x) / 2 + g.px * 16, my = (g.a.y + g.b.y) / 2 + g.py * 16 + 4;
-      const lb = `${g.id}${dn ? ' ✕' : ''}`;
-      h += `<text class="lb ${dn ? 'dn' : users.length ? (hot ? 'hot' : '') : 'off'}" x="${C2(mx)}" y="${C2(my)}" text-anchor="middle">${esc(lb)}</text>`;
+  const withScada = scada && SHOW.scada && !MAP.draft, sk = M.scadaOn ? 1 : .22;
+  if (withScada) for (const r of scada.rtus) if (r.hops.length) tracks.push({ hops: r.hops, color: SCOL, k: sk, style: 'igp', live: scada.up, key: SCADA_ID, title: `SCADA → ${r.host}\n${r.hops.join(' → ')} ${MS.est}` });
+  let under = '', over = '', before = '', top = '';
+  tracks.forEach((t, i) => {
+    const r = TopoMap.path(geo, t.hops, { ...t, offset: (i - (tracks.length - 1) / 2) * 8, selected: M.focused && t.k === 1, hit: { attr: `data-svc="${esc(t.key)}"`, title: t.title } });
+    under += r.under.join(''); over += r.over.join('');
+  });
+  // tratti terminali: uplink dello SCADA e collegamenti verso gli RTU
+  if (withScada) {
+    const [sx, sy] = scada.c.pos, [ux, uy] = TOPO.map[scada.uplink.node], cls = `igp${scada.up ? ' live' : ''}`;
+    before += `<path class="${cls}" d="M${sx + (ux < sx ? -48 : 48)} ${sy}H${ux}V${uy - NR}" stroke="${SCOL}" stroke-width="3" opacity="${sk}"/>`;
+    for (const r of scada.rtus) {
+      const site = SITES[r.node]; if (!r.hops.length || !site) continue;
+      const [x, y] = TOPO.map[r.node], hx = site.hostPos[0], hy = site.hostPos[1];
+      before += `<line class="${cls}" x1="${x + 9}" y1="${y + NR}" x2="${hx + 9}" y2="${hy - HQ}" stroke="${SCOL}" stroke-width="3" opacity="${sk}"/>`;
     }
   }
-  // RTU: collegamento di accesso e terminale di campo
-  for (const [node, site] of Object.entries(SITES)) {
-    if (!site || !site.hostPos || !TOPO.map[node]) continue;
-    const [hx, hy] = site.hostPos, [nx, ny] = TOPO.map[node];
-    h += `<path class="acc" d="M${nx} ${ny + R + 4}L${hx} ${hy - 18}"/>`
-       + `<g class="host"><title>${esc(site.host)} · ${esc(site.hostIf || 'eth1')} ↔ ${esc(node)} ${esc(site.port || '')}</title><rect class="hb" x="${hx - 22}" y="${hy - 16}" width="44" height="32"/><path class="hg" d="M${hx - 13} ${hy - 6}h26M${hx - 13} ${hy + 1}h17M${hx - 13} ${hy + 8}h10"/>`
-       + `<text class="ht" x="${hx}" y="${hy + 34}" text-anchor="middle">${esc(site.host)}</text></g>`;
+  // etichette accanto agli RTU: sotto-interfaccia di ogni servizio L2, e lo SCADA dalla stessa parte
+  const chips = {}, chip = (node, txt, col, k, title) => (chips[node] = chips[node] || []).push({ txt, col, k, title });
+  if (withScada) for (const r of scada.rtus) if (r.served) chip(r.node, `${r.hostIf} · IEC 104`, SCOL, sk, `SCADA ↔ ${r.host} · VPRN ${scada.c.vprn} · ${r.ip}`);
+  if (SHOW.l2 || MAP.draft) for (const s of shown) for (const x of s.sites) {
+    const site = SITES[x.node]; if (!site) continue;
+    chip(x.node, `${site.hostIf || 'eth1'}.${s.vlan}`, svcColor(s), M.isOn(s) ? 1 : .22, `${s.name} · ${site.host} ${site.hostIf || 'eth1'}.${s.vlan} ${x.ip || ''}`);
   }
-  // servizi: condotto e comete da RTU a RTU (solo i servizi attivi), ognuno nella sua corsia
-  let under = '', over = '';
-  active.forEach((s, i) => {
-    const P = paths.get(s), col = svcColor(s), n = active.length, lane = (i - (n - 1) / 2) * 12;
-    if (P.dirs.length < 2) return;
-    const pts = d => [SITES[d.from] && SITES[d.from].hostPos, ...d.hops.map(x => TOPO.map[x]), SITES[d.to] && SITES[d.to].hostPos].filter(Boolean);
-    const fwd = pts(P.dirs[0]), rev = pts(P.dirs[1]);
-    under += TopoMap.tube(TopoMap.offsetPts(fwd, lane), { color: col, k: .6, selected: M.svc === s, dashed: !P.dirs[0].viaLsp });
-    over += TopoMap.comet(TopoMap.offsetPts(fwd, lane + 3), { color: col, phase: i * .35, speed: 150 })
-          + TopoMap.comet(TopoMap.offsetPts(rev, -lane + 3), { color: col, phase: i * .35 + .9, speed: 150 });
-  });
-  h += `<g aria-hidden="true">${under}</g>`;
-  // router
-  for (const id of nodeIds()) {
-    const [x, y] = TOPO.map[id], up = nodeUp(id), isPe = pe.has(id);
-    const mine = shown.filter(s => paths.get(s).nodes.has(id));
-    const rel = focused && (M.svc ? paths.get(M.svc) && paths.get(M.svc).nodes.has(id) : active.some(s => paths.get(s).nodes.has(id)));
-    const cls = ['nd', isPe ? 'pe' : '', up === false ? 'down' : '', SEL.node === id ? 'sel' : rel ? 'rel' : focused ? 'dim' : ''].filter(Boolean).join(' ');
-    let segs = `<circle class="ring0" cx="${x}" cy="${y}" r="${R}"/>`;
-    const k = mine.length;
-    mine.forEach((s, i) => {
-      const st = act.has(s) ? (focused ? 'hot' : '') : 'dim', col = svcColor(s);
-      if (k === 1) { segs += `<circle class="seg ${st}" cx="${x}" cy="${y}" r="${R}" stroke="${col}"/>`; return; }
-      const len = CIRC / k - 6;
-      segs += `<circle class="seg ${st}" cx="${x}" cy="${y}" r="${R}" stroke="${col}" stroke-dasharray="${C2(len)} ${C2(CIRC - len)}" stroke-dashoffset="${C2(-i * CIRC / k)}" transform="rotate(-90 ${x} ${y})"/>`;
+  for (const [node, list] of Object.entries(chips)) {
+    const [hx, hy] = SITES[node].hostPos, left = hx < 500, step = Math.min(24, 88 / list.length);
+    list.forEach((c, i) => {
+      const w = c.txt.length * 7.4 + 16, cx = hx + (left ? -1 : 1) * (w / 2 + 30), cy = hy + (i - (list.length - 1) / 2) * step;
+      top += `<g class="vchip" opacity="${c.k}"><title>${esc(c.title)}</title><rect x="${cx - w / 2}" y="${cy - 10}" width="${w}" height="20" rx="3" stroke="${c.col}"/><text x="${cx}" y="${cy + 4.5}" text-anchor="middle" style="fill:${c.col}">${esc(c.txt)}</text></g>`;
     });
-    // etichetta: a sinistra o a destra verso l'esterno; i nodi centrali (link su entrambi i lati) sotto
-    const mid = x > 400 && x < 600, right = x >= 600, tx = mid ? x : right ? x + R + 12 : x - R - 12, anchor = mid ? 'middle' : right ? 'start' : 'end';
-    const ty = mid ? y + R + 22 : y - 4;
-    const title = `${id} · ${sysIp(id)} · ${isPe ? 'PE' : 'P'}${up === false ? ' · ' + MS.down : ''} · ${MS.svcN(k)}`;
-    h += `<g class="${cls}" data-node="${esc(id)}" role="button" tabindex="0" aria-pressed="${SEL.node === id}" aria-label="${esc(title)}"><title>${esc(title)}</title>`
-       + `<circle class="halo" cx="${x}" cy="${y}" r="${R + 8}"/>${segs}<circle class="core" cx="${x}" cy="${y}" r="${R - 9}"/>`
-       + `<text class="role" x="${x}" y="${y}">${up === false ? '✕' : isPe ? MS.pe : MS.p}</text>`
-       + `<text class="nm" x="${tx}" y="${ty}" text-anchor="${anchor}">${esc(id)}</text><text class="ip" x="${tx}" y="${ty + 17}" text-anchor="${anchor}">${esc(sysIp(id))}</text></g>`;
   }
-  h += `<g aria-hidden="true">${over}</g>`;
-  // tag VLAN accanto agli RTU (impilati se ci sono più servizi)
-  active.forEach((s, i) => {
-    const col = svcColor(s), n = active.length;
-    s.sites.forEach(x => {
-      const site = SITES[x.node]; if (!site || !site.hostPos) return;
-      const [hx, hy] = site.hostPos, left = hx < 500, txt = `VLAN ${s.vlan} · ${s.type.toUpperCase()}`, w = txt.length * 7.4 + 22;
-      const cx = hx + (left ? -1 : 1) * (w / 2 + 44), cy = hy + (i - (n - 1) / 2) * 28, ex = cx + (left ? 1 : -1) * w / 2;
-      h += `<g class="vtag"><title>${esc(s.name)} · ${esc(site.host)} ${esc(site.hostIf || 'eth1')}.${s.vlan} ${esc(x.ip || '')}</title>`
-         + `<path d="M${hx + (left ? -24 : 24)} ${hy}L${C2(ex + (left ? 10 : -10))} ${C2(cy)}L${C2(ex)} ${C2(cy)}" fill="none" stroke="${col}" stroke-width="1.2"/>`
-         + `<path d="M${C2(cx - w / 2)} ${cy - 11}h${C2(w - 8)}l8 8v14h${C2(-w)}z" fill="var(--bg)" stroke="${col}" stroke-width="1.4"/>`
-         + `<rect x="${C2(cx - w / 2)}" y="${cy - 11}" width="4" height="22" fill="${col}"/>`
-         + `<text x="${C2(cx + 2)}" y="${cy + 4}" text-anchor="middle" fill="${col}">${esc(txt)}</text></g>`;
-    });
+  if (SEL.node && !MAP.draft) { const [x, y] = TOPO.map[SEL.node]; before += `<circle class="selring" cx="${x}" cy="${y}" r="${NR + 6}"/>`; }
+  if (M.onScada) { const [x, y] = scada.c.pos; before += `<rect class="selring" x="${x - 54}" y="${y - 25}" width="108" height="50" rx="8"/>`; }
+  const rtu = h => scada && scada.rtus.find(r => r.host === h), tmp = { set innerHTML(v) { this.v = v; }, setAttribute() {} };
+  TopoMap.render(tmp, {
+    topo: TOPO, geo, hosts: true, under, over, beforeNodes: before, top,
+    scada: SHOW.scada && !MAP.draft ? SC() : null, scadaAttr: `data-svc="${SCADA_ID}" role="button" tabindex="0" aria-pressed="${M.onScada}" aria-label="SCADA"`,
+    nodesUp: Object.fromEntries(nodeIds().map(id => [id, nodeUp(id)])),
+    labels: { tiers: MS.tiers, down: MS.down, missing: MS.missing, delay: MS.delay, primary: MS.primary, backup: MS.backup },
+    linkLabel: g => SHOW.met && g.l.up && g.l.ab ? TopoMap.chip((g.a.x + g.b.x) / 2, (g.a.y + g.b.y) / 2, `${g.id} · igp ${g.l.ab.igp || '-'} · ${g.l.ab.delay_us || '-'} µs`, 'var(--ink-3)', '●', 'var(--good)') : null,
+    nodeSub: id => SHOW.met && nodeInfo(id).node_sid ? 'SID ' + nodeInfo(id).node_sid : '',
+    nodeTitle: id => `${id} · ${sysIp(id)}`,
+    nodeAttr: id => `data-node="${esc(id)}" role="button" tabindex="0" aria-pressed="${SEL.node === id}" aria-label="${esc(id)}"`,
+    hostSub: h => { const r = rtu(h); return !r || !SHOW.scada || MAP.draft ? '' : r.phys ? r.physical : r.served ? '' : `SCADA: ${MS.sc.notServed}`; },
+    hostTitle: h => { const r = rtu(h); return r ? `${h} · ${rtuType(r)}` : h; },
+    hostBadge: h => { const r = rtu(h); return !!(r && r.phys && !MAP.draft); },   // simbolo Arduino quando RTU1 è la UNO Q
   });
-  if (h !== lastSvg) { $('map').innerHTML = h; lastSvg = h; bindMap(); }
+  if (tmp.v !== lastSvg) {     // si ridisegna solo se cambia qualcosa: le animazioni non ripartono e il focus resta
+    const f = document.activeElement, key = f && f.closest && f.closest('#map') ? (f.dataset.node ? `[data-node="${f.dataset.node}"]` : '.node[data-svc]') : null;
+    $('map').innerHTML = lastSvg = tmp.v;
+    if (key) { const e = $('map').querySelector(key); if (e) e.focus(); }
+  }
+  // legenda
+  const sw = TopoMap.swatch, L = MS.lg;
+  const items = [...(withScada ? [`<span class="lgi">${sw(SCOL, 'stroke-dasharray="7 6"')}SCADA <span class="hint">VPRN ${scada.c.vprn} · IEC 104</span></span>`] : []),
+    ...(SHOW.l2 || MAP.draft ? shown : []).map(s => `<span class="lgi">${paths.get(s).dirs.some(d => d.viaLsp) ? TopoMap.swatchLsp(svcColor(s)) : sw(svcColor(s), 'stroke-dasharray="7 6"')}${esc(s.name || '?')} <span class="hint">${s.type.toUpperCase()} · VLAN ${s.vlan}</span></span>`)].join('') || `<span>${MS.none}</span>`;
+  $('legend').innerHTML = `<li class="lg"><b>${L.net}</b><span class="lgi">${sw('var(--ink-3)')}${L.link}</span><span>${L.thick}</span>${withScada ? `<span class="lgi">${sw('var(--ink-3)', 'stroke-dasharray="5 5"')}${L.bk}</span>` : ''}${MAP.state ? '' : `<span class="hint">${MS.noTed}</span>`}</li>`
+    + `<li class="lg"><b>${L.svc}</b>${items}</li>`
+    + `<li class="lg"><b>${L.key}</b><span class="lgi">${TopoMap.swatchLsp('var(--tp)')}${L.lsp}</span><span class="lgi">${sw('var(--ink-3)', 'stroke-dasharray="7 6"')}${L.igp}</span>${MAP.draft ? `<span class="lgi">${sw(DRAFT)}${L.draft}</span>` : ''}</li>`;
 }
-function bindMap() {
-  $('map').querySelectorAll('.nd').forEach(g => {
-    g.onclick = () => selectNode(g.dataset.node);
-    g.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectNode(g.dataset.node); } };
-  });
-}
+const onMap = t => { if (!t || MAP.draft) return; if (t.dataset.node) selectNode(t.dataset.node); else selectSvc(t.dataset.svc); };
+$('map').addEventListener('click', e => onMap(e.target.closest('[data-node],[data-svc]')));
+$('map').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== ' ') return; const t = e.target.closest('[data-node],[data-svc]'); if (t) { e.preventDefault(); onMap(t); } });
+$('show').addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (!b) return; SHOW[b.dataset.l] = !SHOW[b.dataset.l]; drawAll(); });
 
-// ── colonna dei nodi ──
-function drawNodes(M) {
-  const ids = nodeIds(), up = ids.filter(id => nodeUp(id) !== false).length;
-  $('nodeCount').textContent = ids.length;
-  const tiers = TOPO.tiers || {}, tierOf = id => Object.keys(tiers).find(t => tiers[t].includes(id)) || 'sub';
-  $('nodes').innerHTML = ids.map(id => {
-    const isPe = M.pe.has(id), down = nodeUp(id) === false, k = M.shown.filter(s => M.paths.get(s).nodes.has(id)).length;
-    const rel = M.focused && M.active.some(s => M.paths.get(s).nodes.has(id));
-    const cls = ['dev', isPe ? 'pe' : '', down ? 'down' : '', SEL.node === id ? 'sel' : M.focused && !rel && SEL.node !== id ? 'dim' : ''].filter(Boolean).join(' ');
-    return `<button type="button" class="${cls}" data-node="${esc(id)}" aria-pressed="${SEL.node === id}"><span>${esc(id)}</span><span class="role">${down ? MS.down : isPe ? 'PE' : 'P'}</span>`
-      + `<span class="sub">${esc(sysIp(id) || '—')} · ${esc(MS.tiers[tierOf(id)] || '')} · ${MS.svcN(k)}</span></button>`;
-  }).join('');
-  $('nodes').querySelectorAll('.dev').forEach(b => b.onclick = () => selectNode(b.dataset.node));
-  return up;
+// ── telecontrollo SCADA ──
+const rtuType = r => r.phys == null ? MS.sc.unk : r.phys ? `${MS.sc.phys} · ${r.physical}` : `${MS.sc.virt} · ${MS.sc.cont}`;
+function drawScada(M) {
+  const m = M.scada, s = MS.sc; if (!m) { $('h-scada').closest('section').hidden = true; return; }
+  const { c, st, up, uplink } = m;
+  const state = !MAP.scada ? s.na : !st ? s.off : up ? s.up : st.stale ? s.stale : s.down;
+  $('scadaSub').textContent = `VPRN ${c.vprn} · IEC 60870-5-104`;
+  const served = m.rtus.filter(r => r.served), age = st && st.ageSec != null ? s.age(st.ageSec) : st && st.lastTs || '';
+  $('scadaKv').innerHTML = [
+    [s.center, `${esc(c.host)} · ${esc(c.ip)}`],
+    [s.sess, `<span class="tag ${up ? 'up' : MAP.scada ? 'down' : ''}">${esc(state)}</span> TCP/${c.port}`],
+    [s.uplink, st ? `${esc(uplink.hostIf)} → ${esc(uplink.node)} (${m.first ? MS.primary : MS.backup})${st.failedOver && !m.first ? ' · ' + s.fo : ''}` : s.na],
+    ...served.map(r => [s.path + ' ' + esc(r.host), r.hops.length ? `${esc(r.hops.join(' → '))} ${MS.est}` : s.na]),
+  ].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  $('scadaRtus').innerHTML = `<table><thead><tr>${s.cols.map(x => `<th>${x}</th>`).join('')}</tr></thead><tbody>${m.rtus.map(r => `<tr>
+      <td class="name">${esc(r.host)}<span class="sub mono nw">${esc(r.ip)}</span><span class="sub mono nw">${esc(r.node)} ${esc(r.port)}</span></td>
+      <td><span class="tag ${r.phys ? 'phys' : ''}">${esc(rtuType(r).split(' · ')[0])}</span><span class="sub nw">${esc(r.phys == null ? '' : r.phys ? r.physical : s.cont)}</span>${r.pend ? `<span class="sub">${esc(s.pend)}</span>` : ''}</td>
+      <td>${r.served ? `<span class="tag ${up ? 'up' : MAP.scada ? 'down' : ''}">${esc(state)}</span>` : `<span class="tag">${s.notServed}</span><span class="sub">${esc(s.noVprn(c.vprn, r.node))}</span>`}</td>
+      <td class="mono nw">${r.served && st && st.lastVal != null ? `${st.lastVal.toFixed(2)}${st.lastIoa === 4001 ? ' kV' : ''}<span class="sub mono">IOA ${st.lastIoa} · ${esc(age)}</span>` : '—'}</td></tr>`).join('')}</tbody></table>`;
+  $('b-scada').setAttribute('aria-pressed', String(M.onScada)); $('b-scada').classList.toggle('primary', M.onScada);
+  const e = $('s-scada'); e.textContent = state; e.className = 'v ' + (up ? 'ok' : MAP.scada ? 'bad' : '');
+  const r1 = m.rtus.find(r => r.physical); $('s-rtu').textContent = r1 ? (r1.phys == null ? '—' : r1.phys ? s.phys : s.virt) : '—';
 }
+$('b-scada').onclick = () => { if (!SHOW.scada) SHOW.scada = true; selectSvc(SCADA_ID); };
 
-// ── feed dei servizi ──
-function drawFeed(M) {
-  const list = M.shown;
-  $('feedTot').textContent = String(list.length).padStart(2, '0');
-  $('bars').innerHTML = list.map(s => {
-    const P = M.paths.get(s), col = svcColor(s), isAct = M.svc === s, dim = M.focused && !M.active.includes(s);
-    const lsp = P.pce ? P.dirs.every(d => d.viaLsp) : null;
-    const st = !P.pce ? `<span class="st igp">SR-ISIS</span>` : lsp ? `<span class="st ok">LSP ${MS.active}</span>` : `<span class="st bad">${MS.noLsp}</span>`;
-    const hops = P.dirs[0] ? P.dirs[0].hops.map(h => (TOPO.sites[h] && TOPO.sites[h].short) || h).join(' › ') : '';
-    const fill = P.dirs[0] ? Math.min(1, P.dirs[0].hops.length / 5) : 0;
-    return `<button type="button" class="bar${isAct ? ' act' : ''}${dim ? ' dim' : ''}" data-svc="${esc(s.name)}" aria-pressed="${isAct}"${MAP.draft ? ' disabled' : ''}>`
-      + `<span class="top"><span><span class="sw" style="background:${col}"></span>${esc(s.name)}</span>${st}</span>`
-      + `<span class="meta"><span>VLAN ${s.vlan}</span><span>${s.type.toUpperCase()}</span><span>id ${s.service_id || '—'}</span><span>${s.transport === 'pce' ? 'PCE · ' + esc(s.metric || '') : 'SR-ISIS'}</span></span>`
-      + `<span class="meter" aria-hidden="true"><i style="background:${col};transform:scaleX(${fill})"></i></span>`
-      + `<span class="meta"><span>${esc(hops)}</span><span>${P.dirs[0] ? P.dirs[0].hops.length - 1 : 0} ${MS.hops}</span></span></button>`;
-  }).join('') || `<div class="empty">${MS.none}</div>`;
-  $('bars').querySelectorAll('.bar').forEach(b => b.onclick = () => selectSvc(b.dataset.svc));
-  $('rst').hidden = !(SEL.node || SEL.svc);
-  const cs = (c, dash) => `<svg viewBox="0 0 34 12" aria-hidden="true"><line x1="2" y1="6" x2="32" y2="6" stroke="#1F1F25" stroke-width="5"/><line x1="2" y1="6" x2="32" y2="6" stroke="${c}" stroke-width="2" stroke-dasharray="${dash || '4 6'}"/></svg>`;
-  $('legend').innerHTML = `<li>${cs('#00F0FF')}${MS.lg.link}</li><li>${cs('#FF003C', '12 4')}${MS.lg.hot}</li><li>${cs('#05FFA1', '10 5')}${MS.lg.comet}</li><li>${cs('#FCEE0A', '30 0')}${MS.lg.tag}</li>`
-    + (MAP.draft ? `<li>${cs(DRAFT, '30 0')}${MS.lg.draft}</li>` : '');
-}
-
-// ── terminale (testo derivato, stile SR OS) ──
+// ── contesto del terminale (testo derivato, stile SR OS) ──
 const pad = (s, n) => String(s).padEnd(n).slice(0, n);
 const HR = '='.repeat(79), HR2 = '-'.repeat(79);
 function cliFor(M) {
   const o = [], P = t => o.push(t), st = MAP.state;
-  const prompt = (host, cmd) => `<span class="p">A:${esc(host)}#</span> <span class="r">${esc(cmd)}</span>`;
-  if (M.svc) {
+  const prompt = (host, cmd) => `<span class="p">A:${esc(host)}#</span> <span>${esc(cmd)}</span>`;
+  const hr = () => P(`<span class="c">${HR}</span>`), hr2 = () => P(`<span class="c">${HR2}</span>`);
+  if (M.onScada) {
+    const m = M.scada, c = m.c;
+    P(prompt('lab', 'trace SCADA')); hr();
+    P(`<span class="k">${esc(pad('Service ' + c.host, 40))}</span>${esc(`VPRN ${c.vprn} · RT ${c.rt} · IEC 104 TCP/${c.port}`)}`); hr();
+    c.uplinks.forEach((u, i) => P(`${esc(pad(u.node, 14) + pad(u.port, 18) + pad(c.host + ' ' + u.hostIf, 18) + (i ? MS.backup : MS.primary))}${u === m.uplink ? ' <span class="g">◀</span>' : ''}`));
+    m.rtus.forEach(r => P(`<span${r.served ? '' : ' class="c"'}>${esc(pad(r.node, 14) + pad(r.port, 18) + pad(r.host + ' ' + r.hostIf, 18) + r.ip + (r.served ? '' : ' · ' + MS.sc.notServed))}</span>`)); hr2();
+    m.rtus.filter(r => r.served).forEach(r => { P(`<span class="k">${esc(c.host)} → ${esc(r.host)}</span>  <span class="c">${esc(MS.viaIgp)} ${MS.est}</span>`); P(`  <span class="g">${esc(r.hops.join('  ›  '))}</span>`); }); hr();
+  } else if (M.svc) {
     const s = M.svc, Pth = M.paths.get(s);
-    P(prompt('grid', `trace service ${s.name}`));
-    P(`<span class="c">${HR}</span>`);
-    P(`<span class="k">${esc(pad('Service ' + s.name, 40))}</span><span class="r">${esc(`${s.type.toUpperCase()} · VLAN ${s.vlan} · id ${s.service_id || '—'}`)}</span>`);
-    P(`<span class="c">${HR}</span>`);
-    for (const x of s.sites) { const site = TOPO.sites[x.node] || {}; P(`<span class="r">${esc(pad(x.node, 14))}${esc(pad((site.port || '') + ':' + s.vlan, 18))}${esc(pad((site.host || '') + ' ' + (site.hostIf || 'eth1') + '.' + s.vlan, 18))}${esc(x.ip || '')}</span>`); }
-    P(`<span class="c">${HR2}</span>`);
+    P(prompt('lab', `trace ${s.name}`)); hr();
+    P(`<span class="k">${esc(pad('Service ' + s.name, 40))}</span>${esc(`${s.type.toUpperCase()} · VLAN ${s.vlan} · id ${s.service_id || '—'}`)}`); hr();
+    for (const x of s.sites) { const site = TOPO.sites[x.node] || {}; P(esc(pad(x.node, 14) + pad((site.port || '') + ':' + s.vlan, 18) + pad((site.host || '') + ' ' + (site.hostIf || 'eth1') + '.' + s.vlan, 18) + (x.ip || ''))); }
+    hr2();
     for (const d of Pth.dirs) {
-      const how = d.viaLsp ? `${MS.viaLsp} ${d.lsp} [${(d.state || '?').toUpperCase()}]` : (Pth.pce ? `${MS.noLsp} · ` : '') + MS.viaIgp;
-      P(`<span class="h">${esc(d.from)} → ${esc(d.to)}</span>  <span class="c">${esc(how)}</span>`);
+      const how = d.viaLsp ? `${MS.viaLsp} ${d.lsp} [${(d.state || '?').toUpperCase()}]` : (Pth.pce && MAP.state && !MAP.draft ? `${MS.noLsp} · ` : '') + MS.viaIgp + ' ' + MS.est;
+      P(`<span class="k">${esc(d.from)} → ${esc(d.to)}</span>  <span class="c">${esc(how)}</span>`);
       P(`  <span class="g">${esc(d.hops.join('  ›  '))}</span>`);
     }
-    P(`<span class="c">${HR}</span>`);
+    hr();
   } else if (SEL.node) {
     const id = SEL.node, links = st && st.links ? st.links.filter(l => l.a === id || l.b === id) : null;
-    P(prompt(id, 'show router isis 1 adjacency'));
-    P(`<span class="c">${HR}</span>`); P(`<span class="k">${esc(MS.adj)}</span>`); P(`<span class="c">${HR}</span>`);
-    P(`<span class="c">${esc(pad('System ID', 16) + pad('Usage', 8) + pad('State', 8) + pad('Interface', 20) + pad('IGP/TE', 10) + 'Delay')}</span>`);
-    P(`<span class="c">${HR2}</span>`);
+    P(prompt(id, 'show router isis 1 adjacency')); hr(); P(`<span class="k">${esc(MS.adj)}</span>`); hr();
+    P(`<span class="c">${esc(pad('System ID', 16) + pad('Usage', 8) + pad('State', 8) + pad('Interface', 20) + pad('IGP/TE', 10) + 'Delay')}</span>`); hr2();
     if (!links) P(`<span class="h">${esc(MS.noTed)}</span>`);
     else for (const l of links) {
       const peer = l.a === id ? l.b : l.a, m = l.a === id ? l.ab : l.ba, ip = l.a === id ? l.a_ip : l.b_ip;
-      P(`<span class="${l.up ? 'r' : 'h'}">${esc(pad(peer, 16) + pad('L2', 8) + pad(l.up ? 'Up' : 'Down', 8) + pad(ip || '', 20) + pad(m ? `${m.igp}/${m.te}` : '', 10) + (m ? m.delay_us + ' us' : ''))}</span>`);
+      P(`<span${l.up ? '' : ' class="h"'}>${esc(pad(peer, 16) + pad('L2', 8) + pad(l.up ? 'Up' : 'Down', 8) + pad(ip || '', 20) + pad(m ? `${m.igp}/${m.te}` : '', 10) + (m ? m.delay_us + ' us' : ''))}</span>`);
     }
-    P(`<span class="c">${HR2}</span>`); P(`<span class="c">Adjacencies : ${links ? links.length : 0}</span>`); P('');
-    P(prompt(id, 'show service service-using'));
-    P(`<span class="c">${HR}</span>`); P(`<span class="k">${esc(MS.using)}</span>`); P(`<span class="c">${HR}</span>`);
-    P(`<span class="c">${esc(pad('ServiceId', 11) + pad('Type', 7) + pad('VLAN', 7) + pad('Role', 12) + 'Name')}</span>`);
-    P(`<span class="c">${HR2}</span>`);
-    const mine = M.shown.filter(s => M.paths.get(s).nodes.has(id));
-    for (const s of mine) {
-      const role = M.paths.get(s).ends.has(id) ? MS.endpoint : MS.transit;
-      P(`<span class="${role === MS.transit ? 'c' : 'r'}">${esc(pad(s.service_id || '—', 11) + pad(s.type.toUpperCase(), 7) + pad(s.vlan, 7) + pad(role, 12) + s.name)}</span>`);
-    }
-    P(`<span class="c">${HR2}</span>`); P(`<span class="c">Matching Services : ${mine.length}</span>`);
-    if (mine.some(s => !M.paths.get(s).ends.has(id))) P(`<span class="c"># ${esc(LANG === 'en' ? 'transit: the router only switches MPLS labels, the service is not configured here' : 'transito: il router commuta solo le etichette MPLS, il servizio non è configurato qui')}</span>`);
+    hr2(); P(`<span class="c">Adjacencies : ${links ? links.length : 0}</span>`); P('');
+    P(prompt(id, 'show service service-using')); hr(); P(`<span class="k">${esc(MS.using)}</span>`); hr();
+    P(`<span class="c">${esc(pad('ServiceId', 11) + pad('Type', 7) + pad('VLAN', 7) + pad('Role', 12) + 'Name')}</span>`); hr2();
+    const mine = M.shown.filter(s => M.paths.get(s).nodes.has(id)).map(s => [s.service_id || '—', s.type.toUpperCase(), s.vlan, M.paths.get(s).ends.has(id), s.name]);
+    if (M.scada && (M.scada.nodes.has(id) || M.scada.ends.has(id))) mine.unshift([M.scada.c.vprn, 'VPRN', '—', M.scada.ends.has(id), SCADA_ID]);
+    for (const [sid, ty, vl, end, nm] of mine) P(`<span${end ? '' : ' class="c"'}>${esc(pad(sid, 11) + pad(ty, 7) + pad(vl, 7) + pad(end ? MS.endpoint : MS.transit, 12) + nm)}</span>`);
+    hr2(); P(`<span class="c">Matching Services : ${mine.length}</span>`);
+    if (mine.some(x => !x[3])) P(`<span class="c"># ${esc(LANG === 'en' ? 'transit: the router only switches MPLS labels, the service is not configured here' : 'transito: il router commuta solo le etichette MPLS, il servizio non è configurato qui')}</span>`);
   } else {
-    const ids = nodeIds(), up = ids.filter(i => nodeUp(i) !== false).length, pols = st && st.policies || [];
-    P(prompt('grid', 'status'));
-    P(`<span class="c">${HR}</span>`);
-    P(`<span class="r">${esc(pad('nodes', 18))}</span><span class="${up === ids.length ? 'g' : 'h'}">${up}/${ids.length} up</span>`);
-    P(`<span class="r">${esc(pad('pola / pcep', 18))}</span>${st ? `<span class="${st.pola_up ? 'g' : 'h'}">${st.pola_up ? 'up' : 'down'}</span><span class="c"> · ${(st.sessions || []).length} sessions · TED ${st.ted_enabled ? 'on' : 'off'}</span>` : `<span class="h">${esc(MS.noTed)}</span>`}`);
-    P(`<span class="r">${esc(pad('sr policies', 18))}</span><span class="g">${pols.filter(p => p.state === 'active').length} active</span><span class="c"> / ${pols.length}</span>`);
-    P(`<span class="r">${esc(pad('l2 services', 18))}</span><span class="k">${M.shown.length}</span>`);
-    P(`<span class="c">${HR}</span>`);
-    P(`<span class="c"># ${esc(MS.hint)}</span>`);
+    const ids = nodeIds(), up = ids.filter(i => nodeUp(i)).length, pols = st && st.policies || [], row = (k, v) => P(esc(pad(k, 18)) + v);
+    P(prompt('lab', 'status')); hr();
+    row('nodes', st ? `<span class="${up === ids.length ? 'g' : 'h'}">${up}/${ids.length} up</span>` : `<span class="c">${esc(MS.noTed)}</span>`);
+    if (st) { row('pola / pcep', `<span class="${st.pola_up ? 'g' : 'h'}">${st.pola_up ? 'up' : 'down'}</span><span class="c"> · ${(st.sessions || []).length} sessions · TED ${st.ted_enabled ? 'on' : 'off'}</span>`);
+      row('sr policies', `<span class="g">${pols.filter(p => p.state === 'active').length} active</span><span class="c"> / ${pols.length}</span>`); }
+    row('l2 services', String(M.shown.length));
+    if (M.scada) row('scada iec 104', `<span class="${M.scada.up ? 'g' : 'h'}">${esc($('s-scada').textContent)}</span>`);
+    hr(); P(`<span class="c"># ${esc(MS.hint)}</span>`);
   }
   o[0] = `<span class="drv">${esc(MS.derived)}</span> ` + o[0];
   return o.join('\n');
@@ -732,17 +694,17 @@ function cliFor(M) {
 // ── stato e selezione ──
 function drawAll() {
   if (!TOPO) return;
-  const M = model();
-  drawMap(M);
-  const up = drawNodes(M);
-  drawFeed(M);
+  const M = model(), st = MAP.state, ids = nodeIds(), up = ids.filter(id => nodeUp(id)).length;
+  drawMap(M); drawScada(M); if (META) drawList(M);
+  $('s-nodes').textContent = st ? `${up} / ${ids.length}` : '—'; $('s-nodes').className = 'v ' + (st ? up === ids.length ? 'ok' : 'bad' : '');
+  $('s-svc').textContent = META ? MAP.services.length : '—';
+  const viaPce = MAP.services.filter(s => svcLspNames(s).length), okN = viaPce.filter(s => svcPath(s, M.geo).dirs.every(d => d.viaLsp)).length;
+  $('s-lsp').textContent = st && META ? `${okN} / ${viaPce.length}` : '—'; $('s-lsp').className = 'v ' + (st && viaPce.length ? okN === viaPce.length ? 'ok' : 'bad' : '');
+  $('live').textContent = st ? MS.live : MS.part; $('live').className = 'badge ' + (st ? 'live' : 'err');
   $('termCtx').innerHTML = cliFor(M);
-  $('tprompt').textContent = `A:${SEL.node || 'grid'}#`;
-  $('termHost').textContent = M.svc ? 'trace' : SEL.node || 'grid';
-  $('status').innerHTML = MAP.draft ? `${MS.preview} › <b>${esc(MAP.draft.name || '?')}</b>`
-    : M.svc ? `${MS.trace} › <b>${esc(M.svc.name)}</b>` : SEL.node ? `${MS.jack} › <b>${esc(SEL.node)}</b>` : `${MS.idle} · <b>${up}/${nodeIds().length}</b> ${MS.up}`;
-  $('mapState').textContent = MAP.state ? MS.tedOn : MS.tedOff;
-  markRows();
+  $('tprompt').textContent = `A:${SEL.node || 'lab'}#`;
+  $('rst').hidden = !(SEL.node || SEL.svc);
+  document.querySelectorAll('#show button[data-l]').forEach(b => b.setAttribute('aria-pressed', String(!!SHOW[b.dataset.l])));
 }
 function selectNode(id) { SEL.node = SEL.node === id ? null : id; SEL.svc = null; drawAll(); }
 function selectSvc(n) { SEL.svc = SEL.svc === n ? null : n; SEL.node = null; drawAll(); }
@@ -752,16 +714,16 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && (SEL.node 
 
 // ── terminale interattivo: comandi locali + comandi in sola lettura sul router selezionato (/api/cli) ──
 const T = LANG === 'en' ? {
-  help: [['help', 'this list'], ['nodes', 'list the routers'], ['services', 'list the L2 services'], ['select <router>', 'jack into a router (also click on the map)'],
-    ['trace <service>', 'show the path of a service'], ['disconnect | exit', 'clear the selection (Esc)'], ['clear', 'clear the terminal history'],
+  help: [['help', 'this list'], ['nodes', 'list the routers'], ['services', 'list the L2 services and the SCADA service'], ['select <router>', 'select a router (also click on the map)'],
+    ['trace <service> | trace SCADA', 'show the path of a service'], ['disconnect | exit', 'clear the selection (Esc)'], ['clear', 'clear the terminal history'],
     ['history', 'commands typed so far'], ['token <value>', 'set the CLI token, if the server requires one'],
     ['show … | ping … | traceroute …', 'run on the selected router (read only; filters: | match, | count, | no-more)']],
   local: 'LOCAL', live: 'LIVE', err: 'ERROR', noNode: 'select a router first: select <router> or click it on the map',
   unknown: c => `unknown command: ${c} — type help`, noSuch: x => `not found: ${x}`, running: n => `running on ${n}…`, trunc: 'output truncated', off: 'router commands are disabled on this server',
   tokenSet: 'token saved for this browser session', clear: 'cleared', }
  : {
-  help: [['help', 'questo elenco'], ['nodes', 'elenco dei router'], ['services', 'elenco dei servizi L2'], ['select <router>', 'collegati a un router (anche clic sulla mappa)'],
-    ['trace <servizio>', 'percorso di un servizio'], ['disconnect | exit', 'azzera la selezione (Esc)'], ['clear', 'pulisce la cronologia del terminale'],
+  help: [['help', 'questo elenco'], ['nodes', 'elenco dei router'], ['services', 'elenco dei servizi L2 e del servizio SCADA'], ['select <router>', 'seleziona un router (anche clic sulla mappa)'],
+    ['trace <servizio> | trace SCADA', 'percorso di un servizio'], ['disconnect | exit', 'azzera la selezione (Esc)'], ['clear', 'pulisce la cronologia del terminale'],
     ['history', 'comandi digitati finora'], ['token <valore>', 'imposta il token della CLI, se il server lo richiede'],
     ['show … | ping … | traceroute …', 'eseguiti sul router selezionato (sola lettura; filtri: | match, | count, | no-more)']],
   local: 'LOCALE', live: 'LIVE', err: 'ERRORE', noNode: 'seleziona prima un router: select <router> o clic sulla mappa',
@@ -788,11 +750,11 @@ function termEntry(host, cmd, badge, cls, text, html) {
 async function runCmd(raw) {
   const line = raw.trim(); if (!line) return;
   CLI.hist.push(line); CLI.pos = CLI.hist.length;
-  const host = SEL.node || 'grid', [w0, ...rest] = line.split(/\s+/), arg = rest.join(' '), v = w0.toLowerCase();
+  const host = SEL.node || 'lab', [w0, ...rest] = line.split(/\s+/), arg = rest.join(' '), v = w0.toLowerCase();
   const loc = (text, html) => termEntry(host, line, T.local, 'drv', text, html);
   if (v === 'help') return loc(null, T.help.map(([c, d]) => `<span class="k">${esc(pad(c, 32))}</span><span class="c">${esc(d)}</span>`).join('\n'));
   if (v === 'nodes') return loc(nodeIds().map(id => `${pad(id, 12)}${pad(sysIp(id), 14)}${nodeUp(id) === false ? MS.down : 'up'}`).join('\n'));
-  if (v === 'services') return loc(MAP.services.map(s => `${pad(s.name, 32)}${pad(s.type.toUpperCase(), 6)}VLAN ${pad(s.vlan, 6)}${s.transport === 'pce' ? 'PCE' : 'SR-ISIS'}`).join('\n') || MS.none);
+  if (v === 'services') return loc([...(SC() ? [`${pad(SCADA_ID, 32)}${pad('VPRN', 6)}${pad('id ' + SC().vprn, 11)}SR-ISIS`] : []), ...MAP.services.map(s => `${pad(s.name, 32)}${pad(s.type.toUpperCase(), 6)}VLAN ${pad(s.vlan, 6)}${s.transport === 'pce' ? 'PCE' : 'SR-ISIS'}`)].join('\n') || MS.none);
   if (v === 'history') return loc(CLI.hist.slice(0, -1).map((c, i) => `${String(i + 1).padStart(3)}  ${c}`).join('\n'));
   if (v === 'clear') { $('termHist').innerHTML = ''; return; }
   if (v === 'disconnect' || v === 'exit') { disconnect(); return loc(T.clear); }
@@ -800,12 +762,13 @@ async function runCmd(raw) {
   if (v === 'select') {
     const id = nodeIds().find(n => n.toLowerCase() === arg.toLowerCase());
     if (!id) return termEntry(host, line, T.err, 'err', T.noSuch(arg));
-    SEL.node = id; SEL.svc = null; drawAll(); return loc(`${MS.jack} › ${id}`);
+    SEL.node = id; SEL.svc = null; drawAll(); return loc(id);
   }
   if (v === 'trace') {
+    if (SC() && arg.toUpperCase() === SCADA_ID) { SEL.svc = SCADA_ID; SEL.node = null; drawAll(); return loc(SCADA_ID); }
     const s = MAP.services.find(x => x.name.toLowerCase() === arg.toLowerCase());
     if (!s) return termEntry(host, line, T.err, 'err', T.noSuch(arg));
-    SEL.svc = s.name; SEL.node = null; drawAll(); return loc(`${MS.trace} › ${s.name}`);
+    SEL.svc = s.name; SEL.node = null; drawAll(); return loc(s.name);
   }
   if (!['show', 'ping', 'traceroute'].includes(v)) return termEntry(host, line, T.err, 'err', T.unknown(w0));
   if (CLI.info && CLI.info.enabled === false) return termEntry(host, line, T.err, 'err', T.off);
@@ -829,33 +792,35 @@ $('cmd').addEventListener('keydown', e => {
   else if (e.key === 'ArrowDown') { e.preventDefault(); CLI.pos = Math.min(CLI.hist.length, CLI.pos + 1); inp.value = CLI.hist[CLI.pos] || ''; }
   else if (e.key === 'Tab') {
     const v = inp.value, low = v.toLowerCase();
-    const pool = low.startsWith('select ') ? nodeIds().map(n => 'select ' + n) : low.startsWith('trace ') ? MAP.services.map(s => 'trace ' + s.name) : [...LOCAL, ...SHOW_HINTS];
+    const pool = low.startsWith('select ') ? nodeIds().map(n => 'select ' + n) : low.startsWith('trace ') ? ['trace SCADA', ...MAP.services.map(s => 'trace ' + s.name)] : [...LOCAL, ...SHOW_HINTS];
     const m = pool.filter(c => c.toLowerCase().startsWith(low));
     if (!v || !m.length) return;
     e.preventDefault();
     if (m.length === 1) inp.value = m[0];
-    else { let p = m[0]; for (const c of m) while (!c.toLowerCase().startsWith(p.toLowerCase())) p = p.slice(0, -1); if (p.length > v.length) inp.value = p; else termEntry(SEL.node || 'grid', v, T.local, 'drv', m.join('\n')); }
+    else { let p = m[0]; for (const c of m) while (!c.toLowerCase().startsWith(p.toLowerCase())) p = p.slice(0, -1); if (p.length > v.length) inp.value = p; else termEntry(SEL.node || 'lab', v, T.local, 'drv', m.join('\n')); }
   }
   else if (e.key === 'Escape') { inp.blur(); }
 });
 $('term').addEventListener('click', e => { if (!window.getSelection || !String(window.getSelection())) $('cmd').focus(); });
 fetch('/api/cli').then(r => r.ok ? r.json() : null).then(j => { CLI.info = j; }).catch(() => {});
 
-async function loadMapState() {
-  try { const r = await fetch('/api/pce/state'); MAP.state = r.ok ? await r.json() : null; } catch { MAP.state = null; }
-  drawAll();
-}
+const getJson = async u => { try { const r = await fetch(u); return r.ok ? await r.json() : null; } catch { return null; } };
+async function loadMapState() { MAP.state = await getJson('/api/pce/state'); drawAll(); }
+async function loadScada() { [MAP.scada, MAP.rtu1] = await Promise.all([getJson('/api/scada/status'), getJson('/api/rtu1/mode')]); drawAll(); }
+// interrogazione periodica: la successiva parte solo quando la precedente è finita
+const every = (fn, ms) => { const go = () => fn().finally(() => setTimeout(go, ms)); go(); };
 
 (async function init() {
-  I18N.init({ keys: EN, title: EN.title });
+  I18N.init({ keys: EN, dict: EN_ATTR, title: 'Smart Grid — L2 services and SCADA' });
+  try { TOPO = await TopoMap.load(); every(loadMapState, 10000); if (SC()) every(loadScada, 5000); }     // SCADA e mappa non dipendono dall'API dei servizi
+  catch (e) { $('list').innerHTML = `<div class="err-list pad">✗ ${esc(e.message)}</div>`; return; }
   try {
     META = await api('/meta');
     $('f-sid').value = META.next_service_id || '';
     $('f-vlan').value = 210;
     $('pceState').textContent = META.pce ? S.pceOn : S.pceOff;
-    TOPO = await TopoMap.load();
-    drawSites(); syncForm(); await loadList(); loadMapState(); setInterval(loadMapState, 10000);
-  } catch (e) { $('list').innerHTML = `<div class="err-list">✗ ${esc(e.message)}</div>`; }
+    drawSites(); syncForm(); await loadList();
+  } catch (e) { $('list').innerHTML = `<div class="err-list pad">✗ ${esc(e.message)}</div>`; }
 })();
 </script>
 </body>

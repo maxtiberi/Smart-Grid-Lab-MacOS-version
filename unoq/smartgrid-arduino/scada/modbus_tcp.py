@@ -4,6 +4,8 @@
 - `ClientModbus`: lato client (lo SCADA), con le sei funzioni usate nel progetto
 """
 
+from __future__ import annotations   # «X | None» anche con Python 3.9 (macOS)
+
 import socket
 import struct
 

@@ -360,6 +360,17 @@ How they work together:
 - **Changing lab:** when `lab.sh` recreates the routers (through `pce-up.sh`/`pce-down.sh`) it stops the `smartgrid` service and restarts it at the end; without the service, after `lab.sh` run `start-all.sh` again if the web applications are not running.
 - **Stopping:** "Stop the lab" in `lab.sh` stops the lab and the `smartgrid` service too; a `start-all.sh` started by hand is stopped with Ctrl+C.
 
+### Requirements
+
+| Environment | Python | Programs |
+|---|---|---|
+| Lab: Linux, or devcontainer on the Mac | [`requirements.txt`](requirements.txt) (PyYAML) | Docker, containerlab ≥ 0.69, Node.js ≥ 18, `gnmic`, `sshpass`, `git`, `curl`, `sudo`; Nokia SR-SIM image and licence |
+| Mac, outside the devcontainer | no packages (`unoq/ponte_udp.py` uses the standard library only) | OrbStack, `python3` |
+| Arduino UNO Q | Pillow, only for the e-ink display: `sudo apt install python3-pil fonts-dejavu-core` | installed by the scripts in `unoq/` |
+| RTU tests and Modbus trials, on a PC | [`unoq/smartgrid-arduino/requirements.txt`](unoq/smartgrid-arduino/requirements.txt), Python ≥ 3.10 | `g++` |
+
+In the devcontainer the programs and PyYAML are already there (base image and `.devcontainer/setup.sh`); the SR-SIM image and the licence must be loaded by hand ([`docs/pce/README.md`](docs/pce/README.md), §3). On Linux without the devcontainer, install PyYAML with `sudo apt install python3-yaml` or `pip install -r requirements.txt`: root's `python3` needs it too, because `pce-up.sh` runs it with `sudo`.
+
 ### Guided start (recommended)
 
 `lab.sh` is a terminal application (in English, with a neon "cyberpunk" look) that asks which lab to start and starts it with the right configurations.
@@ -507,6 +518,7 @@ SMART-GRID-LAB/
 │   ├── pce/                           PCE variant: build.py (generates network.pce.yaml), Pola, GoBGP, pce-bridge
 │   ├── clab-Smart-Grid/               lab state: saved configs, ansible/nornir inventories
 │   └── network.drawio, *.svg          topology diagrams
+├── requirements.txt                   Python packages of the lab (§10, "Requirements")
 ├── .env.example                       template of .env: LAB_BIND, web server address
 ├── lab.sh                             guided start: chooses and starts the lab (standard / PCE / PCE + L2 services)
 ├── Makefile                           quick commands (`make help`): PCE, scenarios, dashboard, tests
@@ -552,15 +564,16 @@ The dashboard has an **L2 services** page (`http://localhost:3000/services.html`
 
 The full process of creating services and LSPs, with diagrams, is in [`docs/pce/SERVIZI-E-LSP.md`](docs/pce/SERVIZI-E-LSP.md) (Italian).
 
-#### The services console
+#### The services page
 
-The page is a "cyberpunk" network console (IT/EN):
+The page (IT/EN) shares the look of `pce.html`:
 
-- **Nodes** column, **map** and **service feed**. Each router is a ring with one segment per service (PE in red, P in cyan); links animate when they carry the selected services; a comet runs in each direction from RTU to RTU, with VLAN tags next to the RTUs. Click a router or a service to highlight it, `Esc` to reset.
-- **Interactive terminal** under the map. A context block is *derived* from the TED, the registry and the PCE LSPs and is labelled as such. Typed commands are labelled by origin:
+- **Map**: L2 services and SCADA telecontrol on the network links; halo and arrows for services over PCE LSPs, dashes for those over SR-ISIS (estimated IGP path). Click a router, the SCADA or a registry row to highlight it, `Esc` to clear; the "Show" buttons toggle L2 services, SCADA and metrics.
+- **SCADA telecontrol** (VPRN 200, IEC 60870-5-104): session, active uplink (primary or backup), path and, for each RTU, whether it is **physical** (Arduino UNO Q, `./lab.sh rtu fisica`) or **virtual** (container) and the last measurement. RTU2 is shown as "not served" as long as VPRN 200 is missing on ACCESS1-3: once configured, set `served: true` in the `topology.scada` section of `config.json`.
+- **Interactive terminal** at the bottom of the page. A context block is *derived* from the TED, the registry and the PCE LSPs and is labelled as such. Typed commands are labelled by origin:
   - local commands: `help`, `nodes`, `services`, `select <router>`, `trace <service>`, `disconnect`, `clear`, `history`;
   - `show …`, `ping …`, `traceroute …`, which **really run on the selected router** over SSH (filters `| match`, `| count`, `| no-more`); arrow keys recall the history, `Tab` completes.
-- Registry table, new-service form, preview and operations log below the console.
+- Registry table, new-service form, preview and operations log.
 
 > **Security note.** This is a lab: the dashboard has **no authentication** and uses the lab's default router credentials. The services API changes router configuration; the terminal is limited to read-only commands (allowlist in `lib/cli.js`, optional token `SMARTGRID_CLI_TOKEN`). Do not expose port 3000 to untrusted networks.
 
