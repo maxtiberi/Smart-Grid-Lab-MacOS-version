@@ -1,0 +1,4 @@
+# Pacchetti Python del laboratorio (Linux, oppure devcontainer sul Mac). Li installa .devcontainer/setup.sh.
+# I programmi di sistema (Docker, containerlab, Node, gnmic, sshpass...) sono in README.md §10, «Requisiti».
+# Test e prove Modbus della RTU: unoq/smartgrid-arduino/requirements.txt
+pyyaml>=6.0

@@ -358,6 +358,17 @@ Come lavorano insieme:
 - **Cambio di laboratorio:** quando `lab.sh` ricrea i router (attraverso `pce-up.sh`/`pce-down.sh`) ferma il servizio `smartgrid` e lo riavvia alla fine; senza il servizio, dopo `lab.sh` si rilancia `start-all.sh` se le applicazioni web non sono in esecuzione.
 - **Arresto:** «Stop the lab» di `lab.sh` ferma il laboratorio e anche il servizio `smartgrid`; `start-all.sh` avviato a mano si ferma con Ctrl+C.
 
+### Requisiti
+
+| Ambiente | Python | Programmi |
+|---|---|---|
+| Lab: Linux, oppure devcontainer sul Mac | [`requirements.txt`](requirements.txt) (PyYAML) | Docker, containerlab ≥ 0.69, Node.js ≥ 18, `gnmic`, `sshpass`, `git`, `curl`, `sudo`; immagine SR-SIM e licenza Nokia |
+| Mac, fuori dal devcontainer | nessun pacchetto (`unoq/ponte_udp.py` usa solo la libreria standard) | OrbStack, `python3` |
+| Arduino UNO Q | Pillow, solo per il display e-ink: `sudo apt install python3-pil fonts-dejavu-core` | installati dagli script in `unoq/` |
+| Test e prove Modbus della RTU, su un PC | [`unoq/smartgrid-arduino/requirements.txt`](unoq/smartgrid-arduino/requirements.txt), Python ≥ 3.10 | `g++` |
+
+Nel devcontainer i programmi e PyYAML ci sono già (immagine di base e `.devcontainer/setup.sh`); immagine SR-SIM e licenza vanno caricate a mano ([`docs/pce/README.md`](docs/pce/README.md), §3). Su Linux senza devcontainer PyYAML si installa con `sudo apt install python3-yaml` oppure `pip install -r requirements.txt`: serve anche al `python3` di root, perché `pce-up.sh` lo usa con `sudo`.
+
 ### Avvio guidato (consigliato)
 
 `lab.sh` è un'applicazione da terminale (in inglese, con uno stile neon «cyberpunk») che chiede quale laboratorio avviare e lo avvia con le configurazioni giuste.
@@ -504,6 +515,7 @@ SMART-GRID-LAB/
 │   ├── pce/                           variante con PCE: build.py (genera network.pce.yaml), Pola, GoBGP, pce-bridge
 │   ├── clab-Smart-Grid/               stato del lab: config salvate, inventari ansible/nornir
 │   └── network.drawio, *.svg          diagrammi della topologia
+├── requirements.txt                   pacchetti Python del lab (§10, «Requisiti»)
 ├── .env.example                       modello di .env: LAB_BIND, indirizzo dei web server
 ├── lab.sh                             avvio guidato: sceglie e avvia il lab (standard / PCE / PCE + servizi L2)
 ├── Makefile                           comandi rapidi (`make help`): PCE, scenari, dashboard, test

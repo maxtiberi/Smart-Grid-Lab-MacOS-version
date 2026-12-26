@@ -6,7 +6,7 @@
 3. scenari completi (manovre, interblocco, scatto, perdita di comunicazione)
    con il client SCADA del progetto contro l'emulatore
 
-Uso: python3 test_interop.py   (richiede: pip install pymodbus; g++)
+Uso: python3 test_interop.py   (richiede: pip install -r ../requirements.txt; g++)
 """
 
 import os

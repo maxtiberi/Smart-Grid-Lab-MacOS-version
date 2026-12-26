@@ -164,13 +164,16 @@ Le risposte tornano dagli stessi ponti (OrbStack non spedisce UDP verso la rete 
 
 ## Test
 
+Servono Python 3.10 o successivo e `g++` (sul Mac: `xcode-select --install`).
+
 ```bash
-pip install pymodbus
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
 cd test
 python3 test_rtu_seriale.py
 python3 test_automazione.py
 python3 test_interop.py
-python3 test_display.py      # richiede python3-pil
+python3 test_display.py
 ```
 
 ## Da sviluppare

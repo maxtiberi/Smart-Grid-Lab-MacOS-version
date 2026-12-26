@@ -1,0 +1,6 @@
+# Solo per i test (test/) e per scada/prova_ied_usb.py, su un PC Linux o Mac con Python >= 3.10.
+# Sulla UNO Q non serve: per il display e-ink basta «sudo apt install python3-pil fonts-dejavu-core».
+# pymodbus: dalla 3.10 esiste il parametro device_id usato dagli script.
+pymodbus>=3.10,<4
+pyserial>=3.5
+pillow

@@ -5,7 +5,7 @@ Il PC fa la parte della RTU: scrive l'heartbeat, legge misure e stati,
 e su richiesta manda un comando. Serve per collaudare ogni IED prima
 di avere la RTU.
 
-Requisiti: pip install pymodbus pyserial
+Requisiti: pip install -r ../requirements.txt
 
 Uso:
     python3 prova_ied_usb.py --porta /dev/ttyUSB0 --id 1                 # monitor IED 1
