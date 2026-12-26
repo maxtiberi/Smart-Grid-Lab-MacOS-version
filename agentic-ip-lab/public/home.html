@@ -157,30 +157,20 @@ footer{border-top:1px solid var(--hair);padding:20px 0 40px;color:var(--ink-3);f
 
 <footer><div class="wrap">Dashboard e Agentic IP Lab sono due servizi distinti sullo stesso host (porte 3000 e 3100); se la dashboard risulta non raggiungibile avviala con <code>node ping-service.js</code>.</div></footer>
 
+<script src="/ports.js"></script>
 <script>
 try{ if (localStorage.getItem('tp-lang') === 'en') location.replace('/home.en.html'); }catch(e){}
 (function(){
-  var port = 3000, url = location.protocol + '//' + location.hostname + ':' + port + '/';
-  var a = document.getElementById('dash-link'), st = document.getElementById('dash-st');
-  a.href = url;
-  var c = new AbortController(), t = setTimeout(function(){ c.abort(); }, 2500);
-  fetch(url, { mode: 'no-cors', signal: c.signal }).then(function(){
-    st.className = 'st on'; st.lastChild.textContent = 'in linea';
-  }).catch(function(){
-    st.className = 'st off'; st.lastChild.textContent = 'non raggiungibile';
-  }).finally(function(){ clearTimeout(t); });
-})();
-(function(){
-  // scheda «Creare»: pagine della dashboard (porta 3000) e stato del PCE (la dashboard risponde con CORS)
-  var base = location.protocol + '//' + location.hostname + ':3000/';
+  // collegamenti alla dashboard (porta 3000); lo stato lo chiede il server, che la vede anche quando il browser non può (Codespaces)
+  var base = portUrl(3000);
+  document.getElementById('dash-link').href = base;
   document.getElementById('svc-link').href = base + 'services.html';
   document.getElementById('pce-link').href = base + 'pce.html';
-  var st = document.getElementById('pce-st');
-  var c = new AbortController(), t = setTimeout(function(){ c.abort(); }, 3000);
-  fetch(base + 'api/pce/health', { signal: c.signal }).then(function(r){ return r.ok ? r.json() : null; }).then(function(j){
-    var up = j && j.pola_up;
-    st.className = 'st ' + (up ? 'on' : 'off'); st.lastChild.textContent = up ? 'PCE attivo' : 'PCE non attivo: avvia il lab con PCE';
-  }).catch(function(){ st.className = 'st off'; st.lastChild.textContent = 'dashboard non raggiungibile'; }).finally(function(){ clearTimeout(t); });
+  function set(id, on, text){ var e = document.getElementById(id); e.className = 'st ' + (on ? 'on' : 'off'); e.lastChild.textContent = text; }
+  fetch('/api/dashboard').then(function(r){ return r.json(); }).catch(function(){ return {}; }).then(function(j){
+    set('dash-st', j.up, j.up ? 'in linea' : 'non raggiungibile');
+    set('pce-st', j.pce, j.pce ? 'PCE attivo' : j.up ? 'PCE non attivo: avvia il lab con PCE' : 'dashboard non raggiungibile');
+  });
 })();
 </script>
 </body>

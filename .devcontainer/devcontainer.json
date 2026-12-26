@@ -7,9 +7,11 @@
     "ghcr.io/devcontainers/features/go:1": { "version": "latest" }
   },
   "postCreateCommand": "bash .devcontainer/setup.sh",
-  "forwardPorts": [3000, 3100],
+  "forwardPorts": [3000, 3100, 3001, 9090],
   "portsAttributes": {
     "3000": { "label": "Dashboard Smart Grid (/pce.html = vista PCE)", "onAutoForward": "notify" },
-    "3100": { "label": "Agentic IP Lab", "onAutoForward": "notify" }
+    "3100": { "label": "Agentic IP Lab", "onAutoForward": "notify" },
+    "3001": { "label": "Grafana", "onAutoForward": "silent" },
+    "9090": { "label": "Prometheus", "onAutoForward": "silent" }
   }
 }
