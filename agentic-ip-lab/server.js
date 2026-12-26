@@ -35,6 +35,13 @@ const apiError = (e) => !e.status ? e.message : e.status === 401 ? 'chiave API n
 const json = (res, code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8' }); res.end(JSON.stringify(obj)); };
 const body = (req) => new Promise((ok) => { let b = ''; req.on('data', (d) => { b += d; if (b.length > 1e6) req.destroy(); }); req.on('end', () => { try { ok(JSON.parse(b || '{}')); } catch (e) { ok({}); } }); });
 
+// Stato della dashboard (porta 3000) per la Home, chiesto da qui: in un Codespace il browser non può leggere un'altra porta.
+const DASH = { host: !process.env.DASH_HOST || process.env.DASH_HOST === '0.0.0.0' ? '127.0.0.1' : process.env.DASH_HOST, port: 3000 };
+const dashGet = (p) => new Promise((ok) => {
+  const r = http.get({ ...DASH, path: p, timeout: 2500 }, (res) => { let b = ''; res.on('data', (d) => { b += d; }); res.on('end', () => { let j = null; try { j = JSON.parse(b); } catch (e) { /* non JSON */ } ok({ status: res.statusCode, json: j }); }); });
+  r.on('timeout', () => r.destroy()); r.on('error', () => ok(null));
+});
+
 http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'), p = url.pathname;
   try {
@@ -44,6 +51,10 @@ http.createServer(async (req, res) => {
       clients.add(res); req.on('close', () => clients.delete(res)); return;
     }
     if (req.method === 'GET' && p === '/api/chat') return json(res, 200, { chat: lab.chat, busy: lab.asking, max: require('./lib/ask').MAX_PROMPT });
+    if (req.method === 'GET' && p === '/api/dashboard') {
+      const [h, pce] = await Promise.all([dashGet('/health'), dashGet('/api/pce/health')]);
+      return json(res, 200, { up: !!h, pce: !!(pce && pce.status === 200 && pce.json && pce.json.pola_up) });
+    }
     if (req.method === 'GET' && p === '/api/state') return json(res, 200, lab.state());
     if (req.method === 'GET' && p === '/api/agent') return json(res, 200, lab.agent.view());
     if (req.method === 'GET' && p === '/api/config') return json(res, 200, { name: cfg.name, links: lab.cfg.links.map((l) => l.id), nodes: cfg.nodes.map((n) => n.id), services: cfg.services.map((s) => s.id), scenarios: cfg.scenarios, thresholds: cfg.thresholds, flexalgo: cfg.flexalgo, agentTrigger: { rxDropDb: cfg.agent.rxDropTriggerDb, errPerSec: cfg.agent.errTrigger }, frrMs: cfg.frrMs, agentStepMs: stepMs, guardrails: cfg.guardrails });

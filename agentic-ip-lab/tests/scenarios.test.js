@@ -766,7 +766,11 @@ const reference = live || JSON.parse(fs.readFileSync(LT.fixture, 'utf8'));
       const old = await fetch(base + '/home', { redirect: 'manual' }); assert(old.status === 301 && old.headers.get('location') === '/', '/home reindirizza a /');
       const l2 = await fetch(base + '/lab/', { redirect: 'manual' }); assert(l2.status === 301 && l2.headers.get('location') === '/lab');
       for (const f of ['teleprotezioni', 'architettura']) { const d = await (await get(`/design/${f}.dc.html`)).text(); assert(d.includes('href="/"') && d.includes('href="/lab"'), f + ': rimandi a Home e Lab'); }
-      assert(/:3000|port = 3000/.test(ht), 'home: link alla dashboard');
+      assert(/src="\/ports\.js"/.test(ht) && /portUrl\(3000\)/.test(ht), 'home: link alla dashboard');
+      const { portUrl } = require('../public/ports.js');
+      assert.strictEqual(portUrl(3000, { protocol: 'http:', hostname: '192.0.2.10' }), 'http://192.0.2.10:3000/');
+      assert.strictEqual(portUrl(3000, { protocol: 'https:', hostname: 'fuzzy-lamp-x7q9-3100.app.github.dev' }), 'https://fuzzy-lamp-x7q9-3000.app.github.dev/');
+      const dash = await (await get('/api/dashboard')).json(); assert(typeof dash.up === 'boolean' && typeof dash.pce === 'boolean', '/api/dashboard');
       const tr = await new Promise((ok) => require('http').get({ host: '127.0.0.1', port, path: '/design/../server.js' }, (res) => { res.resume(); ok(res.statusCode); }));
       assert(tr === 403 || tr === 404 || tr === 400, 'traversal: ' + tr);
     } finally { srv.kill(); }
