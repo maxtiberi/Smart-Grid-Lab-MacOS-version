@@ -131,7 +131,8 @@
             const [x, y] = s.hostPos, lft = x < 500;
             const hx = lft ? x + 30 : x - 30, ha = lft ? 'start' : 'end', sub = o.hostSub ? o.hostSub(s.host) : '';
             h += `<g class="node"><title>${esc(o.hostTitle ? o.hostTitle(s.host) : s.host)}</title><rect class="body" x="${x - HQ}" y="${y - HQ}" width="${2 * HQ}" height="${2 * HQ}" rx="5"/><g transform="translate(${x} ${y})">${GLY_RTU}</g><text class="hn" x="${hx}" y="${sub ? y - 2 : y + 5}" text-anchor="${ha}">${esc(s.host)}</text>`
-               + (sub ? `<text class="ns" x="${hx}" y="${y + 14}" text-anchor="${ha}">${esc(sub)}</text>` : '') + '</g>';
+               + (sub ? `<text class="ns" x="${hx}" y="${y + 14}" text-anchor="${ha}">${esc(sub)}</text>` : '')
+               + (o.hostBadge && o.hostBadge(s.host) ? arduino(x - HQ, y - HQ) : '') + '</g>';
         }
         if (o.scada) {
             const [x, y] = o.scada.pos;
@@ -141,6 +142,13 @@
         svg.innerHTML = h;
     }
     // etichetta di link a «chip» (metriche, link giù), come nella mappa dell'Agentic IP Lab
+    // simbolo Arduino (∞ con − e +) sull'angolo di un RTU servito dalla scheda fisica (Arduino UNO Q)
+    function arduino(x, y, r = 9) {
+        const k = r / 8, w = 1.2 * k;
+        return `<g class="arduino-badge" transform="translate(${x} ${y})"><circle r="${r}" fill="#00979D" stroke="#fff" stroke-width="${w}"/>`
+            + `<circle cx="${-2.6 * k}" r="${2.6 * k}" fill="none" stroke="#fff" stroke-width="${w}"/><circle cx="${2.6 * k}" r="${2.6 * k}" fill="none" stroke="#fff" stroke-width="${w}"/>`
+            + `<path d="M${-3.7 * k} 0H${-1.5 * k}M${1.5 * k} 0H${3.7 * k}M${2.6 * k} ${-1.1 * k}V${1.1 * k}" stroke="#fff" stroke-width="${0.8 * k}"/></g>`;
+    }
     function chip(mx, my, txt, stroke, icon, iconColor) {
         const w = Math.max(64, txt.length * 6.9 + 34);
         return `<g aria-hidden="true"><rect class="chipbg" x="${mx - w / 2}" y="${my - 12}" width="${w}" height="24" rx="3" stroke="${stroke}"/><text class="chipt" x="${mx}" y="${my + 4.5}"><tspan fill="${iconColor}">${icon}</tspan> ${esc(txt)}</text></g>`;
@@ -148,5 +156,5 @@
     const swatch = (c, extra) => `<svg viewBox="0 0 34 10" aria-hidden="true"><line x1="2" y1="5" x2="32" y2="5" stroke="${c}" stroke-width="3" stroke-linecap="round" ${extra || ''}/></svg>`;
     const swatchLsp = c => `<svg viewBox="0 0 34 14" aria-hidden="true"><line x1="2" y1="7" x2="32" y2="7" stroke="${c}" stroke-width="11" opacity=".24" stroke-linecap="round"/><line x1="3" y1="7" x2="31" y2="7" stroke="${c}" stroke-width="3" stroke-dasharray="9 8"/></svg>`;
 
-    window.TopoMap = { load, geometry, path, igpPath, render, chip, swatch, swatchLsp, lkey, esc, PALETTE, NR, HQ };
+    window.TopoMap = { load, geometry, path, igpPath, render, chip, arduino, swatch, swatchLsp, lkey, esc, PALETTE, NR, HQ };
 })();

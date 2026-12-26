@@ -589,6 +589,7 @@ function drawMap(M) {
     nodeAttr: id => `data-node="${esc(id)}" role="button" tabindex="0" aria-pressed="${SEL.node === id}" aria-label="${esc(id)}"`,
     hostSub: h => { const r = rtu(h); return !r || !SHOW.scada || MAP.draft ? '' : r.phys ? r.physical : r.served ? '' : `SCADA: ${MS.sc.notServed}`; },
     hostTitle: h => { const r = rtu(h); return r ? `${h} · ${rtuType(r)}` : h; },
+    hostBadge: h => { const r = rtu(h); return !!(r && r.phys && !MAP.draft); },   // simbolo Arduino quando RTU1 è la UNO Q
   });
   if (tmp.v !== lastSvg) {     // si ridisegna solo se cambia qualcosa: le animazioni non ripartono e il focus resta
     const f = document.activeElement, key = f && f.closest && f.closest('#map') ? (f.dataset.node ? `[data-node="${f.dataset.node}"]` : '.node[data-svc]') : null;
